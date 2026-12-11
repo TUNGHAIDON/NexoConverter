@@ -42,7 +42,11 @@
                     <Image c:AuthorLink.IsLink="True" Source="pack://application:,,,/NexoConverter;component/Assets/logo.png" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <TextBlock Text="Nexo Converter" FontFamily="{StaticResource F.Display}" FontSize="16.5" FontWeight="Bold" Margin="11,0,0,1" VerticalAlignment="Center"/>
                 </StackPanel>
-                <TextBlock c:AuthorLink.IsLink="True" Text="Tùng Hài Dón" FontSize="12" Foreground="{DynamicResource B.Muted}" Margin="37,3,0,0" HorizontalAlignment="Left"/>
+                <TextBlock c:AuthorLink.IsLink="True" Text="by Tùng Hài Dón" FontSize="12" FontWeight="Bold" Foreground="#FF4D5E" Margin="37,3,0,0" HorizontalAlignment="Left">
+                    <TextBlock.Effect>
+                        <DropShadowEffect Color="#FF2D44" ShadowDepth="0" BlurRadius="9" Opacity="0.75"/>
+                    </TextBlock.Effect>
+                </TextBlock>
             </StackPanel>
             <StackPanel Grid.Row="1">
                 <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE945;" Content="{s:T Nav.Quick}"
