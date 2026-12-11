@@ -179,7 +179,7 @@
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" FontFamily="{StaticResource F.Icons}" FontSize="13" VerticalAlignment="Center"/><TextBlock Text="{s:T Upd.Check}" Margin="8,0,0,1"/></StackPanel>
                         </Button>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource RowLabel}"><Run Text="{s:T Upd.Current}"/><Run Text="  "/><Run Text="{Binding CurrentVersion, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
+                            <TextBlock Style="{StaticResource RowLabel}"><Run Text="{s:T Upd.Current}"/><Run Text="  "/><Run Text="{Binding CurrentVersionDisplay, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
                             <TextBlock Margin="0,2,12,0" TextWrapping="Wrap" FontSize="12.5">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource T.Caption}">

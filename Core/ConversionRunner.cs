@@ -68,7 +68,7 @@ public sealed class InputSession : IDisposable
     }
 
     public static InputSession Open(string input, IEnumerable<IConverter> converters, string? onlyConverter = null,
-        string preferSource = "ItemsAdder")
+        string preferSource = "ItemsAdder", CancellationToken ct = default)
     {
         input = System.IO.Path.GetFullPath(input);
         var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "nexoconv-" + Guid.NewGuid().ToString("N")[..10]);
@@ -76,12 +76,14 @@ public sealed class InputSession : IDisposable
         try
         {
             string src = input;
+            var map = new Dictionary<string, (string Real, bool InZip)>(StringComparer.OrdinalIgnoreCase);
             if (File.Exists(input))
             {
                 if (!input.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Input must be a folder or a .zip file");
                 src = System.IO.Path.Combine(temp, "input");
-                FileUtil.Unzip(input, src);
+                FileUtil.Unzip(input, src, ct);
+                map[src] = (input, true);
             }
             else if (!Directory.Exists(input)) throw new IOException("Input not found: " + input);
 
@@ -89,19 +91,55 @@ public sealed class InputSession : IDisposable
             var roots = new List<PluginRoot>();
             var looseNs = new List<string>();
             var ia = list.FirstOrDefault(c => c.Name.Equals("ItemsAdder", StringComparison.OrdinalIgnoreCase));
-            Search(src, 0, list, roots, ia != null ? looseNs : null, new SearchCtx { Temp = temp, Origin = File.Exists(input) ? input : null });
+            Search(src, 0, list, roots, ia != null ? looseNs : null, new SearchCtx { Temp = temp, Origin = File.Exists(input) ? input : null, Ct = ct, Map = map });
+            ct.ThrowIfCancellationRequested();
             if (ia != null && looseNs.Count > 0)
-                foreach (var synthetic in WrapLooseNamespaces(looseNs, roots, temp))
+                foreach (var synthetic in WrapLooseNamespaces(looseNs, roots, temp, map, ct))
                     roots.Add(new PluginRoot(synthetic, ia));
+            ct.ThrowIfCancellationRequested();
             var skipped = RootDeduper.Deduplicate(roots, preferSource);
             var unsupported = roots.Count == 0 ? FindUnsupported(src) : new List<string>();
-            return new InputSession(input, src, roots, temp) { SkippedRoots = skipped, Unsupported = unsupported };
+            ct.ThrowIfCancellationRequested();
+            return new InputSession(input, src, roots, temp) { SkippedRoots = skipped, Unsupported = unsupported, _realMap = map };
         }
         catch
         {
             try { FileUtil.DeleteRecursively(temp); } catch { }
             throw;
         }
+    }
+
+    /// <summary>Temp folder (extracted zip / copied loose namespace) → the real file or folder it came from.</summary>
+    private Dictionary<string, (string Real, bool InZip)> _realMap = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Where a path seen during the scan really lives: paths inside the temp copy of a .zip map to that .zip
+    /// (<c>InZip</c> = true), paths inside a copied loose namespace map to the original folder. Other paths are returned unchanged.
+    /// </summary>
+    public (string Path, bool InZip, string Inner) ResolveReal(string path)
+    {
+        var full = System.IO.Path.GetFullPath(path).TrimEnd('\\', '/');
+        // longest matching prefix wins (a zip inside a zip, a loose namespace inside an extracted zip)
+        foreach (var kv in _realMap.OrderByDescending(k => k.Key.Length))
+        {
+            var key = kv.Key.TrimEnd('\\', '/');
+            if (full.Equals(key, StringComparison.OrdinalIgnoreCase)
+                || full.StartsWith(key + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                var rest = full.Length > key.Length ? full[(key.Length + 1)..] : "";
+                if (kv.Value.InZip)
+                {
+                    rest = rest.Replace('\\', '/');
+                    // a zip that itself came out of the dropped zip: show the outer zip
+                    var outer = ResolveReal(kv.Value.Real);
+                    if (outer.InZip)
+                        return (outer.Path, true, outer.Inner + (rest.Length > 0 ? " › " + rest : ""));
+                    return (kv.Value.Real, true, rest);
+                }
+                return ResolveReal(rest.Length == 0 ? kv.Value.Real : System.IO.Path.Combine(kv.Value.Real, rest));
+            }
+        }
+        return (full, false, "");
     }
 
     /// <summary>How deep below the dropped folder plugin roots / namespace folders are searched.</summary>
@@ -117,12 +155,15 @@ public sealed class InputSession : IDisposable
         public int ZipCount;
         public long ZipBytes;
         public string? Origin;
+        public CancellationToken Ct;
+        public required Dictionary<string, (string Real, bool InZip)> Map;
     }
     private const int MaxNestedZips = 60;
     private const long MaxNestedZipBytes = 2L << 30;
 
     private static void Search(string dir, int depth, List<IConverter> cands, List<PluginRoot> found, List<string>? looseNs, SearchCtx ctx)
     {
+        ctx.Ct.ThrowIfCancellationRequested();
         foreach (var c in cands)
             if (c.Detect(dir)) { found.Add(new PluginRoot(dir, c) { Origin = ctx.Origin }); return; }
         if (looseNs != null && IsIaNamespaceDir(dir)) { looseNs.Add(dir); return; }
@@ -140,7 +181,10 @@ public sealed class InputSession : IDisposable
                 if (ctx.ZipCount >= MaxNestedZips || ctx.ZipBytes + len > MaxNestedZipBytes) continue;
                 var target = System.IO.Path.Combine(ctx.Temp, "zips", (++ctx.ZipCount).ToString(), System.IO.Path.GetFileNameWithoutExtension(child));
                 ctx.ZipBytes += len;
-                try { FileUtil.Unzip(child, target); } catch { continue; }
+                try { FileUtil.Unzip(child, target, ctx.Ct); }
+                catch (OperationCanceledException) { throw; }
+                catch { continue; }
+                ctx.Map[target] = (child, true);
                 var saved = ctx.Origin;
                 ctx.Origin = child;
                 Search(target, depth + 1, cands, found, looseNs, ctx);
@@ -205,7 +249,8 @@ public sealed class InputSession : IDisposable
     /// converter can handle them. Namespaces already present inside a detected ItemsAdder root are skipped.
     /// </summary>
     /// <summary>One synthetic root per namespace, so duplicate detection works per pack.</summary>
-    private static List<string> WrapLooseNamespaces(List<string> nsDirs, List<PluginRoot> roots, string temp)
+    private static List<string> WrapLooseNamespaces(List<string> nsDirs, List<PluginRoot> roots, string temp,
+        Dictionary<string, (string Real, bool InZip)> map, CancellationToken ct)
     {
         var result = new List<string>();
         var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -221,7 +266,10 @@ public sealed class InputSession : IDisposable
             var name = System.IO.Path.GetFileName(ns);
             if (known.Contains(name)) continue;
             var root = System.IO.Path.Combine(temp, "loose", (++n).ToString(), "ItemsAdder");
-            FileUtil.CopyRecursively(ns, System.IO.Path.Combine(root, "contents", name));
+            var copy = System.IO.Path.Combine(root, "contents", name);
+            FileUtil.CopyRecursively(ns, copy, ct: ct);
+            map[copy] = (ns, false);
+            map[root] = (System.IO.Path.GetDirectoryName(ns) ?? ns, false);
             known.Add(name);
             result.Add(root);
         }
@@ -249,7 +297,7 @@ public static class ConversionRunner
     public static RunResult Run(string input, string outputDir, IEnumerable<IConverter> converters, ConvertOptions opts,
         ILog log, string? onlyConverter = null, CancellationToken ct = default)
     {
-        using var session = InputSession.Open(input, converters, onlyConverter);
+        using var session = InputSession.Open(input, converters, onlyConverter, ct: ct);
         return Run(session, session.Roots, outputDir, opts, log, ct);
     }
 
@@ -338,6 +386,10 @@ public static class ConversionRunner
         }
 
         ct.ThrowIfCancellationRequested();
+        // features the user switched off (elytras, sounds ...): no-op when everything is on
+        FeatureFilter.Apply(staging, opts, counting, ct);
+        // fix mode only: duplicate item ids across files, CustomArmor items without an equippable component
+        ItemFixups.Apply(staging, nexo, opts, counting, ct);
         if (opts.SanitizePack && opts.ConvertResourcePack)
         {
             PackSanitizer.Sanitize(System.IO.Path.Combine(staging, "pack"), counting);

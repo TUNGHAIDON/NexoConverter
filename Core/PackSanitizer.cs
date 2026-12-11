@@ -221,6 +221,7 @@ public static class PackSanitizer
         var indexRoot = parent != null && Path.GetFileName(parent).Equals("external_packs", StringComparison.OrdinalIgnoreCase)
             ? Path.GetDirectoryName(parent)! : packDir;
         var index = new TextureIndex(indexRoot);
+        fixedCount += FixOverlays(packDir, log);
         foreach (var f in FileUtil.WalkFiles(packDir))
         {
             var p = f.Replace('\\', '/');
@@ -241,6 +242,86 @@ public static class PackSanitizer
         }
         if (fixedCount > 0) log.Success($"Sanitized {fixedCount} pack file(s) for Nexo's pack reader");
         return fixedCount;
+    }
+
+    /// <summary>Overlay directory names accepted by Nexo's pack reader (creative: [a-z0-9-_]+).</summary>
+    public static readonly Regex OverlayDirRx = new("^[a-z0-9_\\-]+$", RegexOptions.CultureInvariant);
+    private static readonly Regex OverlayBadChar = new("[^a-z0-9_\\-]", RegexOptions.CultureInvariant);
+
+    /// <summary>pack.mcmeta files of a pack folder: its own and those of pack/external_packs/*.</summary>
+    public static IEnumerable<string> PackMetas(string packDir)
+    {
+        var own = Path.Combine(packDir, "pack.mcmeta");
+        if (File.Exists(own)) yield return own;
+        var ext = Path.Combine(packDir, "external_packs");
+        if (Directory.Exists(ext))
+            foreach (var p in Directory.EnumerateDirectories(ext).OrderBy(p => p, StringComparer.Ordinal))
+            {
+                var m = Path.Combine(p, "pack.mcmeta");
+                if (File.Exists(m)) yield return m;
+            }
+    }
+
+    /// <summary>overlays.entries[].directory values of a parsed pack.mcmeta.</summary>
+    public static IEnumerable<(JsonObject Entry, string Dir)> OverlayEntries(JsonNode? meta)
+    {
+        if (meta?["overlays"]?["entries"] is not JsonArray arr) yield break;
+        foreach (var e in arr)
+            if (e is JsonObject o && o["directory"] is JsonValue v && v.TryGetValue<string>(out var d)) yield return (o, d);
+    }
+
+    /// <summary>
+    /// A pack.mcmeta overlay whose "directory" is not [a-z0-9-_]+ makes Nexo reject the whole pack.mcmeta
+    /// ("Invalid directory name"). Renames such overlays (lower case, other characters -> '_', unique) on disk
+    /// and in pack.mcmeta. Returns the number of pack.mcmeta files changed.
+    /// </summary>
+    private static int FixOverlays(string packDir, ILog log)
+    {
+        int changedFiles = 0;
+        foreach (var meta in PackMetas(packDir))
+        {
+            var root = Path.GetDirectoryName(meta)!;
+            var rel = FileUtil.Rel(packDir, meta);
+            try
+            {
+                var node = JsonNode.Parse(FileUtil.ReadText(meta), documentOptions: ReadOpts);
+                var entries = OverlayEntries(node).ToList();
+                if (entries.All(e => OverlayDirRx.IsMatch(e.Dir))) continue;
+                var used = new HashSet<string>(entries.Where(e => OverlayDirRx.IsMatch(e.Dir)).Select(e => e.Dir), StringComparer.OrdinalIgnoreCase);
+                foreach (var d in Directory.EnumerateDirectories(root)) used.Add(Path.GetFileName(d));
+                var renamed = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var (entry, dir) in entries)
+                {
+                    if (OverlayDirRx.IsMatch(dir)) continue;
+                    if (!renamed.TryGetValue(dir, out var nd))
+                    {
+                        var bas = OverlayBadChar.Replace(dir.ToLowerInvariant(), "_");
+                        if (bas.Length == 0) bas = "overlay";
+                        nd = bas;
+                        // the old folder itself may differ only in case/characters: it does not block its new name
+                        for (int n = 2; used.Contains(nd) && !nd.Equals(dir, StringComparison.OrdinalIgnoreCase); n++) nd = bas + "_" + n;
+                        used.Add(nd);
+                        renamed[dir] = nd;
+                        var src = Path.Combine(root, dir);
+                        if (Directory.Exists(src))
+                        {
+                            var tmp = Path.Combine(root, nd + ".overlay-rename-tmp");
+                            Directory.Move(src, tmp);   // two steps: a case-only rename on Windows
+                            Directory.Move(tmp, Path.Combine(root, nd));
+                        }
+                        log.Warn($"Renamed resource-pack overlay \"{dir}\" to \"{nd}\" in {rel} (Nexo only accepts [a-z0-9-_] overlay folders)");
+                    }
+                    entry["directory"] = nd;
+                }
+                FileUtil.WriteText(meta, node!.ToJsonString(new JsonSerializerOptions(Compact) { WriteIndented = true }));
+                changedFiles++;
+            }
+            catch (Exception e)
+            {
+                log.Warn($"Could not check overlays of {rel}: {e.Message}");
+            }
+        }
+        return changedFiles;
     }
 
     private static bool FixModel(JsonObject o, string rel, string ownerNs, TextureIndex index, ILog log)

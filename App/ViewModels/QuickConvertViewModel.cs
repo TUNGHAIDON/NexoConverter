@@ -21,11 +21,71 @@ public sealed class SelectionNode : ObservableObject
     public event Action? Changed;
 }
 
+/// <summary>A path shown in the scan result, with where it really is (for the "open in Explorer" buttons).</summary>
+public sealed class PathRef
+{
+    /// <summary>Folder or file to reveal (the .zip when the path is inside one).</summary>
+    public required string Target { get; init; }
+    public bool InZip { get; init; }
+    /// <summary>Full path for the tooltip ("C:\packs\a.zip › inner/folder" for paths inside a zip).</summary>
+    public required string Tip { get; init; }
+}
+
+/// <summary>Detected plugin root (or skipped duplicate) shown as a chip in the hero card.</summary>
+public sealed class PluginChipVm
+{
+    public required string Label { get; init; }
+    public PathRef? Path { get; init; }
+    public bool Skipped { get; init; }
+}
+
+/// <summary>One converter feature switch of the options panel (grouped like docs.nexomc.com/configuration).</summary>
+public sealed class FeatureVm : ObservableObject
+{
+    public ConvertFeature Feature { get; }
+    public string Icon { get; }
+    public string DocUrl { get; }
+    public event Action<FeatureVm>? Changed;
+
+    public FeatureVm(ConvertFeature f, string icon, string doc) { Feature = f; Icon = icon; DocUrl = doc; }
+
+    public string Title => Loc.T("F." + Feature);
+    public string Description => Loc.T("F." + Feature + ".Sub");
+    public string DocTip => Loc.F("F.Docs", DocUrl);
+    public bool HasDoc => DocUrl.Length > 0;
+
+    private bool _on = true;
+    public bool IsOn { get => _on; set { if (Set(ref _on, value)) Changed?.Invoke(this); } }
+    internal void SetSilently(bool on) { _on = on; OnPropertyChanged(nameof(IsOn)); }
+
+    private bool _available = true;
+    /// <summary>False when a feature it depends on is off (e.g. music discs need items and sounds).</summary>
+    public bool IsAvailable { get => _available; set { if (Set(ref _available, value)) OnPropertyChanged(nameof(Note)); } }
+
+    private bool? _present;
+    /// <summary>After a scan: whether the input has this kind of content (null = not scanned / unknown).</summary>
+    public bool? Present { get => _present; set { if (Set(ref _present, value)) { OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(HasNote)); } } }
+
+    public string? DependsKey { get; set; }
+    public string Note => !IsAvailable && DependsKey != null ? Loc.T(DependsKey) : Present == false ? Loc.T("F.NotInSource") : "";
+    public bool HasNote => Note.Length > 0;
+    internal void RaiseTexts() { RaiseAll(); }
+}
+
+public sealed class FeatureGroupVm
+{
+    public required string TitleKey { get; init; }
+    public string Title => Loc.T(TitleKey);
+    public List<FeatureVm> Features { get; } = new();
+}
+
 public sealed class EntryVm : ObservableObject
 {
     public required ScanEntry Entry { get; init; }
     public required SelectionNode Node { get; init; }
     public required CategoryKind Kind { get; init; }
+    public PathRef? Path { get; init; }
+    public string? PathTip => Path?.Tip;
     public EntryVm() { }
     public void Hook() => Node.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsChecked));
     public bool IsChecked { get => Node.IsChecked; set => Node.IsChecked = value; }
@@ -63,12 +123,40 @@ public sealed class CategoryVm : ObservableObject, ISegment
         Color = b;
     }
 
+    private FeatureVm? _feature;
+    /// <summary>The options-panel switch this category's checkbox mirrors (Items, Glyphs, Recipes, ResourcePack, Settings).</summary>
+    public FeatureVm? Feature
+    {
+        get => _feature;
+        set
+        {
+            if (_feature != null) _feature.PropertyChanged -= OnFeatureChanged;
+            _feature = value;
+            if (_feature != null) _feature.PropertyChanged += OnFeatureChanged;
+        }
+    }
+    private void OnFeatureChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(FeatureVm.IsOn)) return;
+        OnPropertyChanged(nameof(IsChecked)); OnPropertyChanged(nameof(IsActive));
+        Changed?.Invoke();
+    }
+
     private bool _checked = true;
-    public bool IsChecked { get => _checked; set { if (Set(ref _checked, value)) { Changed?.Invoke(); OnPropertyChanged(nameof(IsActive)); } } }
+    public bool IsChecked
+    {
+        get => _feature?.IsOn ?? _checked;
+        set
+        {
+            if (_feature != null) { _feature.IsOn = value; return; }
+            if (Set(ref _checked, value)) { Changed?.Invoke(); OnPropertyChanged(nameof(IsActive)); }
+        }
+    }
     public bool IsActive => !HasFlag || IsChecked;
 
     private bool _expanded;
-    public bool IsExpanded { get => _expanded; set => Set(ref _expanded, value); }
+    public event Action<CategoryVm>? ExpandedChanged;
+    public bool IsExpanded { get => _expanded; set { if (Set(ref _expanded, value)) ExpandedChanged?.Invoke(this); } }
 
     public string Title => Loc.T("Cat." + Kind);
     public int Count => Entries.Sum(e => e.Entry.Count);
@@ -123,14 +211,139 @@ public sealed class QuickConvertViewModel : ObservableObject
     private ScanResult? _scan;
 
     public ObservableCollection<CategoryVm> Categories { get; } = new();
-    public ObservableCollection<string> Plugins { get; } = new();
+    public ObservableCollection<PluginChipVm> Plugins { get; } = new();
+    /// <summary>Duplicate roots left out (shown on demand so they don't flood the hero card).</summary>
+    public ObservableCollection<PluginChipVm> SkippedPlugins { get; } = new();
+    public bool HasSkipped => SkippedPlugins.Count > 0;
+    public string SkippedText => Loc.F("Q.SkippedCount", SkippedPlugins.Count);
+    private bool _showSkipped;
+    public bool ShowSkipped { get => _showSkipped; set => Set(ref _showSkipped, value); }
     public BulkObservableCollection<LogLine> Log { get; } = new();
+
+    // ------------------------------------------------------------------ content features (options panel)
+    private const string Docs = "https://docs.nexomc.com/configuration/";
+    public List<FeatureGroupVm> FeatureGroups { get; }
+    private readonly Dictionary<ConvertFeature, FeatureVm> _features = new();
+    public FeatureVm FeatureOf(ConvertFeature f) => _features[f];
+
+    private List<FeatureGroupVm> BuildFeatures()
+    {
+        FeatureVm F(ConvertFeature f, string icon, string? doc, string? depends = null)
+        {
+            var vm = new FeatureVm(f, icon, doc == null ? "" : Docs + doc) { DependsKey = depends };
+            vm.Changed += OnFeatureChanged;
+            _features[f] = vm;
+            return vm;
+        }
+        var groups = new List<FeatureGroupVm>
+        {
+            new() { TitleKey = "FG.Core", Features = { F(ConvertFeature.Settings, "", "plugin-settings"), F(ConvertFeature.ResourcePack, "", "resourcepack") } },
+            new() { TitleKey = "FG.Items", Features = { F(ConvertFeature.Items, "", "items"), F(ConvertFeature.Recipes, "", null, "F.NeedsItems") } },
+            new() { TitleKey = "FG.Armor", Features =
+            {
+                F(ConvertFeature.PlayerArmor, "", "custom-armors", "F.NeedsItems"),
+                F(ConvertFeature.MobArmor, "", "custom-mob-armor-1.21.2+", "F.NeedsItems"),
+                F(ConvertFeature.Elytras, "", "custom-elytras-1.21.2+", "F.NeedsItems"),
+            } },
+            new() { TitleKey = "FG.Glyphs", Features = { F(ConvertFeature.Glyphs, "", "glyphs") } },
+            new() { TitleKey = "FG.Sounds", Features =
+            {
+                F(ConvertFeature.Sounds, "", "sounds"),
+                F(ConvertFeature.Paintings, "", "custom-paintings", "F.NeedsItems"),
+                F(ConvertFeature.MusicDiscs, "", "custom-music-discs", "F.NeedsItemsSounds"),
+            } },
+            new() { TitleKey = "FG.Dialogs", Features = { F(ConvertFeature.Dialogs, "", "dialogs") } },
+        };
+        var off = SettingsService.Current.Defaults.DisabledFeatures;
+        foreach (var f in _features.Values) f.SetSilently(!off.Contains(f.Feature.ToString()));
+        UpdateAvailability();
+        return groups;
+    }
+
+    private bool _featureSuspend;
+    private void OnFeatureChanged(FeatureVm f)
+    {
+        UpdateAvailability();
+        if (_featureSuspend) return;
+        SaveFeatures();
+        OnPropertyChanged(nameof(AllFeaturesOn));
+        OnPropertyChanged(nameof(AllFeaturesLabel));
+        OnPropertyChanged(nameof(FeaturesSummary));
+    }
+
+    private void SaveFeatures()
+    {
+        SettingsService.Current.Defaults.DisabledFeatures = _features.Values.Where(x => !x.IsOn).Select(x => x.Feature.ToString()).ToList();
+        SettingsService.Save();
+    }
+
+    private void UpdateAvailability()
+    {
+        bool items = _features.TryGetValue(ConvertFeature.Items, out var it) && it.IsOn;
+        bool sounds = _features.TryGetValue(ConvertFeature.Sounds, out var so) && so.IsOn;
+        foreach (var f in _features.Values)
+            f.IsAvailable = f.Feature switch
+            {
+                ConvertFeature.Recipes or ConvertFeature.PlayerArmor or ConvertFeature.MobArmor or ConvertFeature.Elytras or ConvertFeature.Paintings => items,
+                ConvertFeature.MusicDiscs => items && sounds,
+                _ => true,
+            };
+    }
+
+    public bool AllFeaturesOn => _features.Values.All(f => f.IsOn);
+    public string FeaturesSummary => Loc.F("F.Summary", _features.Values.Count(f => f.IsOn), _features.Count);
+    public string AllFeaturesLabel => Loc.T(AllFeaturesOn ? "F.SelectNone" : "F.SelectAll");
+
+    private void SetAllFeatures(bool on)
+    {
+        _featureSuspend = true;
+        foreach (var f in _features.Values) f.IsOn = on;
+        _featureSuspend = false;
+        UpdateAvailability();
+        SaveFeatures();
+        OnPropertyChanged(nameof(AllFeaturesOn)); OnPropertyChanged(nameof(AllFeaturesLabel)); OnPropertyChanged(nameof(FeaturesSummary));
+        SelectionChanged();
+    }
+
+    // ------------------------------------------------------------------ scan section state (remembered)
+    public bool ScanCollapsed
+    {
+        get => SettingsService.Current.ScanCollapsed;
+        set
+        {
+            if (SettingsService.Current.ScanCollapsed == value) return;
+            SettingsService.Current.ScanCollapsed = value; SettingsService.Save();
+            OnPropertyChanged(); OnPropertyChanged(nameof(ScanExpanded)); OnPropertyChanged(nameof(ShowCategories));
+        }
+    }
+    public bool ScanExpanded { get => !ScanCollapsed; set => ScanCollapsed = !value; }
+    public bool ShowCategories => HasCategories && !ScanCollapsed;
+    public string ScanSummary => Loc.F("Q.ScanSummary", Categories.Count, Categories.Sum(c => c.Entries.Count));
+
+    private void OnGroupExpanded(CategoryVm c)
+    {
+        if (_suspendExpand) return;
+        var list = SettingsService.Current.ExpandedGroups;
+        list.Remove(c.Kind.ToString());
+        if (c.IsExpanded) list.Add(c.Kind.ToString());
+        SettingsService.Save();
+    }
+    private bool _suspendExpand;
+    private void SetAllExpanded(bool expanded)
+    {
+        _suspendExpand = true;
+        foreach (var c in Categories) c.IsExpanded = expanded;
+        _suspendExpand = false;
+        SettingsService.Current.ExpandedGroups = expanded ? Enum.GetNames<CategoryKind>().ToList() : new List<string>();
+        SettingsService.Save();
+    }
 
     public QuickConvertViewModel(MainViewModel main)
     {
         _main = main;
         var s = SettingsService.Current;
         _output = s.LastOutputDir ?? "";
+        FeatureGroups = BuildFeatures();
         LoadDefaults();
 
         PickFolderCommand = new AsyncCommand(PickFolder, () => !IsBusy);
@@ -146,11 +359,50 @@ public sealed class QuickConvertViewModel : ObservableObject
         GoCheckCommand = new RelayCommand(() => _main.OpenCheck(Result?.OutputNexo));
         GoPushCommand = new RelayCommand(() => _main.Navigate("push"));
         DismissResultCommand = new RelayCommand(() => Result = null);
+        CancelScanCommand = new RelayCommand(CancelScan, () => IsScanning);
+        OpenPathCommand = new RelayCommand(p => { if (p is PathRef r) AppServices.OpenFolder(r.Target); });
+        OpenSourceCommand = new RelayCommand(() => AppServices.OpenFolder(InputPath), () => HasInput);
+        ExpandAllCommand = new RelayCommand(() => SetAllExpanded(true), () => HasCategories);
+        CollapseAllCommand = new RelayCommand(() => SetAllExpanded(false), () => HasCategories);
+        ToggleAllFeaturesCommand = new RelayCommand(() => SetAllFeatures(!AllFeaturesOn), () => !IsRunning);
+        OpenDocsCommand = new RelayCommand(p =>
+        {
+            if (p is FeatureVm { HasDoc: true } f)
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f.DocUrl) { UseShellExecute = true }); }
+                catch (Exception e) { AppServices.ReportError(e); }
+        });
         Loc.LanguageChanged += () =>
         {
             foreach (var c in Categories) { c.RaiseAll(); foreach (var e in c.Entries) e.RaiseAll(); }
+            foreach (var f in _features.Values) f.RaiseAll();
             RaiseAll();
         };
+    }
+
+    public ICommand CancelScanCommand { get; }
+    public ICommand OpenPathCommand { get; }
+    public ICommand OpenSourceCommand { get; }
+    public ICommand ExpandAllCommand { get; }
+    public ICommand CollapseAllCommand { get; }
+    public ICommand ToggleAllFeaturesCommand { get; }
+    public ICommand OpenDocsCommand { get; }
+
+    private bool _userCancelledScan;
+    /// <summary>Stops the running open/scan (zip extraction, root search, category scan).</summary>
+    public void CancelScan()
+    {
+        if (!IsScanning) return;
+        _userCancelledScan = true;
+        Status = Loc.T("Q.Cancelling");
+        _cts?.Cancel();
+    }
+
+    /// <summary>Real location of a path seen in the (possibly extracted) input.</summary>
+    private PathRef? MakeRef(string path)
+    {
+        if (_session == null || string.IsNullOrEmpty(path)) return null;
+        var (real, inZip, inner) = _session.ResolveReal(path);
+        return new PathRef { Target = real, InZip = inZip, Tip = inZip ? real + (inner.Length > 0 ? " › " + inner : "") : real };
     }
 
     // ------------------------------------------------------------------ state
@@ -183,7 +435,7 @@ public sealed class QuickConvertViewModel : ObservableObject
     public int SelectedCount => Categories.Where(c => c.HasFlag && c.IsChecked).Sum(c => c.SelectedCount);
     public string SelectedText => SelectedCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
     public string FoundText => _scan == null
-        ? (HasInput ? Loc.T("Q.Scanning") : Loc.T("Q.NoInput"))
+        ? (IsScanning ? Loc.T("Q.Scanning") : HasInput ? Loc.T("Q.NotScanned") : Loc.T("Q.NoInput"))
         : Loc.F("Q.Found", _scan.ItemCount, _scan.TotalFiles, AppServices.FormatBytes(_scan.TotalBytes));
 
     public bool? AllSelected
@@ -283,25 +535,25 @@ public sealed class QuickConvertViewModel : ObservableObject
         SettingsService.Current.LastInput = File.Exists(InputPath) ? Path.GetDirectoryName(InputPath) : InputPath;
         SettingsService.Save();
         Result = null;
+        _userCancelledScan = false;
         IsScanning = true;
         Status = Loc.T("Q.Opening");
-        Plugins.Clear();
-        Categories.Clear();
-        _nodes.Clear();
-        _scan = null;
-        NotifyHero();
+        ClearScan();
         var old = _session; _session = null;
+        var input = InputPath;
+        InputSession? session = null;
         try
         {
-            var session = await Task.Run(() =>
-            {
-                old?.Dispose();
-                return InputSession.Open(InputPath, AppServices.CreateConverters());
-            }, cts.Token);
-            if (cts.IsCancellationRequested) { session.Dispose(); return; }
+            // the old session is disposed even when this scan is cancelled before it starts
+            await Task.Run(() => old?.Dispose());
+            cts.Token.ThrowIfCancellationRequested();
+            session = await Task.Run(() => InputSession.Open(input, AppServices.CreateConverters(), ct: cts.Token), cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
             _session = session;
-            foreach (var r in session.Roots) Plugins.Add(PluginLabel(r));
-            foreach (var s in session.SkippedRoots) Plugins.Add(Loc.F("Q.SkippedRoot", s.Root.Name, s.KeptInstead.Name));
+            foreach (var r in session.Roots) Plugins.Add(new PluginChipVm { Label = PluginLabel(r), Path = MakeRef(r.Path) });
+            foreach (var s in session.SkippedRoots)
+                SkippedPlugins.Add(new PluginChipVm { Label = Loc.F("Q.SkippedRoot", s.Root.Name, s.KeptInstead.Name), Path = MakeRef(s.Root.Path), Skipped = true });
+            OnPropertyChanged(nameof(SkippedText)); OnPropertyChanged(nameof(HasSkipped));
             if (session.Roots.Count == 0)
             {
                 Status = session.Unsupported.Count > 0
@@ -312,17 +564,41 @@ public sealed class QuickConvertViewModel : ObservableObject
 
             Status = Loc.T("Q.Scanning");
             var scan = await Task.Run(() => Scanner.Scan(session.Roots, cts.Token), cts.Token);
-            if (cts.IsCancellationRequested) return;
+            cts.Token.ThrowIfCancellationRequested();
             ApplyScan(scan);
             Status = null;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+            // cancelled by the user (or replaced by a newer scan): leave a clean, empty page
+            if (_cts == cts)
+            {
+                if (session != null && _session == session) _session = null;
+                session?.Dispose();
+                ClearScan();
+                Status = null;
+                if (_userCancelledScan) AppServices.Notify(Loc.T("Q.ScanCancelled"));
+            }
+            else session?.Dispose();
+        }
         catch (Exception e) { Status = Loc.F("Q.ScanFailed", e.Message); }
         finally
         {
-            if (_cts == cts) IsScanning = false;
+            if (_cts == cts) { IsScanning = false; _userCancelledScan = false; }
             NotifyHero();
         }
+    }
+
+    private void ClearScan()
+    {
+        Plugins.Clear();
+        SkippedPlugins.Clear();
+        OnPropertyChanged(nameof(SkippedText)); OnPropertyChanged(nameof(HasSkipped));
+        Categories.Clear();
+        _nodes.Clear();
+        _scan = null;
+        foreach (var f in _features.Values) f.Present = null;
+        NotifyHero();
     }
 
     private string PluginLabel(PluginRoot r)
@@ -343,9 +619,19 @@ public sealed class QuickConvertViewModel : ObservableObject
         _scan = scan;
         Categories.Clear();
         _nodes.Clear();
+        var expanded = SettingsService.Current.ExpandedGroups;
         foreach (var c in scan.Categories)
         {
             var vm = new CategoryVm(c.Kind);
+            vm.Feature = c.Kind switch
+            {
+                CategoryKind.Items => _features[ConvertFeature.Items],
+                CategoryKind.Glyphs => _features[ConvertFeature.Glyphs],
+                CategoryKind.Recipes => _features[ConvertFeature.Recipes],
+                CategoryKind.ResourcePack => _features[ConvertFeature.ResourcePack],
+                CategoryKind.Settings => _features[ConvertFeature.Settings],
+                _ => null,
+            };
             foreach (var e in c.Entries)
             {
                 var key = e.Root.Path + "|" + e.RelPath;
@@ -355,13 +641,19 @@ public sealed class QuickConvertViewModel : ObservableObject
                     node.Changed += SelectionChanged;
                     _nodes[key] = node;
                 }
-                var evm = new EntryVm { Entry = e, Node = node, Kind = c.Kind };
+                // the resource-pack "models → items" marker is not a real path: open the pack root instead
+                var path = e.RelPath == ResourcePackConverter.ItemsMarker ? e.Root.Path : Path.Combine(e.Root.Path, e.RelPath.Replace('/', Path.DirectorySeparatorChar));
+                var evm = new EntryVm { Entry = e, Node = node, Kind = c.Kind, Path = MakeRef(path) };
                 evm.Hook();
                 vm.Entries.Add(evm);
             }
+            vm.IsExpanded = expanded.Contains(c.Kind.ToString());
             vm.Changed += SelectionChanged;
+            vm.ExpandedChanged += OnGroupExpanded;
             Categories.Add(vm);
         }
+        foreach (var f in _features.Values) f.Present = scan.Present.Contains(f.Feature);
+        OnPropertyChanged(nameof(ScanSummary));
         SelectionChanged();
     }
 
@@ -380,6 +672,8 @@ public sealed class QuickConvertViewModel : ObservableObject
         OnPropertyChanged(nameof(FoundText));
         OnPropertyChanged(nameof(AllSelected));
         OnPropertyChanged(nameof(HasCategories));
+        OnPropertyChanged(nameof(ShowCategories));
+        OnPropertyChanged(nameof(ScanSummary));
         OnPropertyChanged(nameof(ShowDropZone));
         CommandManager.InvalidateRequerySuggested();
     }
@@ -397,25 +691,21 @@ public sealed class QuickConvertViewModel : ObservableObject
         foreach (var n in _nodes.Values) n.IsChecked = true;
         _suspend = false;
         LoadDefaults();
-        SelectionChanged();
+        SetAllFeatures(true);   // factory default: every content feature on
     }
 
     // ------------------------------------------------------------------ convert
     public ConvertOptions BuildOptions()
     {
-        bool Flag(CategoryKind k) => Categories.FirstOrDefault(c => c.Kind == k)?.IsChecked ?? true;
         var o = new ConvertOptions
         {
-            ConvertItems = Flag(CategoryKind.Items),
-            ConvertGlyphs = Flag(CategoryKind.Glyphs),
-            ConvertRecipes = Flag(CategoryKind.Recipes),
-            ConvertResourcePack = Flag(CategoryKind.ResourcePack),
-            ConvertSettings = Flag(CategoryKind.Settings),
             FixKnownBugs = FixKnownBugs,
             SanitizePack = SanitizePack,
             ZipOutput = ZipOutput,
             Conflict = Conflict,
         };
+        // the scan categories' checkboxes are the same switches as the options panel
+        foreach (var f in _features.Values) o[f.Feature] = f.IsOn;
         // only exclude unchecked sub-entries of categories that are themselves enabled
         foreach (var c in Categories.Where(c => c.IsActive))
             foreach (var e in c.Entries.Where(e => !e.IsChecked))

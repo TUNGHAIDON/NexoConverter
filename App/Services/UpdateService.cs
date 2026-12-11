@@ -18,6 +18,8 @@ public sealed class UpdateInfo
     public string? AssetUrl { get; init; }
     public long AssetSize { get; init; }
     public string? ShaAssetUrl { get; init; }
+    /// <summary>Asset chosen for the portable build (swap the exe instead of running the installer).</summary>
+    public bool Portable { get; init; }
     public string VersionText => $"{Version.Major}.{Version.Minor}.{Math.Max(0, Version.Build)}";
 }
 
@@ -77,40 +79,50 @@ public static partial class UpdateService
         var ver = ParseVersion(tag);
         if (ver == null) return null;
 
-        string? assetName = null, assetUrl = null, shaUrl = null; long size = 0;
+        var list = new List<ReleaseAsset>();
         if (r.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-        {
             foreach (var a in assets.EnumerateArray())
-            {
-                var name = Str(a, "name") ?? "";
-                if (SetupRx().IsMatch(name) && assetUrl == null)
-                {
-                    assetName = name; assetUrl = Str(a, "browser_download_url");
-                    size = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var l) ? l : 0;
-                }
-            }
-            if (assetName != null)
-                foreach (var a in assets.EnumerateArray())
-                {
-                    var name = Str(a, "name") ?? "";
-                    if (name.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase) &&
-                        (name.StartsWith(assetName, StringComparison.OrdinalIgnoreCase) || shaUrl == null))
-                        shaUrl = Str(a, "browser_download_url");
-                }
-        }
+                list.Add(new ReleaseAsset(Str(a, "name") ?? "", Str(a, "browser_download_url") ?? "",
+                    a.TryGetProperty("size", out var s) && s.TryGetInt64(out var l) ? l : 0));
+        bool portable = SettingsService.IsPortable;
+        var pick = PickAsset(list, portable);
         return new UpdateInfo
         {
             Version = ver, Tag = tag ?? "", HtmlUrl = Str(r, "html_url") ?? $"https://github.com/{Repo}/releases",
-            Body = Str(r, "body"), AssetName = assetName, AssetUrl = assetUrl, AssetSize = size, ShaAssetUrl = shaUrl,
+            Body = Str(r, "body"), AssetName = pick.Asset?.Name, AssetUrl = pick.Asset?.Url, AssetSize = pick.Asset?.Size ?? 0,
+            ShaAssetUrl = pick.Sha?.Url, Portable = portable,
         };
+    }
+
+    public sealed record ReleaseAsset(string Name, string Url, long Size);
+
+    /// <summary>
+    /// Chooses the download for this build: installed → "NexoConverter-Setup-*.exe", portable →
+    /// "NexoConverter-Portable-*.exe"; plus its checksum file ("&lt;asset&gt;.sha256" first, then one starting with the
+    /// asset name, then a generic .sha256 that does not belong to the other kind of build).
+    /// </summary>
+    public static (ReleaseAsset? Asset, ReleaseAsset? Sha) PickAsset(IReadOnlyList<ReleaseAsset> assets, bool portable)
+    {
+        var rx = portable ? PortableRx() : SetupRx();
+        var exe = assets.FirstOrDefault(a => rx.IsMatch(a.Name) && !string.IsNullOrEmpty(a.Url));
+        if (exe == null) return (null, null);
+        var shas = assets.Where(a => a.Name.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(a.Url)).ToList();
+        var sha = shas.FirstOrDefault(a => a.Name.Equals(exe.Name + ".sha256", StringComparison.OrdinalIgnoreCase))
+                  ?? shas.FirstOrDefault(a => a.Name.StartsWith(Path.GetFileNameWithoutExtension(exe.Name), StringComparison.OrdinalIgnoreCase))
+                  ?? shas.FirstOrDefault(a => !a.Name.StartsWith("NexoConverter-Setup-", StringComparison.OrdinalIgnoreCase)
+                                              && !a.Name.StartsWith("NexoConverter-Portable-", StringComparison.OrdinalIgnoreCase));
+        return (exe, sha);
     }
 
     /// <summary>Downloads the setup exe into %TEMP%\NexoConverter-update and verifies size (+ SHA-256 when published).</summary>
     public static async Task<string> DownloadAsync(UpdateInfo info, IProgress<double>? progress, CancellationToken ct = default)
     {
-        if (info.AssetUrl == null || info.AssetName == null) throw new InvalidOperationException(Loc.F("Upd.NoAsset", info.Tag));
-        Directory.CreateDirectory(DownloadDir);
-        var dest = Path.Combine(DownloadDir, Path.GetFileName(info.AssetName));
+        if (info.AssetUrl == null || info.AssetName == null)
+            throw new InvalidOperationException(Loc.F(info.Portable ? "Upd.NoPortableAsset" : "Upd.NoAsset", info.Tag));
+        var dir = info.Portable ? PortableDownloadDir() : DownloadDir;
+        Directory.CreateDirectory(dir);
+        // portable: a temp name next to the running exe ("…exe.download"); the swap script renames it
+        var dest = Path.Combine(dir, Path.GetFileName(info.AssetName) + (info.Portable ? ".download" : ""));
         var part = dest + ".part";
 
         // already downloaded and valid (e.g. auto-download earlier in this session)
@@ -161,7 +173,8 @@ public static partial class UpdateService
             }
             catch (Exception e) { Log("sha256 asset download failed: " + e.Message); }
         }
-        expected ??= ShaFromBody(info.Body, info.AssetName);
+        // a lone hash in the notes is the installer's: only trust it for the installer
+        expected ??= ShaFromBody(info.Body, info.AssetName, allowLoneHash: !info.Portable);
         if (expected == null) { Log("no SHA-256 published; size check only"); return; }
 
         string actual;
@@ -176,13 +189,14 @@ public static partial class UpdateService
     }
 
     /// <summary>A SHA-256 in the release notes: the one on a line naming the asset, else the only one present.</summary>
-    internal static string? ShaFromBody(string? body, string? assetName)
+    internal static string? ShaFromBody(string? body, string? assetName, bool allowLoneHash = true)
     {
         if (string.IsNullOrEmpty(body)) return null;
         if (assetName != null)
             foreach (var line in body.Split('\n'))
                 if (line.Contains(assetName, StringComparison.OrdinalIgnoreCase) && Sha256Rx().Match(line) is { Success: true } m)
                     return m.Value;
+        if (!allowLoneHash) return null;
         var all = Sha256Rx().Matches(body).Select(x => x.Value.ToUpperInvariant()).Distinct().ToList();
         return all.Count == 1 ? all[0] : null;
     }
@@ -193,6 +207,97 @@ public static partial class UpdateService
         Log("starting installer " + setupPath + " /S /UPDATE");
         Process.Start(new ProcessStartInfo(setupPath, "/S /UPDATE") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(setupPath)! });
     }
+
+    /// <summary>Portable downloads go next to the exe (same volume, so the swap is a rename); %TEMP% if that folder is read-only.</summary>
+    private static string PortableDownloadDir()
+    {
+        var dir = Path.GetDirectoryName(SettingsService.ExePath);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            try
+            {
+                var probe = Path.Combine(dir, ".nexoconv-write-test");
+                File.WriteAllText(probe, "");
+                File.Delete(probe);
+                return dir;
+            }
+            catch { /* not writable */ }
+        }
+        return DownloadDir;
+    }
+
+    /// <summary>Final name of the new portable exe: the release asset's name, next to the current exe.</summary>
+    public static string PortableTarget(string currentExe, string assetName) =>
+        Path.Combine(Path.GetDirectoryName(currentExe)!, Path.GetFileName(assetName));
+
+    /// <summary>
+    /// .cmd that waits for <paramref name="pid"/> to exit, moves the verified download to <paramref name="target"/>,
+    /// deletes the old exe (when its name differs) and starts the new one. If the move fails the old exe is started again.
+    /// </summary>
+    public static string BuildSwapScript(int pid, string downloaded, string target, string oldExe)
+    {
+        static string Q(string p) => "\"" + p.Replace("%", "%%") + "\"";
+        bool sameName = string.Equals(Path.GetFullPath(target), Path.GetFullPath(oldExe), StringComparison.OrdinalIgnoreCase);
+        var sb = new System.Text.StringBuilder();
+        sb.Append("@echo off\r\n");
+        sb.Append("chcp 65001 >NUL\r\n");
+        sb.Append("setlocal\r\n");
+        sb.Append("set /a n=0\r\n");
+        sb.Append(":wait\r\n");
+        sb.Append($"tasklist /FI \"PID eq {pid}\" /NH 2>NUL | find \" {pid} \" >NUL\r\n");
+        sb.Append("if errorlevel 1 goto swap\r\n");
+        sb.Append("set /a n+=1\r\n");
+        sb.Append("if %n% GEQ 120 goto fail\r\n");
+        sb.Append("ping -n 2 127.0.0.1 >NUL\r\n");
+        sb.Append("goto wait\r\n");
+        sb.Append(":swap\r\n");
+        sb.Append("set /a n=0\r\n");
+        sb.Append(":move\r\n");
+        sb.Append($"move /Y {Q(downloaded)} {Q(target)} >NUL 2>&1\r\n");
+        sb.Append("if not errorlevel 1 goto moved\r\n");
+        sb.Append("set /a n+=1\r\n");
+        sb.Append("if %n% GEQ 20 goto fail\r\n");
+        sb.Append("ping -n 2 127.0.0.1 >NUL\r\n");
+        sb.Append("goto move\r\n");
+        sb.Append(":moved\r\n");
+        if (!sameName)
+        {
+            sb.Append("set /a n=0\r\n");
+            sb.Append(":del\r\n");
+            sb.Append($"del /F /Q {Q(oldExe)} >NUL 2>&1\r\n");
+            sb.Append($"if not exist {Q(oldExe)} goto start\r\n");
+            sb.Append("set /a n+=1\r\n");
+            sb.Append("if %n% GEQ 20 goto start\r\n");
+            sb.Append("ping -n 2 127.0.0.1 >NUL\r\n");
+            sb.Append("goto del\r\n");
+        }
+        sb.Append(":start\r\n");
+        sb.Append($"start \"\" {Q(target)}\r\n");
+        sb.Append("goto end\r\n");
+        sb.Append(":fail\r\n");
+        sb.Append($"if exist {Q(oldExe)} start \"\" {Q(oldExe)}\r\n");
+        sb.Append(":end\r\n");
+        sb.Append("(goto) 2>NUL & del \"%~f0\"\r\n");
+        return sb.ToString();
+    }
+
+    /// <summary>Portable update: writes the swap script to %TEMP% and starts it hidden; the caller shuts the app down.</summary>
+    public static void StartPortableSwap(string downloaded, UpdateInfo info)
+    {
+        var exe = SettingsService.ExePath;
+        var target = PortableTarget(exe, info.AssetName!);
+        var script = Path.Combine(Path.GetTempPath(), $"nexoconverter-update-{Environment.ProcessId}.cmd");
+        File.WriteAllText(script, BuildSwapScript(Environment.ProcessId, downloaded, target, exe), new System.Text.UTF8Encoding(false));
+        Log($"portable swap: {downloaded} -> {target} (old {exe}) via {script}");
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"\"{script}\"\"")
+        {
+            UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
+            WorkingDirectory = Path.GetTempPath(),
+        });
+    }
+
+    [GeneratedRegex(@"^NexoConverter-Portable-.*\.exe$", RegexOptions.IgnoreCase)]
+    private static partial Regex PortableRx();
 
     private static bool Bool(JsonElement e, string p) => e.TryGetProperty(p, out var v) && v.ValueKind == JsonValueKind.True;
     private static string? Str(JsonElement e, string p) => e.TryGetProperty(p, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

@@ -50,8 +50,61 @@ public sealed class ConvertOptions
     public bool ConvertRecipes { get; set; } = true;
     /// <summary>converter.yml convertResourcePack.</summary>
     public bool ConvertResourcePack { get; set; } = true;
-    /// <summary>Oraxen settings.yml / sound.yml / messages.</summary>
+    /// <summary>Oraxen settings.yml / mechanics.yml / messages (Nexo "Plugin settings"). Off: left out of the output.</summary>
     public bool ConvertSettings { get; set; } = true;
+    /// <summary>Items whose CustomArmor/equippable is for horses, wolves, llamas, nautilus, saddles/harnesses.</summary>
+    public bool ConvertMobArmor { get; set; } = true;
+    /// <summary>Elytra items (material ELYTRA, glider component, CustomArmor.elytra).</summary>
+    public bool ConvertElytras { get; set; } = true;
+    /// <summary>Wearable player armor (CustomArmor layers, equippable asset_id, armor materials, trims).</summary>
+    public bool ConvertPlayerArmor { get; set; } = true;
+    /// <summary>sounds.yml + sound files / sounds.json in the pack.</summary>
+    public bool ConvertSounds { get; set; } = true;
+    /// <summary>paintings.yml, painting_variant items, textures/painting.</summary>
+    public bool ConvertPaintings { get; set; } = true;
+    /// <summary>jukebox_playable items (music discs) and the jukebox_playable part of sounds.yml.</summary>
+    public bool ConvertMusicDiscs { get; set; } = true;
+    /// <summary>dialogs/ folder.</summary>
+    public bool ConvertDialogs { get; set; } = true;
+
+    /// <summary>Reads / writes the flag of one content feature.</summary>
+    public bool this[ConvertFeature f]
+    {
+        get => f switch
+        {
+            ConvertFeature.Settings => ConvertSettings,
+            ConvertFeature.ResourcePack => ConvertResourcePack,
+            ConvertFeature.Items => ConvertItems,
+            ConvertFeature.MobArmor => ConvertMobArmor,
+            ConvertFeature.Elytras => ConvertElytras,
+            ConvertFeature.PlayerArmor => ConvertPlayerArmor,
+            ConvertFeature.Glyphs => ConvertGlyphs,
+            ConvertFeature.Sounds => ConvertSounds,
+            ConvertFeature.Paintings => ConvertPaintings,
+            ConvertFeature.MusicDiscs => ConvertMusicDiscs,
+            ConvertFeature.Dialogs => ConvertDialogs,
+            ConvertFeature.Recipes => ConvertRecipes,
+            _ => true,
+        };
+        set
+        {
+            switch (f)
+            {
+                case ConvertFeature.Settings: ConvertSettings = value; break;
+                case ConvertFeature.ResourcePack: ConvertResourcePack = value; break;
+                case ConvertFeature.Items: ConvertItems = value; break;
+                case ConvertFeature.MobArmor: ConvertMobArmor = value; break;
+                case ConvertFeature.Elytras: ConvertElytras = value; break;
+                case ConvertFeature.PlayerArmor: ConvertPlayerArmor = value; break;
+                case ConvertFeature.Glyphs: ConvertGlyphs = value; break;
+                case ConvertFeature.Sounds: ConvertSounds = value; break;
+                case ConvertFeature.Paintings: ConvertPaintings = value; break;
+                case ConvertFeature.MusicDiscs: ConvertMusicDiscs = value; break;
+                case ConvertFeature.Dialogs: ConvertDialogs = value; break;
+                case ConvertFeature.Recipes: ConvertRecipes = value; break;
+            }
+        }
+    }
     /// <summary>
     /// true: apply the intended behaviour where Nexo 1.19.1's converter has known bugs (plus app improvements
     /// such as hat handling). false: reproduce the plugin's literal output.

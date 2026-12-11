@@ -34,6 +34,14 @@
         <Setter Property="FontSize" Value="12.5"/>
         <Setter Property="Foreground" Value="{DynamicResource B.Muted}"/>
     </Style>
+    <!-- small upper-case group heading inside a card (options panel groups) -->
+    <Style x:Key="OptGroupTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource B.AccentText}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Typography.Capitals" Value="AllSmallCaps"/>
+    </Style>
     <Style x:Key="T.Icon" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource F.Icons}"/>
         <Setter Property="FontSize" Value="16"/>

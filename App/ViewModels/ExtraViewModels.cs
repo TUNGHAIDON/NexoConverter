@@ -135,6 +135,7 @@ public sealed class UpdateViewModel : ObservableObject
     }
 
     public string CurrentVersion => MainViewModel.AppVersion;
+    public string CurrentVersionDisplay => MainViewModel.AppVersionDisplay;
     public bool AutoCheck { get => S.AutoCheckUpdates; set { S.AutoCheckUpdates = value; SettingsService.Save(); OnPropertyChanged(); } }
     public bool AutoInstall
     {
@@ -253,7 +254,10 @@ public sealed class UpdateViewModel : ObservableObject
         if (Busy) { AppServices.Toast?.Invoke(Loc.T("Upd.Busy"), true); return; }
         try
         {
-            UpdateService.StartInstaller(_downloaded!);
+            if (_info is { Portable: true })
+                UpdateService.StartPortableSwap(_downloaded!, _info);   // waits for this process, swaps the exe, relaunches
+            else
+                UpdateService.StartInstaller(_downloaded!);
             Application.Current.Shutdown();
         }
         catch (Exception e) { AppServices.ReportError(e); }

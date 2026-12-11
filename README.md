@@ -23,6 +23,8 @@ Có thể kiểm tra file bằng `NexoConverter-Setup-<phiên bản>.exe.sha256`
 ```powershell
 (Get-FileHash .\NexoConverter-Setup-1.2.0.exe -Algorithm SHA256).Hash.ToLower()
 ```
+**Bản portable:** tải `NexoConverter-Portable-<phiên bản>.exe`, chạy trực tiếp không cần cài. Cài đặt và lịch sử được lưu cạnh file exe trong thư mục `NexoConverter-Data\`; tự cập nhật sẽ thay file exe bằng bản portable mới.
+
 Bộ cài hỗ trợ: `/S` (im lặng), `/NOSHORTCUT`, `/NOLAUNCH`, `/UPDATE` (dùng bởi trình tự cập nhật), `/D=<thư mục>` (đặt cuối cùng).
 
 ### Tự build
@@ -30,7 +32,7 @@ Cần Windows 10/11 x64 và [.NET 8 SDK](https://dotnet.microsoft.com/download/d
 ```powershell
 dotnet build NexoConverter.sln -c Release   # build tất cả
 .\publish.ps1                               # publish\ (cần .NET Desktop Runtime) và publish-standalone\ (tự chứa)
-.\build-installer.ps1                       # dist\NexoConverter-Setup-<ver>.exe + .sha256
+.\build-installer.ps1                       # dist\NexoConverter-Setup-<ver>.exe, NexoConverter-Portable-<ver>.exe + .sha256
 ```
 Bộ cài được biên dịch bằng `csc.exe` của .NET Framework 4.x có sẵn trong Windows, không cần công cụ bên thứ ba.
 
@@ -51,6 +53,8 @@ Xem phần [CLI usage](#cli-usage) bên dưới (giống nhau cho cả hai ngôn
 ### Download
 Get `NexoConverter-Setup-<version>.exe` from [Releases](https://github.com/TungHaiDon/NexoConverter/releases) and run it. It installs per user (no admin rights) and bundles the .NET runtime.
 Verify it against `NexoConverter-Setup-<version>.exe.sha256` (see the PowerShell line above).
+**Portable:** get `NexoConverter-Portable-<version>.exe` and run it without installing. Settings and history are kept next to the exe in `NexoConverter-Data\`; the self-updater replaces it with the new portable exe.
+
 Installer switches: `/S` (silent), `/NOSHORTCUT`, `/NOLAUNCH`, `/UPDATE` (used by the self-updater), `/D=<folder>` (must be last).
 
 ### Build from source
@@ -58,7 +62,7 @@ Requires Windows 10/11 x64 and the [.NET 8 SDK](https://dotnet.microsoft.com/dow
 ```powershell
 dotnet build NexoConverter.sln -c Release   # build everything
 .\publish.ps1                               # publish\ (needs .NET Desktop Runtime) and publish-standalone\ (self-contained)
-.\build-installer.ps1                       # dist\NexoConverter-Setup-<ver>.exe + .sha256
+.\build-installer.ps1                       # dist\NexoConverter-Setup-<ver>.exe, NexoConverter-Portable-<ver>.exe + .sha256
 ```
 The installer is compiled with the .NET Framework 4.x `csc.exe` that ships with Windows; no third-party tool is needed.
 

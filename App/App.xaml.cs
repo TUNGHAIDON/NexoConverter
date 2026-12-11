@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using NexoConverter.App.Services;
 using NexoConverter.App.ViewModels;
+using NexoConverter.Core;
 
 namespace NexoConverter.App;
 
@@ -21,8 +22,18 @@ public partial class App : Application
         };
 
         var args = e.Args;
+        int tu = Array.IndexOf(args, "--test-update");
+        if (tu >= 0)
+        {
+            // debug: release-asset choice + portable detection + swap script (no network)
+            File.WriteAllText(Arg(args, tu + 1) ?? "test-update.log", UpdateSelfTest());
+            Shutdown();
+            return;
+        }
         int snap = Array.IndexOf(args, "--render-snapshots");
         int e2e = Array.IndexOf(args, "--e2e");
+        // portable build (exe name contains "Portable" or portable.txt next to it): data next to the exe
+        SettingsService.InitPortable(redirectDir: snap < 0 && e2e < 0);
         if (snap >= 0 || e2e >= 0)
         {
             // debug modes never touch the user's real settings
@@ -110,7 +121,41 @@ public partial class App : Application
                 }
                 vm.Quick.OptionsOpen = true;
                 await Shot("03-quick-expanded");
-                first!.IsExpanded = false; vm.Quick.OptionsOpen = false;
+                if (first != null) first.IsExpanded = false;
+                vm.Quick.OptionsOpen = false;
+
+                // scan section: every group expanded with the open-in-Explorer buttons, then collapsed
+                vm.Quick.ExpandAllCommand.Execute(null);
+                await Shot("22-scan-expanded-open-buttons");
+                if (QuickScroll(w) is { } qs1) { qs1.ScrollToVerticalOffset(420); await Shot("22b-scan-expanded-scrolled"); qs1.ScrollToTop(); }
+                vm.Quick.CollapseAllCommand.Execute(null);
+                vm.Quick.ScanCollapsed = true;
+                await Shot("23-scan-collapsed");
+                vm.Quick.ScanCollapsed = false;
+
+                // options panel (light): one feature off to show the dependency note
+                vm.Quick.OptionsOpen = true;
+                vm.Quick.FeatureOf(ConvertFeature.Sounds).IsOn = false;
+                if (QuickScroll(w) is { } qs2)
+                {
+                    await Settle();
+                    qs2.ScrollToBottom(); await Shot("26-options-light");
+                    qs2.ScrollToVerticalOffset(Math.Max(0, qs2.ScrollableHeight - 520)); await Shot("26b-options-light-top");
+                    qs2.ScrollToTop();
+                }
+                vm.Quick.FeatureOf(ConvertFeature.Sounds).IsOn = true;
+                vm.Quick.OptionsOpen = false;
+
+                // scanning with the cancel button, then cancel (clean page + toast)
+                var scanTask = vm.Quick.OpenInputAsync(sample);
+                for (int i = 0; i < 40 && !vm.Quick.IsScanning; i++) await Task.Delay(25);
+                await Task.Delay(150);
+                await Shot("24-scanning-cancel");
+                vm.Quick.CancelScan();
+                await scanTask;
+                await Shot("25-scan-cancelled");
+                report.AppendLine($"after cancel: scanning={vm.Quick.IsScanning} categories={vm.Quick.Categories.Count} plugins={vm.Quick.Plugins.Count} status={vm.Quick.Status ?? "-"}");
+                await vm.Quick.OpenInputAsync(sample);
                 await vm.Quick.RunConversionAsync();
                 await Shot("04-quick-result");
                 vm.Quick.IsLogOpen = false;
@@ -148,6 +193,18 @@ public partial class App : Application
             await Shot("09-quick-english");
             AppServices.ApplyTheme("dark");
             await Shot("10-quick-dark");
+            vm.Quick.OptionsOpen = true;
+            vm.Quick.FeatureOf(ConvertFeature.Items).IsOn = false;
+            if (QuickScroll(w) is { } qd)
+            {
+                await Settle();
+                qd.ScrollToBottom(); await Shot("27-options-dark");
+                qd.ScrollToVerticalOffset(Math.Max(0, qd.ScrollableHeight - 520)); await Shot("27b-options-dark-top");
+                qd.ScrollToTop();
+            }
+            vm.Quick.FeatureOf(ConvertFeature.Items).IsOn = true;
+            vm.Quick.OptionsOpen = false;
+            if (vm.Quick.HasCategories) { vm.Quick.ExpandAllCommand.Execute(null); await Shot("28-scan-dark-open-buttons"); vm.Quick.CollapseAllCommand.Execute(null); }
             vm.Navigate("settings");
             await Shot("11-settings-dark");
             if (FindScroll(w) is { } sv2) { sv2.ScrollToBottom(); await Shot("19-settings-dark-bottom"); sv2.ScrollToTop(); }
@@ -176,6 +233,75 @@ public partial class App : Application
         return null;
     }
 
+    private static string UpdateSelfTest()
+    {
+        var sb = new StringBuilder();
+        int fails = 0;
+        void Check(string what, bool ok) { sb.AppendLine((ok ? "PASS " : "FAIL ") + what); if (!ok) fails++; }
+        UpdateService.ReleaseAsset A(string n) => new(n, "https://example.invalid/" + n, 100);
+        var full = new[]
+        {
+            A("NexoConverter-1.3.0.zip"), A("NexoConverter-Setup-1.3.0.exe.sha256"), A("NexoConverter-Portable-1.3.0.exe"),
+            A("NexoConverter-Setup-1.3.0.exe"), A("NexoConverter-Portable-1.3.0.exe.sha256"),
+        };
+        var inst = UpdateService.PickAsset(full, portable: false);
+        Check("installed picks setup", inst.Asset?.Name == "NexoConverter-Setup-1.3.0.exe");
+        Check("installed picks setup sha", inst.Sha?.Name == "NexoConverter-Setup-1.3.0.exe.sha256");
+        var port = UpdateService.PickAsset(full, portable: true);
+        Check("portable picks portable exe", port.Asset?.Name == "NexoConverter-Portable-1.3.0.exe");
+        Check("portable picks portable sha", port.Sha?.Name == "NexoConverter-Portable-1.3.0.exe.sha256");
+        var noPortSha = UpdateService.PickAsset(full.Where(a => a.Name != "NexoConverter-Portable-1.3.0.exe.sha256").ToList(), portable: true);
+        Check("portable never takes the setup sha", noPortSha.Asset != null && noPortSha.Sha == null);
+        var onlySetup = UpdateService.PickAsset(new[] { A("NexoConverter-Setup-1.3.0.exe") }, portable: true);
+        Check("portable without portable asset -> none", onlySetup.Asset == null);
+        var generic = UpdateService.PickAsset(new[] { A("NexoConverter-Setup-1.3.0.exe"), A("checksums.sha256") }, portable: false);
+        Check("installed falls back to generic sha", generic.Sha?.Name == "checksums.sha256");
+        Check("lone body hash not used for portable", UpdateService.ShaFromBody(new string('a', 64), "NexoConverter-Portable-1.3.0.exe", allowLoneHash: false) == null);
+        Check("lone body hash used for installer", UpdateService.ShaFromBody(new string('a', 64), "NexoConverter-Setup-1.3.0.exe") != null);
+
+        Check("detect: Portable in name", SettingsService.DetectPortable(@"C:\x\NexoConverter-Portable-1.2.0.exe"));
+        Check("detect: lower-case name", SettingsService.DetectPortable(@"C:\x\nexoconverter-portable.exe"));
+        Check("detect: plain name", !SettingsService.DetectPortable(Path.Combine(Path.GetTempPath(), "no-such-dir-" + Guid.NewGuid().ToString("N"), "NexoConverter.exe")));
+        var dir = Path.Combine(Path.GetTempPath(), "nexoconv-portable-test-" + Environment.ProcessId);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, SettingsService.PortableMarker), "");
+        Check("detect: portable.txt", SettingsService.DetectPortable(Path.Combine(dir, "NexoConverter.exe")));
+        Directory.Delete(dir, true);
+
+        var target = UpdateService.PortableTarget(@"D:\Tools\NexoConverter-Portable-1.2.0.exe", "NexoConverter-Portable-1.3.0.exe");
+        Check("target next to old exe", target == @"D:\Tools\NexoConverter-Portable-1.3.0.exe");
+        var script = UpdateService.BuildSwapScript(4242, @"D:\Tools\NexoConverter-Portable-1.3.0.exe.download", target, @"D:\Tools\NexoConverter-Portable-1.2.0.exe");
+        Check("script waits for pid", script.Contains("PID eq 4242"));
+        Check("script deletes old exe", script.Contains("del /F /Q \"D:\\Tools\\NexoConverter-Portable-1.2.0.exe\""));
+        Check("script starts new exe", script.Contains("start \"\" \"D:\\Tools\\NexoConverter-Portable-1.3.0.exe\""));
+        sb.AppendLine(fails == 0 ? "ALL PASSED" : fails + " FAILED");
+        sb.AppendLine("---- script ----").Append(script);
+        return sb.ToString();
+    }
+
+    /// <summary>The Quick-convert page's main ScrollViewer.</summary>
+    private static System.Windows.Controls.ScrollViewer? QuickScroll(DependencyObject d)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            var c = VisualTreeHelper.GetChild(d, i);
+            if (c is Views.QuickConvertView qv) return FindDescendant<System.Windows.Controls.ScrollViewer>(qv);
+            if (QuickScroll(c) is { } r) return r;
+        }
+        return null;
+    }
+
+    private static T? FindDescendant<T>(DependencyObject d) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            var c = VisualTreeHelper.GetChild(d, i);
+            if (c is T t) return t;
+            if (FindDescendant<T>(c) is { } r) return r;
+        }
+        return null;
+    }
+
     private static async Task Settle()
     {
         await Task.Delay(450);
@@ -191,7 +317,13 @@ public partial class App : Application
             var vm = new MainViewModel();
             await vm.Quick.OpenInputAsync(input);
             sb.AppendLine("Status: " + (vm.Quick.Status ?? "ok"));
-            sb.AppendLine("Plugins: " + string.Join(", ", vm.Quick.Plugins));
+            sb.AppendLine("Plugins: " + string.Join(", ", vm.Quick.Plugins.Select(p => p.Label + " [" + p.Path?.Tip + "]")));
+            sb.AppendLine("Features present: " + string.Join(", ", vm.Quick.FeatureGroups.SelectMany(g => g.Features).Where(f => f.Present == true).Select(f => f.Feature)));
+            // optional: --e2e <in> <out> <log> --off Elytras,Sounds … switches features off for this run
+            var offArg = Arg(Environment.GetCommandLineArgs(), Array.IndexOf(Environment.GetCommandLineArgs(), "--off") + 1);
+            if (offArg != null)
+                foreach (var name in offArg.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    if (Enum.TryParse<ConvertFeature>(name, true, out var f)) vm.Quick.FeatureOf(f).IsOn = false;
             sb.AppendLine("Hero: " + vm.Quick.SelectedText + " | " + vm.Quick.FoundText);
             foreach (var c in vm.Quick.Categories)
             {
@@ -202,7 +334,7 @@ public partial class App : Application
             var items = vm.Quick.Categories.FirstOrDefault(c => c.Kind == CategoryKind.Items);
             if (items != null && items.Entries.Count > 1) items.Entries[^1].IsChecked = false;
             var opts = vm.Quick.BuildOptions();
-            sb.AppendLine($"Options: items={opts.ConvertItems} glyphs={opts.ConvertGlyphs} recipes={opts.ConvertRecipes} pack={opts.ConvertResourcePack} settings={opts.ConvertSettings}");
+            sb.AppendLine("Options: " + string.Join(" ", Enum.GetValues<ConvertFeature>().Select(f => $"{f}={opts[f]}")));
             foreach (var kv in opts.Excluded) sb.AppendLine($"Excluded[{kv.Key}] = {string.Join(", ", kv.Value)}");
             if (items != null && items.Entries.Count > 1) items.Entries[^1].IsChecked = true; // convert everything
 

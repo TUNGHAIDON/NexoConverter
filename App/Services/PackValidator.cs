@@ -143,9 +143,23 @@ public static class PackValidator
             }
         }
 
+        // ---- pack.mcmeta overlays: one invalid directory name makes Nexo reject the whole pack.mcmeta
+        var metaRoots = packs.Count > 0 && packs[0].Dir == nexoDir ? new[] { nexoDir } : new[] { main };
+        foreach (var meta in metaRoots.SelectMany(PackSanitizer.PackMetas))
+        {
+            try
+            {
+                foreach (var (_, dir) in PackSanitizer.OverlayEntries(JsonNode.Parse(FileUtil.ReadText(meta), documentOptions: JOpts)))
+                    if (!PackSanitizer.OverlayDirRx.IsMatch(dir))
+                        Add(IssueSeverity.Error, meta, $"overlay directory \"{dir}\" is not [a-z0-9-_]: Nexo rejects this pack.mcmeta", Path.GetDirectoryName(meta));
+            }
+            catch (Exception e) { Add(IssueSeverity.Error, meta, $"JSON: {e.Message}"); }
+        }
+
         // ---- item configs
         var itemsDir = Path.Combine(nexoDir, "items");
-        foreach (var f in FileUtil.ListYamlFiles(itemsDir, true))
+        var itemIds = new Dictionary<string, string>(StringComparer.Ordinal);   // id -> first file (rel)
+        foreach (var f in FileUtil.ListYamlFiles(itemsDir, true).OrderBy(p => SafeRel(nexoDir, p), StringComparer.Ordinal))
         {
             ct.ThrowIfCancellationRequested();
             report.ItemConfigsChecked++;
@@ -154,6 +168,9 @@ public static class PackValidator
             catch (Exception e) { Add(IssueSeverity.Error, f, $"YAML: {e.Message}"); continue; }
             foreach (var (id, item) in Nodes.ChildMaps(y))
             {
+                if (itemIds.TryGetValue(id, out var firstFile))
+                    Add(IssueSeverity.Error, f, $"{id}: duplicate item id (also in {firstFile}); Nexo loads only one of them");
+                else itemIds[id] = SafeRel(nexoDir, f);
                 var pack = Nodes.Map(item, "Pack");
                 if (pack == null) continue;
                 bool generate = Nodes.GetBool(pack, false, "generate_model");

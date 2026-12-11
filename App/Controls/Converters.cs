@@ -32,6 +32,14 @@ public sealed class BoolVis : IValueConverter
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
 
+/// <summary>bool → !bool.</summary>
+public sealed class NotConverter : IValueConverter
+{
+    public static NotConverter Instance { get; } = new();
+    public object Convert(object? v, Type t, object? p, CultureInfo c) => v is not true;
+    public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => v is not true;
+}
+
 public sealed class LevelBrush : IValueConverter
 {
     public object Convert(object? v, Type t, object? p, CultureInfo c)

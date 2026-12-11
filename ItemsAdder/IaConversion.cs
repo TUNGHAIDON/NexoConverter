@@ -37,6 +37,9 @@ internal sealed class IaConversion
     private readonly Dictionary<string, List<YMap>> _recipeNodes = new(StringComparer.Ordinal);
     private readonly List<string> _recipeOrder = new();
     private readonly YMap _changedItemIds = new();
+    // fix mode: namespaces whose config files (any of them) define custom armor; an IA hat in another file of the
+    // same namespace (e.g. thewildset.yml vs thewildset_armor.yml) would otherwise clash with the armor's new id
+    private readonly HashSet<string> _armorNamespaces = new(StringComparer.Ordinal);
 
     internal IaConversion(string workDir, string nexoFolder, ConvertOptions options, ILog log, CancellationToken ct)
     {
@@ -96,6 +99,7 @@ internal sealed class IaConversion
         // 5. items / glyphs / recipe collection
         if (_opt.ConvertItems)
         {
+            if (_fix) CollectArmorNamespaces(configFiles);
             for (int i = 0; i < configFiles.Count; i++)
             {
                 _ct.ThrowIfCancellationRequested();
@@ -326,7 +330,7 @@ internal sealed class IaConversion
         YMap eq = Nodes.MapOrCreate(nexoItem, "Components", "equippable");
         eq.PutIfAbsent("slot", "HEAD");
         var m = NexoArmorId.Match(itemKey);
-        if (!m.Success || armorLayerPaths.Count == 0) return;
+        if (!m.Success || (armorLayerPaths.Count == 0 && !_armorNamespaces.Contains(ns))) return;
         string newKey = m.Groups[1].Value + "_hat";
         if (IsRegistered(newKey) || nexoItemNode.ContainsKey(newKey)) newKey = itemKey + "_hat";
         Nodes.Rename(nexoItemNode, itemKey, newKey);
@@ -335,6 +339,25 @@ internal sealed class IaConversion
         _changedItemIds[ns + ":" + id] = newKey;
         _log.Warn("Hat item <i>" + itemKey + "</i> matches Nexo's custom-armor id scheme, remapping to <i>" + newKey
                   + "</i> so its 3D model is shown on the head");
+    }
+
+    /// <summary>Fix mode: namespaces with armors_rendering/equipments layers or items with specific_properties.armor.</summary>
+    private void CollectArmorNamespaces(List<string> configFiles)
+    {
+        foreach (var f in configFiles)
+        {
+            YMap ia;
+            try { ia = YamlIO.Load(f); } catch { continue; }
+            string ns = Nodes.GetString(ia, null, "info", "namespace") ?? "null";
+            bool armor = false;
+            foreach (var sec in new[] { "armors_rendering", "equipments" })
+                foreach (var kv in ChildrenMap(Nodes.Get(ia, sec)))
+                    if (kv.Value is YMap a && (Nodes.Has(a, "layer_1") || Nodes.Has(a, "layer_2"))) armor = true;
+            foreach (var kv in Nodes.ChildMaps(Nodes.Map(ia, "items")))
+                if (Nodes.GetString(kv.Value, null, "specific_properties", "armor", "slot") is string s
+                    && Upper(s) is "HEAD" or "CHEST" or "LEGS" or "FEET") armor = true;
+            if (armor) _armorNamespaces.Add(ns);
+        }
     }
 
     private void ConvertAttributeModifiers(string iaItemKey, YMap iaItem, YMap nexoItem)
@@ -432,6 +455,19 @@ internal sealed class IaConversion
         string prefix = RemoveSuffix(SubstringBefore(filtered.ToString(), suffix), "_");
         string newId = prefix + "_" + suffix;
         if (newId == itemId) return null;
+        if (_fix)
+        {
+            // Nexo 1.19.1 never registers the remapped id, so an earlier item with that id silently clashes
+            if (IsRegistered(newId) || nexoItemNode.ContainsKey(newId))
+            {
+                string alt = ns + "_" + newId;
+                for (int n = 2; IsRegistered(alt) || nexoItemNode.ContainsKey(alt); n++) alt = ns + "_" + prefix + "_" + n + "_" + suffix;
+                _log.Warn("CustomArmor Item-ID <i>" + newId + "</i> is already used, remapping <i>" + id + "</i> to <i>" + alt);
+                newId = alt;
+            }
+            Unregister(itemId);
+            Register(newId);
+        }
         _changedItemIds[ns + ":" + id] = newId;
         _log.Warn("Found malformed CustomArmor Item-ID <i>" + id + "</i>, remapping to <i>" + newId);
         Nodes.Rename(nexoItemNode, itemKey, newId);

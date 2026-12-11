@@ -11,6 +11,8 @@ public sealed class DefaultOptions
     public bool SanitizePack { get; set; } = true;
     public bool ZipOutput { get; set; }
     public ConflictMode Conflict { get; set; } = ConflictMode.Skip;
+    /// <summary>Content features switched off (ConvertFeature names); empty = everything is converted.</summary>
+    public List<string> DisabledFeatures { get; set; } = new();
 }
 
 public sealed class HistoryEntry
@@ -53,12 +55,47 @@ public sealed class AppSettings
     public bool AutoCheckUpdates { get; set; } = true;
     public bool AutoInstallUpdates { get; set; }
     public DateTime? LastUpdateCheck { get; set; }
+    /// <summary>Quick convert: the scan result section is collapsed.</summary>
+    public bool ScanCollapsed { get; set; }
+    /// <summary>Quick convert: category groups shown expanded (CategoryKind names).</summary>
+    public List<string> ExpandedGroups { get; set; } = new();
     public List<HistoryEntry> History { get; set; } = new();
 }
 
-/// <summary>Loads/saves %APPDATA%\NexoConverter\settings.json (atomic write).</summary>
+/// <summary>
+/// Loads/saves settings.json (atomic write) in %APPDATA%\NexoConverter, or in "&lt;exe dir&gt;\NexoConverter-Data" when
+/// the app runs portable (see <see cref="IsPortable"/>).
+/// </summary>
 public static class SettingsService
 {
+    public const string PortableDataDir = "NexoConverter-Data";
+    public const string PortableMarker = "portable.txt";
+
+    /// <summary>Set by <see cref="InitPortable"/> at startup.</summary>
+    public static bool IsPortable { get; private set; }
+
+    /// <summary>
+    /// Portable when the exe name contains "Portable" (NexoConverter-Portable-1.3.0.exe) or a portable.txt sits next to it.
+    /// </summary>
+    public static bool DetectPortable(string exePath)
+    {
+        if (string.IsNullOrEmpty(exePath)) return false;
+        if (Path.GetFileNameWithoutExtension(exePath).Contains("Portable", StringComparison.OrdinalIgnoreCase)) return true;
+        var dir = Path.GetDirectoryName(exePath);
+        return dir != null && File.Exists(Path.Combine(dir, PortableMarker));
+    }
+
+    /// <summary>Path of the running exe (the single-file bundle, not a temp extraction).</summary>
+    public static string ExePath => Environment.ProcessPath ?? System.Reflection.Assembly.GetEntryAssembly()?.Location ?? "";
+
+    /// <summary>Switches <see cref="Dir"/> to &lt;exe dir&gt;\NexoConverter-Data when portable. Call before <see cref="Load"/>.</summary>
+    public static void InitPortable(bool redirectDir = true)
+    {
+        IsPortable = DetectPortable(ExePath);
+        if (IsPortable && redirectDir)
+            Dir = Path.Combine(Path.GetDirectoryName(ExePath)!, PortableDataDir);
+    }
+
     private static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,

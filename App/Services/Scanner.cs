@@ -36,6 +36,8 @@ public sealed class ScanResult
     public int TotalFiles { get; set; }
     public long TotalBytes { get; set; }
     public int ItemCount => Categories.FirstOrDefault(c => c.Kind == CategoryKind.Items)?.Count ?? 0;
+    /// <summary>Content features the converters will produce from this input (cheap detection, see Scanner).</summary>
+    public HashSet<ConvertFeature> Present { get; } = new();
 }
 
 /// <summary>Inspects detected plugin roots and builds the category list shown on the Quick-convert page.</summary>
@@ -50,26 +52,60 @@ public static class Scanner
         foreach (var root in roots)
         {
             ct.ThrowIfCancellationRequested();
-            var files = SafeWalk(root.Path);
+            var files = SafeWalk(root.Path, ct);
             result.TotalFiles += files.Count;
             result.TotalBytes += files.Sum(f => f.Length);
             // a native Nexo folder has the Oraxen layout (items/, glyphs/, pack/)
             if (root.Name.Equals("Oraxen", StringComparison.OrdinalIgnoreCase) || root.Name.Equals("Nexo", StringComparison.OrdinalIgnoreCase))
-                ScanOraxen(root, Cat, ct);
+                ScanOraxen(root, Cat, result.Present, ct);
             else if (root.Name.Equals("ResourcePack", StringComparison.OrdinalIgnoreCase))
-                ScanResourcePack(root, Cat, ct);
-            else ScanItemsAdder(root, Cat, ct);
+                ScanResourcePack(root, Cat, result.Present, ct);
+            else ScanItemsAdder(root, Cat, result.Present, ct);
+            DetectPackFeatures(files, result.Present);
         }
 
         foreach (var k in Enum.GetValues<CategoryKind>())
             if (cats.TryGetValue(k, out var c) && c.Entries.Count > 0) result.Categories.Add(c);
+        foreach (var c in result.Categories)
+            switch (c.Kind)
+            {
+                case CategoryKind.Items: result.Present.Add(ConvertFeature.Items); break;
+                case CategoryKind.Glyphs: result.Present.Add(ConvertFeature.Glyphs); break;
+                case CategoryKind.Recipes: result.Present.Add(ConvertFeature.Recipes); break;
+                case CategoryKind.ResourcePack: result.Present.Add(ConvertFeature.ResourcePack); break;
+                case CategoryKind.Armor: result.Present.Add(ConvertFeature.PlayerArmor); break;
+            }
         return result;
     }
 
-    // ------------------------------------------------------------------ plain resource pack
-    private static void ScanResourcePack(PluginRoot root, Func<CategoryKind, ScanCategory> cat, CancellationToken ct)
+    /// <summary>Sound files and painting textures anywhere in a root's resource pack folders.</summary>
+    private static void DetectPackFeatures(List<FileInfo> files, HashSet<ConvertFeature> present)
     {
+        foreach (var f in files)
+        {
+            var p = f.FullName.Replace('\\', '/');
+            if (p.EndsWith("/sounds.json", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase))
+                present.Add(ConvertFeature.Sounds);
+            else if (p.Contains("/textures/painting/", StringComparison.OrdinalIgnoreCase))
+                present.Add(ConvertFeature.Paintings);
+        }
+    }
+
+    private static void AddTraits(HashSet<ConvertFeature> present, ItemTraits t)
+    {
+        if (t.HasFlag(ItemTraits.Elytra)) present.Add(ConvertFeature.Elytras);
+        if (t.HasFlag(ItemTraits.PlayerArmor)) present.Add(ConvertFeature.PlayerArmor);
+        if (t.HasFlag(ItemTraits.MobArmor)) present.Add(ConvertFeature.MobArmor);
+        if (t.HasFlag(ItemTraits.MusicDisc)) present.Add(ConvertFeature.MusicDiscs);
+        if (t.HasFlag(ItemTraits.Painting)) present.Add(ConvertFeature.Paintings);
+    }
+
+    // ------------------------------------------------------------------ plain resource pack
+    private static void ScanResourcePack(PluginRoot root, Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
         var plan = ResourcePackConverter.BuildPlan(root.Path);
+        ct.ThrowIfCancellationRequested();
         string prefix = "Pack " + plan.PackName;
         if (plan.Items.Count > 0)
             cat(CategoryKind.Items).Entries.Add(new ScanEntry
@@ -81,7 +117,7 @@ public static class Scanner
         {
             ct.ThrowIfCancellationRequested();
             var rel = FileUtil.Rel(root.Path, ns);
-            var fs = SafeWalk(ns);
+            var fs = SafeWalk(ns, ct);
             cat(CategoryKind.ResourcePack).Entries.Add(new ScanEntry
             {
                 Root = root, RelPath = rel, Label = $"{prefix} · {rel}", CountIsFiles = true,
@@ -91,9 +127,10 @@ public static class Scanner
     }
 
     // ------------------------------------------------------------------ Oraxen
-    private static void ScanOraxen(PluginRoot root, Func<CategoryKind, ScanCategory> cat, CancellationToken ct)
+    private static void ScanOraxen(PluginRoot root, Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, CancellationToken ct)
     {
         string prefix = root.Name;
+        bool isNexo = root.Name.Equals("Nexo", StringComparison.OrdinalIgnoreCase);
         void YamlDir(string sub, CategoryKind kind, bool deep)
         {
             var dir = Path.Combine(root.Path, sub);
@@ -103,10 +140,27 @@ public static class Scanner
                 ct.ThrowIfCancellationRequested();
                 var rel = FileUtil.Rel(root.Path, f);
                 var e = new ScanEntry { Root = root, RelPath = rel, Label = $"{prefix} · {rel}", Files = 1, Bytes = Len(f) };
-                try { e.Count = Nodes.ChildMaps(YamlIO.Load(f)).Count(); }
+                try
+                {
+                    var y = YamlIO.Load(f);
+                    var children = Nodes.ChildMaps(y).ToList();
+                    e.Count = children.Count;
+                    if (kind == CategoryKind.Items)
+                        foreach (var kv in children) AddTraits(present, FeatureFilter.Classify(kv.Key, kv.Value));
+                }
                 catch (Exception ex) { e.Error = ex.Message; }
                 cat(kind).Entries.Add(e);
             }
+        }
+        // what the converter copies besides items/glyphs/recipes/pack (the Nexo passthrough takes only sounds.yml)
+        if (File.Exists(Path.Combine(root.Path, "sound.yml")) || File.Exists(Path.Combine(root.Path, "sounds.yml"))) present.Add(ConvertFeature.Sounds);
+        if (!isNexo)
+        {
+            if (File.Exists(Path.Combine(root.Path, "settings.yml")) || File.Exists(Path.Combine(root.Path, "mechanics.yml"))
+                || Directory.Exists(Path.Combine(root.Path, "messages")))
+                present.Add(ConvertFeature.Settings);
+            if (File.Exists(Path.Combine(root.Path, "paintings.yml"))) present.Add(ConvertFeature.Paintings);
+            if (Directory.Exists(Path.Combine(root.Path, "dialogs"))) present.Add(ConvertFeature.Dialogs);
         }
         YamlDir("items", CategoryKind.Items, true);
         YamlDir("glyphs", CategoryKind.Glyphs, true);
@@ -119,7 +173,7 @@ public static class Scanner
             {
                 ct.ThrowIfCancellationRequested();
                 var rel = FileUtil.Rel(root.Path, child);
-                var fs = Directory.Exists(child) ? SafeWalk(child) : new List<FileInfo> { new(child) };
+                var fs = Directory.Exists(child) ? SafeWalk(child, ct) : new List<FileInfo> { new(child) };
                 cat(CategoryKind.ResourcePack).Entries.Add(new ScanEntry
                 {
                     Root = root, RelPath = rel, Label = $"{prefix} · {rel}", CountIsFiles = true,
@@ -139,7 +193,7 @@ public static class Scanner
             }
             else if (Directory.Exists(p))
             {
-                var fs = SafeWalk(p);
+                var fs = SafeWalk(p, ct);
                 cat(CategoryKind.Settings).Entries.Add(new ScanEntry
                 {
                     Root = root, RelPath = name, Label = $"{prefix} · {name}/", CountIsFiles = true,
@@ -150,7 +204,7 @@ public static class Scanner
     }
 
     // ------------------------------------------------------------------ ItemsAdder
-    private static void ScanItemsAdder(PluginRoot root, Func<CategoryKind, ScanCategory> cat, CancellationToken ct)
+    private static void ScanItemsAdder(PluginRoot root, Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, CancellationToken ct)
     {
         string prefix = root.Name;
         var contents = Path.Combine(root.Path, "contents");
@@ -177,6 +231,7 @@ public static class Scanner
                         foreach (var kv in Nodes.ChildMaps(itemSec))
                         {
                             items++;
+                            AddTraits(present, FeatureFilter.Classify(kv.Key, kv.Value));
                             if (Nodes.Has(kv.Value, "behaviours", "furniture") || Nodes.Has(kv.Value, "specific_properties", "block")
                                 || Nodes.Has(kv.Value, "behaviours", "block"))
                                 furniture++;
@@ -205,7 +260,7 @@ public static class Scanner
             {
                 var d = Path.Combine(nsDir, sub);
                 if (!Directory.Exists(d)) continue;
-                var fs = SafeWalk(d);
+                var fs = SafeWalk(d, ct);
                 if (fs.Count == 0) continue;
                 cat(CategoryKind.ResourcePack).Entries.Add(new ScanEntry
                 {
@@ -218,7 +273,7 @@ public static class Scanner
         var rp = Path.Combine(root.Path, "data", "resource_pack");
         if (Directory.Exists(rp))
         {
-            var fs = SafeWalk(rp);
+            var fs = SafeWalk(rp, ct);
             cat(CategoryKind.ResourcePack).Entries.Add(new ScanEntry
             {
                 Root = root, RelPath = "data/resource_pack", Label = $"{prefix} · data/resource_pack", CountIsFiles = true,
@@ -237,12 +292,19 @@ public static class Scanner
 
     private static long Len(string f) { try { return new FileInfo(f).Length; } catch { return 0; } }
 
-    private static List<FileInfo> SafeWalk(string dir)
+    private static List<FileInfo> SafeWalk(string dir, CancellationToken ct)
     {
+        var list = new List<FileInfo>();
         try
         {
-            return new DirectoryInfo(dir).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).ToList();
+            foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+            {
+                if ((list.Count & 255) == 0) ct.ThrowIfCancellationRequested();
+                list.Add(f);
+            }
         }
-        catch { return new List<FileInfo>(); }
+        catch (OperationCanceledException) { throw; }
+        catch { }
+        return list;
     }
 }

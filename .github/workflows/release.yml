@@ -141,14 +141,17 @@ jobs:
           if ($sig.Status -ne 'Valid') { throw "Signed installer has signature status $($sig.Status)" }
           Copy-Item $signed 'dist\NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe' -Force
 
+      # the portable exe is copied from publish-standalone by build-installer.ps1, i.e. it is the (signed) app
       - name: SHA-256
         shell: powershell
         run: |
-          $name = 'NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe'
-          $file = Join-Path 'dist' $name
-          $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-          [IO.File]::WriteAllText((Resolve-Path 'dist').Path + "\$name.sha256", "$hash  $name`n", (New-Object Text.UTF8Encoding $false))
-          Get-Content "dist\$name.sha256"
+          foreach ($kind in 'Setup', 'Portable') {
+            $name = "NexoConverter-$kind-${{ steps.ver.outputs.version }}.exe"
+            $file = Join-Path 'dist' $name
+            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            [IO.File]::WriteAllText((Resolve-Path 'dist').Path + "\$name.sha256", "$hash  $name`n", (New-Object Text.UTF8Encoding $false))
+            Get-Content "dist\$name.sha256"
+          }
           if (-not $env:SIGNPATH_API_TOKEN) { Write-Host '::warning::SIGNPATH_API_TOKEN is not set - this release is UNSIGNED' }
 
       - name: Upload release files (workflow artifact)
@@ -158,6 +161,8 @@ jobs:
           path: |
             dist/NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe
             dist/NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe.sha256
+            dist/NexoConverter-Portable-${{ steps.ver.outputs.version }}.exe
+            dist/NexoConverter-Portable-${{ steps.ver.outputs.version }}.exe.sha256
 
       - name: GitHub Release
         uses: softprops/action-gh-release@v2
@@ -170,3 +175,5 @@ jobs:
           files: |
             dist/NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe
             dist/NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe.sha256
+            dist/NexoConverter-Portable-${{ steps.ver.outputs.version }}.exe
+            dist/NexoConverter-Portable-${{ steps.ver.outputs.version }}.exe.sha256

@@ -93,7 +93,7 @@ public static class FileUtil
     /// skipped file. If overwrite is true, existing files are replaced and onOverwrite(srcFile) is called instead.
     /// </summary>
     public static void CopyRecursively(string src, string dst, Action<string>? onSkip = null, bool overwrite = false,
-        Action<string>? onOverwrite = null, Func<string, bool>? include = null)
+        Action<string>? onOverwrite = null, Func<string, bool>? include = null, CancellationToken ct = default)
     {
         if (File.Exists(src))
         {
@@ -110,6 +110,7 @@ public static class FileUtil
         }
         foreach (var f in WalkFiles(src))
         {
+            ct.ThrowIfCancellationRequested();
             var rel = Rel(src, f);
             if (include != null && !include(rel)) continue;
             CopyOne(f, Path.Combine(dst, rel), onSkip, overwrite, onOverwrite);
@@ -128,13 +129,14 @@ public static class FileUtil
     }
 
     /// <summary>Extracts a zip into dir (zip-slip safe).</summary>
-    public static void Unzip(string zip, string dir)
+    public static void Unzip(string zip, string dir, CancellationToken ct = default)
     {
         var root = Path.GetFullPath(dir);
         Directory.CreateDirectory(root);
         using var archive = ZipFile.OpenRead(zip);
         foreach (var e in archive.Entries)
         {
+            ct.ThrowIfCancellationRequested();
             var target = Path.GetFullPath(Path.Combine(root, e.FullName.Replace('\\', '/')));
             if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new IOException("Unsafe zip entry: " + e.FullName);
             if (e.FullName.EndsWith('/') || e.FullName.EndsWith('\\')) { Directory.CreateDirectory(target); continue; }

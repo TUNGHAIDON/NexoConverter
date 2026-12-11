@@ -107,7 +107,11 @@ public sealed class SettingsViewModel : ObservableObject
     public static void LoadSavedJar()
     {
         var p = SettingsService.Current.NexoJarPath;
-        if (string.IsNullOrEmpty(p) || !File.Exists(p)) return;
+        if (string.IsNullOrEmpty(p)) return;
+        // a portable folder may have been moved: the imported copy always lives in the settings folder
+        if (!File.Exists(p) && File.Exists(Path.Combine(SettingsService.Dir, "nexo-plugin.jar")))
+            p = Path.Combine(SettingsService.Dir, "nexo-plugin.jar");
+        if (!File.Exists(p)) return;
         try { NexoProfile.Use(NexoJarInfo.Read(p)); } catch { NexoProfile.Use(null); }
     }
 
@@ -196,7 +200,7 @@ public sealed class SettingsViewModel : ObservableObject
     public string NixPath { get => S.NixScpPath; set { S.NixScpPath = value; Save(); _main.Push.RefreshNix(); } }
     public string RemotePath { get => S.RemoteBasePath; set { S.RemoteBasePath = value; Save(); } }
     public string SettingsFile => SettingsService.FilePath;
-    public string Version => MainViewModel.AppVersion;
+    public string Version => MainViewModel.AppVersionDisplay;
     public UpdateViewModel Updates => _main.Updates;
     /// <summary>"90" / "100" / "110" / "125" / "150" for the segmented control.</summary>
     public string ScaleKey
@@ -332,7 +336,9 @@ public sealed class MainViewModel : ObservableObject
         else UiScale = ScaleSteps[Math.Clamp(i + dir, 0, ScaleSteps.Length - 1)];
     }
 
-    public string VersionText => Loc.F("Nav.Version", AppVersion);
+    public string VersionText => Loc.F("Nav.Version", AppVersionDisplay);
+    /// <summary>"1.3.0" or "1.3.0 · Portable".</summary>
+    public static string AppVersionDisplay => SettingsService.IsPortable ? AppVersion + " · Portable" : AppVersion;
     /// <summary>"Based on Nexo X converter" for the active profile (built-in or imported jar).</summary>
     public string CreditsText => Loc.F("S.Credits", NexoProfile.Version);
     public void RaiseNexoVersion() { OnPropertyChanged(nameof(CreditsText)); Settings?.RaiseCredits(); }

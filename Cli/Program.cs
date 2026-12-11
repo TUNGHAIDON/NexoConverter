@@ -2,11 +2,34 @@
 using NexoConverter.ItemsAdder;
 using NexoConverter.Oraxen;
 
-// nexoconv <input folder|zip> <output folder> [--mode auto|oraxen|itemsadder] [--no-items] [--no-glyphs]
-//          [--no-recipes] [--no-pack] [--no-settings] [--literal] [--no-sanitize] [--zip] [--overwrite]
+// nexoconv <input folder|zip> <output folder> [options] — see Usage below
 if (args.Length < 2 || args[0] is "--help" or "-h")
 {
-    Console.WriteLine("Usage: nexoconv <input folder|zip> <output folder> [--mode auto|oraxen|itemsadder] [--no-items] [--no-glyphs] [--no-recipes] [--no-pack] [--no-settings] [--literal] [--no-sanitize] [--zip] [--overwrite]");
+    Console.WriteLine("""
+        Usage: nexoconv <input folder|zip> <output folder> [options]
+          --mode auto|oraxen|itemsadder|nexo|resourcepack   only use this converter (default auto)
+          --prefer ItemsAdder|Oraxen|Nexo                    which copy wins when a pack exists twice
+        Content (all on by default; each flag leaves that feature out of the output):
+          --no-settings      plugin settings (settings.yml, mechanics.yml, messages/)
+          --no-pack          resource pack (pack/)
+          --no-items         items (items/)
+          --no-mob-armor     custom mob armor items (horse/wolf/llama/nautilus armor, saddles, harness)
+          --no-elytra        custom elytra items (ELYTRA material, glider, CustomArmor.elytra)
+          --no-player-armor  custom player armor items (CustomArmor layers, equippable asset_id, armor materials)
+          --no-glyphs        glyphs (glyphs/)
+          --no-sounds        sounds (sounds.yml, pack sounds/ + sounds.json; implies --no-music-discs)
+          --no-paintings     custom paintings (paintings.yml, painting_variant items, textures/painting)
+          --no-music-discs   custom music discs (jukebox_playable items and sounds.yml entries)
+          --no-dialogs       dialogs (dialogs/)
+          --no-recipes       recipes (recipes/)
+        Fixes & output:
+          --literal          reproduce Nexo's converter output exactly (no bug fixes, no sanitize)
+          --no-fix           do not fix known Nexo converter bugs
+          --no-sanitize      do not repair model JSON
+          --zip              also write Nexo.zip
+          --overwrite | --rename   when a file already exists (default: skip)
+        Other: nexoconv --jar-info <nexo.jar>
+        """);
     return args.Length < 2 ? 1 : 0;
 }
 // nexoconv --jar-info <nexo.jar>            : version + converter changes vs 1.19.1
@@ -40,6 +63,14 @@ for (int i = 2; i < args.Length; i++)
         case "--no-recipes": o.ConvertRecipes = false; break;
         case "--no-pack": o.ConvertResourcePack = false; break;
         case "--no-settings": o.ConvertSettings = false; break;
+        case "--no-mob-armor": o.ConvertMobArmor = false; break;
+        case "--no-elytra": case "--no-elytras": o.ConvertElytras = false; break;
+        case "--no-player-armor": case "--no-armor": o.ConvertPlayerArmor = false; break;
+        case "--no-sounds": o.ConvertSounds = false; break;
+        case "--no-paintings": o.ConvertPaintings = false; break;
+        case "--no-music-discs": case "--no-discs": o.ConvertMusicDiscs = false; break;
+        case "--no-dialogs": o.ConvertDialogs = false; break;
+        case "--no-fix": o.FixKnownBugs = false; break;
         case "--literal": o.FixKnownBugs = false; o.SanitizePack = false; break;
         case "--no-sanitize": o.SanitizePack = false; break;
         case "--zip": o.ZipOutput = true; break;

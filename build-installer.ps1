@@ -1,4 +1,4 @@
-# Builds dist\NexoConverter-Setup-<version>.exe
+# Builds dist\NexoConverter-Setup-<version>.exe and dist\NexoConverter-Portable-<version>.exe
 #   1. publish.ps1 -> publish-standalone\NexoConverter.exe (self-contained: .NET runtime included)
 #   2. compiles Installer\*.cs with the C# compiler that ships with Windows (.NET Framework 4.x, csc.exe),
 #      embedding the app, the uninstaller and the logo. No third-party installer tool is needed, and the
@@ -51,10 +51,12 @@ $uninst = Join-Path $obj 'Uninstall.exe'
 & $csc @common "/out:$uninst" (Join-Path $src 'Common.cs') (Join-Path $src 'Uninstall.cs') $infoFile
 if ($LASTEXITCODE -ne 0) { throw 'Uninstall.exe build failed' }
 
-# remove installers (and their .sha256 files) of other versions so dist\ only holds the current release
+# remove installers / portable exes (and their .sha256 files) of other versions so dist\ only holds the current release
 $setupName = "NexoConverter-Setup-$version.exe"
-$old = @(Get-ChildItem -Path $out -File -Filter 'NexoConverter-Setup-*.exe*' |
-    Where-Object { $_.Name -ne $setupName -and $_.Name -ne "$setupName.sha256" -and $_.Name -match '^NexoConverter-Setup-.+\.exe(\.sha256)?$' })
+$portableName = "NexoConverter-Portable-$version.exe"
+$keep = @($setupName, "$setupName.sha256", $portableName, "$portableName.sha256")
+$old = @(Get-ChildItem -Path $out -File -Filter 'NexoConverter-*.exe*' |
+    Where-Object { $keep -notcontains $_.Name -and $_.Name -match '^NexoConverter-(Setup|Portable)-.+\.exe(\.sha256)?$' })
 foreach ($f in $old) {
     Remove-Item -LiteralPath $f.FullName -Force
     Write-Host "removed old $($f.Name)" -ForegroundColor DarkYellow
@@ -68,10 +70,17 @@ $setup = Join-Path $out $setupName
     (Join-Path $src 'Common.cs') (Join-Path $src 'Setup.cs') $infoFile
 if ($LASTEXITCODE -ne 0) { throw 'Setup.exe build failed' }
 
-# checksum file in the sha256sum format: lowercase hex, two spaces, file name (ASCII, LF, no BOM)
-$hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
-$shaFile = "$setup.sha256"
-[IO.File]::WriteAllText($shaFile, "$hash  $setupName`n", (New-Object Text.UTF8Encoding $false))
-Write-Host "sha256 $hash -> $(Split-Path $shaFile -Leaf)"
+# portable build: the same self-contained exe, renamed (the app switches to portable mode by its file name)
+Write-Host "== $portableName" -ForegroundColor Cyan
+$portable = Join-Path $out $portableName
+Copy-Item -LiteralPath $app -Destination $portable -Force
 
-Get-Item $setup | Select-Object FullName, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } } | Format-Table -AutoSize
+# checksum files in the sha256sum format: lowercase hex, two spaces, file name (ASCII, LF, no BOM)
+foreach ($file in @($setup, $portable)) {
+    $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    $leaf = Split-Path $file -Leaf
+    [IO.File]::WriteAllText("$file.sha256", "$hash  $leaf`n", (New-Object Text.UTF8Encoding $false))
+    Write-Host "sha256 $hash -> $leaf.sha256"
+}
+
+Get-Item $setup, $portable | Select-Object FullName, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } } | Format-Table -AutoSize

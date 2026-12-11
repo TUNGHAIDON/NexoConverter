@@ -86,6 +86,11 @@ public sealed class OraxenConverter : IConverter
                 Progress(0.05, "settings");
                 ProcessSettings(_opt.FixKnownBugs ? _oraxen : _nexo);
             }
+            else if (_opt.ConvertSounds)
+            {
+                // app extra: "Plugin settings" off must not take sounds.yml with it
+                ProcessSounds(_opt.FixKnownBugs ? _oraxen : _nexo);
+            }
 
             // (3) unconditional deletes in both folders
             foreach (var name in new[] { "sound.yml", "hud.yml", "gestures", "font.yml" })
@@ -355,7 +360,12 @@ public sealed class OraxenConverter : IConverter
                     }
                 }
             }
+            ProcessSounds(folder);
+        }
 
+        /// <summary>sound.yml -> sounds.yml (part of §2 settings).</summary>
+        private void ProcessSounds(string folder)
+        {
             var sound = Path.Combine(folder, "sound.yml");
             var sounds = Path.Combine(folder, "sounds.yml");
             if ((File.Exists(sound) || Directory.Exists(sound)) && !File.Exists(sounds) && !Directory.Exists(sounds))
