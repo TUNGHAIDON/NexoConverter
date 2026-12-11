@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>NexoConverter</AssemblyName>
+    <RootNamespace>NexoConverter.App</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.2.0</Version>
+    <Product>Nexo Converter</Product>
+    <Company>Tùng Hài Dón</Company>
+    <Authors>Tùng Hài Dón</Authors>
+    <Copyright>© 2026 Tùng Hài Dón · youtube.com/@TungHaiDon</Copyright>
+    <AssemblyTitle>Nexo Converter</AssemblyTitle>
+    <Description>Nexo Converter – ItemsAdder / Oraxen / resource pack → Nexo (Tùng Hài Dón)</Description>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\LICENSE.txt" />
+    <Resource Include="Assets\THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\NexoConverter.Core.csproj" />
+    <ProjectReference Include="..\Oraxen\NexoConverter.Oraxen.csproj" />
+    <ProjectReference Include="..\ItemsAdder\NexoConverter.ItemsAdder.csproj" />
+  </ItemGroup>
+
+</Project>

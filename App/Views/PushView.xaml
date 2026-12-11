@@ -1,0 +1,175 @@
+<UserControl x:Class="NexoConverter.App.Views.PushView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:NexoConverter.App.Services">
+    <Grid Margin="10,22,22,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- hero: connection -->
+        <Border Style="{StaticResource HeroCard}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{s:T P.Title}" FontFamily="{StaticResource F.Display}" FontSize="24" FontWeight="Bold"/>
+                        <TextBlock Text="{s:T P.Sub}" FontSize="13" Foreground="{DynamicResource B.Text2}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="16,0,0,0">
+                        <Button Style="{StaticResource Btn.Secondary}" Command="{Binding RetryCommand}" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{s:T P.Retry}" Margin="9,0,0,1"/></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Btn.Danger}" Command="{Binding CancelCommand}" Margin="0,0,10,0" Visibility="{Binding IsUploading, Converter={StaticResource Vis}}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE711;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{s:T Q.Cancel}" Margin="9,0,0,1"/></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Btn.Primary}" Command="{Binding UploadCommand}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE898;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{s:T P.Upload}" Margin="9,0,0,1"/></StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,18,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{s:T P.Site}" Style="{StaticResource T.Caption}" Margin="2,0,0,5"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <ComboBox Style="{StaticResource Combo}" ItemsSource="{Binding Sites}" SelectedItem="{Binding SelectedSite}" DisplayMemberPath="Display"/>
+                            <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Width="36" Padding="0" Margin="8,0,0,0" Command="{Binding LoadSitesCommand}" ToolTip="{s:T P.LoadSites}">
+                                <TextBlock Text="&#xE72C;" FontFamily="{StaticResource F.Icons}" FontSize="13"/>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="{s:T P.Remote}" Style="{StaticResource T.Caption}" Margin="2,0,0,5"/>
+                        <TextBox Style="{StaticResource Input}" Text="{Binding RemoteBase, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource F.Mono}"/>
+                    </StackPanel>
+                </Grid>
+                <TextBlock Margin="2,8,0,0" FontSize="12" TextWrapping="Wrap" Visibility="{Binding SiteStatus, Converter={StaticResource Vis}}" Text="{Binding SiteStatus}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource B.Success}"/>
+                            <Style.Triggers><DataTrigger Binding="{Binding SiteError}" Value="True"><Setter Property="Foreground" Value="{DynamicResource B.Error}"/></DataTrigger></Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <ProgressBar Style="{StaticResource Progress.Thin}" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Margin="0,18,0,0"/>
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Summary}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource B.AccentText}"/>
+                    <TextBlock Text="{Binding FilesText}" FontSize="12.5" Foreground="{DynamicResource B.Text2}"/>
+                </DockPanel>
+                <!-- finished banner -->
+                <Border Margin="0,12,0,0" Padding="14,10" CornerRadius="8" Visibility="{Binding FinishedText, Converter={StaticResource Vis}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="#2216A34A"/>
+                            <Setter Property="BorderBrush" Value="#16A34A"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding FinishedWithErrors}" Value="True">
+                                    <Setter Property="Background" Value="#22E5484D"/>
+                                    <Setter Property="BorderBrush" Value="#E5484D"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE73E;" FontFamily="{StaticResource F.Icons}" FontSize="16" VerticalAlignment="Center" Foreground="#16A34A"/>
+                        <TextBlock Text="{Binding FinishedText}" FontWeight="SemiBold" FontSize="13.5" Margin="10,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- file list header -->
+        <Grid Grid.Row="1" Margin="2,18,0,10">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal">
+                <CheckBox Style="{StaticResource Check.Round}" Content="{s:T Q.SelectAll}" IsChecked="{Binding AllChecked}" Margin="8,0,16,0"/>
+                <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding MergeConverterYml}" ToolTip="{s:T P.MergeSub}">
+                    <TextBlock Text="{s:T P.Merge}" FontWeight="SemiBold"/>
+                </CheckBox>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Style="{StaticResource Btn.Link}" Command="{Binding UseLastRunCommand}">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE81C;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{s:T P.UseLast}" Margin="7,0,0,1"/></StackPanel>
+                </Button>
+                <Button Style="{StaticResource Btn.Link}" Command="{Binding PickLocalCommand}">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE838;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{s:T P.PickLocal}" Margin="7,0,0,1"/></StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- files -->
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="6,6,4,6">
+            <Grid>
+                <TextBlock Text="{s:T P.NoFiles}" Style="{StaticResource T.Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20"
+                           Visibility="{Binding HasFiles, Converter={StaticResource NotVis}}"/>
+                <ListBox Style="{StaticResource List.Plain}" ItemsSource="{Binding Files}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Height="36" Margin="10,0,10,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="90"/>
+                                </Grid.ColumnDefinitions>
+                                <CheckBox Style="{StaticResource Check.RoundSmall}" IsChecked="{Binding IsChecked}" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Rel}" FontFamily="{StaticResource F.Mono}" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource B.Text2}"/>
+                                </CheckBox>
+                                <TextBlock Grid.Column="1" Text="{Binding SizeText}" Style="{StaticResource T.Caption}" VerticalAlignment="Center" Margin="10,0"/>
+                                <Border Grid.Column="2" CornerRadius="7" Padding="8,2,8,3" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip="{Binding Message}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource B.Track}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding StatusKey}" Value="Uploading"><Setter Property="Background" Value="{DynamicResource B.AccentSoft}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding StatusKey}" Value="Done"><Setter Property="Background" Value="{DynamicResource B.SuccessSoft}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding StatusKey}" Value="Merged"><Setter Property="Background" Value="{DynamicResource B.SuccessSoft}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding StatusKey}" Value="Failed"><Setter Property="Background" Value="{DynamicResource B.ErrorSoft}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="SemiBold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource B.Muted}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding StatusKey}" Value="Uploading"><Setter Property="Foreground" Value="{DynamicResource B.AccentText}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding StatusKey}" Value="Done"><Setter Property="Foreground" Value="{DynamicResource B.Success}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding StatusKey}" Value="Merged"><Setter Property="Foreground" Value="{DynamicResource B.Success}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding StatusKey}" Value="Failed"><Setter Property="Foreground" Value="{DynamicResource B.Error}"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <!-- reminder -->
+        <Border Grid.Row="3" Margin="0,12,0,0" CornerRadius="12" Padding="14,10" Background="{DynamicResource B.AccentSoft}">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <TextBlock Text="&#xE946;" FontFamily="{StaticResource F.Icons}" Foreground="{DynamicResource B.AccentText}" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                    <TextBlock Text="{s:T P.Reminder}" Foreground="{DynamicResource B.AccentText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{s:T P.Security}" Foreground="{DynamicResource B.AccentText}" Opacity="0.8" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

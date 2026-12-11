@@ -1,0 +1,34 @@
+# build output
+bin/
+obj/
+publish/
+publish-standalone/
+dist/
+Installer/obj/
+signed/
+staging/
+
+# IDE / user files
+.vs/
+*.user
+*.suo
+
+# logs and local reports
+ui-snapshots/
+*.log
+e2e.log
+render-report.txt
+
+# secrets and signing material (signing happens on SignPath, never locally)
+.env*
+*.pfx
+*.p12
+*.snk
+*.key
+*.pem
+
+# local app settings
+settings.json
+
+# fingerprint extracted from the proprietary Nexo plugin jar: kept locally only, never published
+Core/nexo-1.19.1-converter.txt

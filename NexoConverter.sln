@@ -1,0 +1,46 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NexoConverter.Core", "Core\NexoConverter.Core.csproj", "{71DFDC62-5104-4ABC-B618-35942C6EAADE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NexoConverter.Oraxen", "Oraxen\NexoConverter.Oraxen.csproj", "{5A7DE81B-A438-4740-A8EF-73A1C6F7D16C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NexoConverter.ItemsAdder", "ItemsAdder\NexoConverter.ItemsAdder.csproj", "{4103AE7A-43CB-482F-952A-DCEAC465B4B9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NexoConverter.Cli", "Cli\NexoConverter.Cli.csproj", "{B56804DF-6769-4253-B60A-12209542B669}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NexoConverter.App", "App\NexoConverter.App.csproj", "{DCDACDAA-2BBF-4022-83E4-9D72BCF02FC8}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{71DFDC62-5104-4ABC-B618-35942C6EAADE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{71DFDC62-5104-4ABC-B618-35942C6EAADE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{71DFDC62-5104-4ABC-B618-35942C6EAADE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{71DFDC62-5104-4ABC-B618-35942C6EAADE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5A7DE81B-A438-4740-A8EF-73A1C6F7D16C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5A7DE81B-A438-4740-A8EF-73A1C6F7D16C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5A7DE81B-A438-4740-A8EF-73A1C6F7D16C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5A7DE81B-A438-4740-A8EF-73A1C6F7D16C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4103AE7A-43CB-482F-952A-DCEAC465B4B9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4103AE7A-43CB-482F-952A-DCEAC465B4B9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4103AE7A-43CB-482F-952A-DCEAC465B4B9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4103AE7A-43CB-482F-952A-DCEAC465B4B9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B56804DF-6769-4253-B60A-12209542B669}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B56804DF-6769-4253-B60A-12209542B669}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B56804DF-6769-4253-B60A-12209542B669}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B56804DF-6769-4253-B60A-12209542B669}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DCDACDAA-2BBF-4022-83E4-9D72BCF02FC8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DCDACDAA-2BBF-4022-83E4-9D72BCF02FC8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DCDACDAA-2BBF-4022-83E4-9D72BCF02FC8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DCDACDAA-2BBF-4022-83E4-9D72BCF02FC8}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>nexoconv</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\NexoConverter.Core.csproj" />
+    <ProjectReference Include="..\Oraxen\NexoConverter.Oraxen.csproj" />
+    <ProjectReference Include="..\ItemsAdder\NexoConverter.ItemsAdder.csproj" />
+  </ItemGroup>
+</Project>

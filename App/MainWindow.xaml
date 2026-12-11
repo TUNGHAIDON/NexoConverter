@@ -1,0 +1,365 @@
+﻿<Window x:Class="NexoConverter.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="clr-namespace:NexoConverter.App.Services"
+        xmlns:c="clr-namespace:NexoConverter.App.Controls"
+        xmlns:vm="clr-namespace:NexoConverter.App.ViewModels"
+        xmlns:v="clr-namespace:NexoConverter.App.Views"
+        Title="Nexo Converter" Width="1100" Height="720" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource B.WindowBg}" Foreground="{DynamicResource B.Text}"
+        FontFamily="{StaticResource F.Text}" FontSize="13"
+        TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True"
+        AllowDrop="True" Icon="pack://application:,,,/NexoConverter;component/Assets/app.ico">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:QuickConvertViewModel}"><v:QuickConvertView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PackCheckViewModel}"><v:PackCheckView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PushViewModel}"><v:PushView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView/></DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid" Background="{DynamicResource B.WindowBg}">
+        <Grid.LayoutTransform><ScaleTransform x:Name="RootScale" ScaleX="1" ScaleY="1"/></Grid.LayoutTransform>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="236"/>
+            <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ============================== sidebar -->
+        <Grid Grid.Column="0" Margin="20,0,10,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel Margin="10,58,0,28">
+                <StackPanel Orientation="Horizontal">
+                    <Image c:AuthorLink.IsLink="True" Source="pack://application:,,,/NexoConverter;component/Assets/logo.png" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="Nexo Converter" FontFamily="{StaticResource F.Display}" FontSize="16.5" FontWeight="Bold" Margin="11,0,0,1" VerticalAlignment="Center"/>
+                </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Row="1">
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE945;" Content="{s:T Nav.Quick}"
+                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=quick}"/>
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE9D5;" Content="{s:T Nav.Check}"
+                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=check}"/>
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE898;" Content="{s:T Nav.Push}"
+                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=push}"/>
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE81C;" Content="{s:T Nav.History}"
+                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=history}"/>
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE713;" Content="{s:T Nav.Settings}"
+                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=settings}"/>
+            </StackPanel>
+            <StackPanel Grid.Row="3">
+                <!-- update available -->
+                <Border DataContext="{Binding Updates}" Visibility="{Binding IsAvailable, Converter={StaticResource Vis}}"
+                        Background="{DynamicResource B.Card}" CornerRadius="14" Padding="12,12,12,12" Margin="2,0,0,12" Effect="{StaticResource E.CardSoft}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Grid Width="30" Height="30">
+                                <Ellipse Fill="{DynamicResource B.AccentSoft}"/>
+                                <Ellipse Margin="6" Stroke="{DynamicResource B.Accent}" StrokeThickness="1.6"/>
+                                <Path Data="M15,19.5 L15,10.6 M11.6,13.8 L15,10.4 L18.4,13.8" Stroke="{DynamicResource B.Accent}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            </Grid>
+                            <TextBlock Text="{Binding CardTitle}" FontWeight="SemiBold" FontSize="13.5" Margin="10,0,0,1" VerticalAlignment="Center" Foreground="{DynamicResource B.Text}"/>
+                        </StackPanel>
+                        <Button Style="{StaticResource Btn.Primary}" Height="34" HorizontalAlignment="Stretch" Padding="10,0" Command="{Binding UpdateCommand}" Content="{Binding ButtonText}" FontSize="13"/>
+                    </StackPanel>
+                </Border>
+                <Button Style="{StaticResource Btn.Link}" Command="{Binding DonateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" Foreground="{DynamicResource B.Text}" FontSize="13.5">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xEB52;" FontFamily="{StaticResource F.Icons}" FontSize="17" Foreground="#F0466E" VerticalAlignment="Center"/>
+                        <TextBlock Text="{s:T Nav.Donate}" Margin="12,0,0,1" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Btn.Link}" Command="{Binding HelpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" Foreground="{DynamicResource B.Text}" FontSize="13.5">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE897;" FontFamily="{StaticResource F.Icons}" FontSize="17" Foreground="{DynamicResource B.Accent}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{s:T Nav.Help}" Margin="12,0,0,1" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <StackPanel Orientation="Horizontal" Margin="10,10,0,0">
+                    <TextBlock Text="{Binding VersionText}" Style="{StaticResource T.Caption}" FontSize="12" VerticalAlignment="Center"/>
+                    <TextBlock Text="·" Style="{StaticResource T.Caption}" FontSize="12" Margin="6,0" VerticalAlignment="Center"/>
+                    <TextBlock Style="{StaticResource T.Caption}" FontSize="12" VerticalAlignment="Center">
+                        <Hyperlink Command="{Binding ShowLicenseCommand}" Foreground="{DynamicResource B.AccentText}" TextDecorations="{x:Null}" Cursor="Hand">
+                            <Run Text="{s:T Nav.License}"/>
+                        </Hyperlink>
+                    </TextBlock>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- ============================== content -->
+        <ContentControl x:Name="PageHost" Grid.Column="1" Margin="8,40,10,0" Content="{Binding Current}" Focusable="False">
+            <ContentControl.RenderTransform><TranslateTransform x:Name="PageShift"/></ContentControl.RenderTransform>
+        </ContentControl>
+
+        <!-- ============================== caption buttons -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True">
+            <Button Style="{StaticResource Btn.Caption}" Content="&#xE921;" Click="OnMinimize" ToolTip="{s:T Caption.Min}"/>
+            <Button x:Name="MaxBtn" Style="{StaticResource Btn.Caption}" Content="&#xE922;" Click="OnMaximize" ToolTip="{s:T Caption.Max}"/>
+            <Button Style="{StaticResource Btn.CaptionClose}" Content="&#xE8BB;" Click="OnClose" ToolTip="{s:T Caption.Close}"/>
+        </StackPanel>
+
+        <!-- ============================== help card -->
+        <Border Grid.ColumnSpan="2" Background="#33000000" Visibility="{Binding IsHelpOpen, Converter={StaticResource Vis}}" MouseDown="OnHelpBackdrop">
+            <Border Style="{StaticResource HeroCard}" Width="600" MaxHeight="640" Margin="0,30" HorizontalAlignment="Center" VerticalAlignment="Center" MouseDown="OnSwallow">
+                <Border.Resources>
+                    <Style x:Key="HelpIcon" TargetType="TextBlock">
+                        <Setter Property="FontFamily" Value="{StaticResource F.Icons}"/>
+                        <Setter Property="FontSize" Value="16"/>
+                        <Setter Property="Foreground" Value="{DynamicResource B.Accent}"/>
+                        <Setter Property="VerticalAlignment" Value="Top"/>
+                        <Setter Property="Margin" Value="0,2,12,0"/>
+                    </Style>
+                    <Style x:Key="HelpHead" TargetType="TextBlock">
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="FontSize" Value="14"/>
+                        <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
+                    </Style>
+                    <Style x:Key="HelpText" TargetType="TextBlock">
+                        <Setter Property="TextWrapping" Value="Wrap"/>
+                        <Setter Property="LineHeight" Value="21"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Margin" Value="0,4,0,0"/>
+                        <Setter Property="Foreground" Value="{DynamicResource B.Text2}"/>
+                    </Style>
+                    <Style x:Key="HelpRow" TargetType="DockPanel">
+                        <Setter Property="Margin" Value="0,0,0,16"/>
+                    </Style>
+                </Border.Resources>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16">
+                        <Image Source="pack://application:,,,/NexoConverter;component/Assets/logo.png" Width="34" Height="34"/>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{s:T Help.Title}" Style="{StaticResource T.Section}" FontSize="16"/>
+                            <TextBlock Text="{Binding VersionText}" Style="{StaticResource T.Caption}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Primary}" Content="{s:T Common.Close}" Command="{Binding HelpCommand}"/>
+                        <TextBlock Text="{Binding CreditsText}" Style="{StaticResource T.Caption}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource HelpRow}">
+                                <TextBlock Text="&#xE945;" Style="{StaticResource HelpIcon}"/>
+                                <StackPanel><TextBlock Text="{s:T Help.Quick.T}" Style="{StaticResource HelpHead}"/><TextBlock Text="{s:T Help.Quick.B}" Style="{StaticResource HelpText}"/></StackPanel>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource HelpRow}">
+                                <TextBlock Text="&#xE8B7;" Style="{StaticResource HelpIcon}"/>
+                                <StackPanel><TextBlock Text="{s:T Help.Formats.T}" Style="{StaticResource HelpHead}"/><TextBlock Text="{s:T Help.Formats.B}" Style="{StaticResource HelpText}"/></StackPanel>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource HelpRow}">
+                                <TextBlock Text="&#xE9E9;" Style="{StaticResource HelpIcon}"/>
+                                <StackPanel><TextBlock Text="{s:T Help.Options.T}" Style="{StaticResource HelpHead}"/><TextBlock Text="{s:T Help.Options.B}" Style="{StaticResource HelpText}"/></StackPanel>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource HelpRow}">
+                                <TextBlock Text="&#xE9D5;" Style="{StaticResource HelpIcon}"/>
+                                <StackPanel><TextBlock Text="{s:T Help.Check.T}" Style="{StaticResource HelpHead}"/><TextBlock Text="{s:T Help.Check.B}" Style="{StaticResource HelpText}"/></StackPanel>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource HelpRow}">
+                                <TextBlock Text="&#xE898;" Style="{StaticResource HelpIcon}"/>
+                                <StackPanel><TextBlock Text="{s:T Help.Push.T}" Style="{StaticResource HelpHead}"/><TextBlock Text="{s:T Help.Push.B}" Style="{StaticResource HelpText}"/></StackPanel>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource HelpRow}">
+                                <TextBlock Text="&#xE81C;" Style="{StaticResource HelpIcon}"/>
+                                <StackPanel><TextBlock Text="{s:T Help.History.T}" Style="{StaticResource HelpHead}"/><TextBlock Text="{s:T Help.History.B}" Style="{StaticResource HelpText}"/></StackPanel>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource HelpRow}">
+                                <TextBlock Text="&#xE713;" Style="{StaticResource HelpIcon}"/>
+                                <StackPanel><TextBlock Text="{s:T Help.Settings.T}" Style="{StaticResource HelpHead}"/><TextBlock Text="{s:T Help.Settings.B}" Style="{StaticResource HelpText}"/></StackPanel>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource HelpRow}" Margin="0">
+                                <TextBlock Text="&#xE7BA;" Style="{StaticResource HelpIcon}"/>
+                                <StackPanel><TextBlock Text="{s:T Help.Tips.T}" Style="{StaticResource HelpHead}"/><TextBlock Text="{s:T Help.Tips.B}" Style="{StaticResource HelpText}"/></StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Border>
+
+        <!-- ============================== donate card -->
+        <Border Grid.ColumnSpan="2" Background="#33000000" Visibility="{Binding IsDonateOpen, Converter={StaticResource Vis}}" MouseDown="OnOverlayBackdrop">
+            <Border Style="{StaticResource HeroCard}" Width="640" Margin="0,24" Padding="24,20,24,22" HorizontalAlignment="Center" VerticalAlignment="Center" MouseDown="OnSwallow" DataContext="{Binding Donate}">
+                <Border.Resources>
+                    <Style x:Key="DonateRow" TargetType="RadioButton">
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                        <Setter Property="Margin" Value="0,0,0,8"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="Bd" CornerRadius="12" BorderThickness="1.5" BorderBrush="{DynamicResource B.Border}" Background="{DynamicResource B.Card}" Padding="12,0,14,0" Height="54">
+                                        <DockPanel>
+                                            <Grid DockPanel.Dock="Right" Width="20" Height="20" Margin="14,0,0,0" VerticalAlignment="Center">
+                                                <Ellipse x:Name="Ring" Stroke="{DynamicResource B.BorderStrong}" StrokeThickness="1.5"/>
+                                                <Ellipse x:Name="Dot" Fill="{DynamicResource B.Accent}" Visibility="Collapsed"/>
+                                                <Path x:Name="Tick" Data="M5.6,10.3 L8.7,13.3 L14.4,7.3" Stroke="White" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/>
+                                            </Grid>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" Foreground="{DynamicResource B.Text}"/>
+                                            <Border x:Name="IconBg" Width="34" Height="34" CornerRadius="10" Background="{DynamicResource B.AccentSoft}" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Icon}" FontFamily="Segoe UI Emoji" FontSize="17" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding Label}" Margin="12,0,8,1" VerticalAlignment="Center" FontSize="13.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource B.Text}"/>
+                                        </DockPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource B.BorderStrong}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource B.Accent}"/>
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource B.AccentSoft}"/>
+                                            <Setter TargetName="IconBg" Property="Background" Value="{DynamicResource B.Card}"/>
+                                            <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource B.Accent}"/>
+                                            <Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
+                                            <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                    <Style x:Key="InfoLabel" TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource B.Text2}"/>
+                        <Setter Property="VerticalAlignment" Value="Center"/>
+                        <Setter Property="FontSize" Value="13"/>
+                    </Style>
+                    <Style x:Key="InfoValue" TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="VerticalAlignment" Value="Center"/>
+                        <Setter Property="FontSize" Value="13.5"/>
+                        <Setter Property="Margin" Value="0,0,8,0"/>
+                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                    </Style>
+                </Border.Resources>
+                <DockPanel>
+                    <!-- header -->
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" Content="&#xE8BB;" FontSize="12" VerticalAlignment="Top" Margin="0,-4,-8,0"
+                                Command="{Binding DataContext.CloseOverlayCommand, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="{s:T Common.Close}"/>
+                        <Grid Width="40" Height="40">
+                            <Ellipse Fill="#1FF0466E"/>
+                            <TextBlock Text="&#xEB52;" FontFamily="{StaticResource F.Icons}" FontSize="18" Foreground="#F0466E" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,0,0"/>
+                        </Grid>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{s:T Don.Title}" Style="{StaticResource T.Section}" FontSize="17" FontWeight="Bold"/>
+                            <TextBlock Text="{s:T Don.Sub}" Style="{StaticResource T.Caption}" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ItemsControl ItemsSource="{Binding Options}" VerticalAlignment="Center">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <RadioButton Style="{StaticResource DonateRow}" GroupName="DonateAmount" IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Grid.Column="1" Margin="20,0,0,8" VerticalAlignment="Center">
+                                    <Border Background="White" CornerRadius="12" Padding="2" BorderBrush="{DynamicResource B.Border}" BorderThickness="1" HorizontalAlignment="Center">
+                                        <Image Source="{Binding QrImage}" Width="{Binding QrSize}" Height="{Binding QrSize}" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" SnapsToDevicePixels="True"/>
+                                    </Border>
+                                    <TextBlock Text="{s:T Don.Scan}" Style="{StaticResource T.Caption}" FontSize="12" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                            <!-- account info -->
+                            <Border Background="{DynamicResource B.SubCard}" CornerRadius="12" Padding="16,4,8,4" Margin="0,8,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140"/>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="40"/>
+                                        <RowDefinition Height="40"/>
+                                        <RowDefinition Height="40"/>
+                                        <RowDefinition Height="40"/>
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Row="1" Grid.ColumnSpan="3" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,1,0,0" Margin="0,0,8,0"/>
+                                    <Border Grid.Row="2" Grid.ColumnSpan="3" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,1,0,0" Margin="0,0,8,0"/>
+                                    <Border Grid.Row="3" Grid.ColumnSpan="3" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,1,0,0" Margin="0,0,8,0"/>
+
+                                    <TextBlock Text="{s:T Don.Bank}" Style="{StaticResource InfoLabel}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Bank}" Style="{StaticResource InfoValue}"/>
+
+                                    <TextBlock Grid.Row="1" Text="{s:T Don.Account}" Style="{StaticResource InfoLabel}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Account}" Style="{StaticResource InfoValue}" FontFamily="{StaticResource F.Mono}" FontSize="14"/>
+                                    <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource Btn.Icon}" Content="&#xE8C8;" Command="{Binding CopyAccountCommand}" ToolTip="{s:T Common.Copy}"/>
+
+                                    <TextBlock Grid.Row="2" Text="{s:T Don.Holder}" Style="{StaticResource InfoLabel}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Holder}" Style="{StaticResource InfoValue}"/>
+
+                                    <TextBlock Grid.Row="3" Text="{s:T Don.Content}" Style="{StaticResource InfoLabel}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Content}" Style="{StaticResource InfoValue}"/>
+                                    <Button Grid.Row="3" Grid.Column="2" Style="{StaticResource Btn.Icon}" Content="&#xE8C8;" Command="{Binding CopyContentCommand}" ToolTip="{s:T Common.Copy}"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Border>
+
+        <!-- ============================== license / notices text -->
+        <Border Grid.ColumnSpan="2" Background="#33000000" Visibility="{Binding IsTextOpen, Converter={StaticResource Vis}}" MouseDown="OnOverlayBackdrop">
+            <Border Style="{StaticResource HeroCard}" Width="680" MaxHeight="620" Margin="0,24" HorizontalAlignment="Center" VerticalAlignment="Center" MouseDown="OnSwallow">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" Content="&#xE8BB;" FontSize="12" VerticalAlignment="Top" Margin="0,-4,-8,0" Command="{Binding CloseOverlayCommand}" ToolTip="{s:T Common.Close}"/>
+                        <Grid Width="36" Height="36">
+                            <Ellipse Fill="{DynamicResource B.AccentSoft}"/>
+                            <TextBlock Text="&#xE8A5;" FontFamily="{StaticResource F.Icons}" FontSize="16" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding TextTitle}" Style="{StaticResource T.Section}" FontSize="16"/>
+                            <TextBlock Text="{Binding VersionText}" Style="{StaticResource T.Caption}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0" LastChildFill="False">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Primary}" Content="{s:T Common.Close}" Command="{Binding CloseOverlayCommand}"/>
+                    </DockPanel>
+                    <Border Background="{DynamicResource B.SubCard}" CornerRadius="12" Padding="4">
+                        <TextBox Text="{Binding TextBody, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource B.Text}"
+                                 FontFamily="{StaticResource F.Mono}" FontSize="12" TextWrapping="Wrap" Padding="10,8"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CaretBrush="{DynamicResource B.Text}" SelectionBrush="{DynamicResource B.Accent}"/>
+                    </Border>
+                </DockPanel>
+            </Border>
+        </Border>
+
+        <!-- ============================== drop overlay -->
+        <Border x:Name="DropOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" Background="#55ECEDF3" IsHitTestVisible="False">
+            <Border Margin="24" CornerRadius="20" BorderThickness="2" BorderBrush="{DynamicResource B.Accent}" Background="#227B6CF6">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE896;" FontFamily="{StaticResource F.Icons}" FontSize="44" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{s:T Drop.Overlay}" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource B.Text}"/>
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- ============================== toast -->
+        <Border x:Name="Toast" Grid.ColumnSpan="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" CornerRadius="12" Padding="16,10"
+                Background="{DynamicResource B.Toast}" Effect="{StaticResource E.Card}" MaxWidth="620" IsHitTestVisible="False" Opacity="0">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="ToastIcon" Text="&#xE946;" FontFamily="{StaticResource F.Icons}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource B.OnToast}"/>
+                <TextBlock Text="{Binding ToastText}" Margin="10,0,0,0" Foreground="{DynamicResource B.OnToast}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

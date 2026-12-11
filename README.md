@@ -1,0 +1,106 @@
+# Nexo Converter
+
+Chuyển ItemsAdder / Oraxen / resource pack sang định dạng của plugin **Nexo** (Minecraft) — ứng dụng Windows (WPF, .NET 8) kèm công cụ dòng lệnh.
+Convert ItemsAdder / Oraxen / resource packs to the **Nexo** plugin format (Minecraft) — a Windows app (WPF, .NET 8) plus a command-line tool.
+
+Tác giả / Author: **Tùng Hài Dón** — [youtube.com/@TungHaiDon](https://www.youtube.com/@TungHaiDon) · License: [MIT](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+
+> Nexo Converter là công cụ độc lập, không liên kết với NexoMC, ItemsAdder hay Oraxen.
+> Nexo Converter is an independent tool, not affiliated with NexoMC, ItemsAdder or Oraxen.
+
+---
+
+## Tiếng Việt
+
+### Ứng dụng làm gì
+- Đọc thư mục hoặc file .zip chứa cấu hình ItemsAdder, Oraxen hoặc resource pack và xuất ra thư mục Nexo: item, glyph, công thức chế tạo, resource pack, cài đặt.
+- Dọn resource pack (bỏ file không dùng, sửa lỗi đã biết), kiểm tra pack Nexo sau khi chuyển, lưu lịch sử chuyển đổi.
+- Logic chuyển đổi được chuyển thể từ bộ chuyển đổi tích hợp của Nexo 1.19.1.
+
+### Tải về
+Vào trang [Releases](https://github.com/TungHaiDon/NexoConverter/releases), tải `NexoConverter-Setup-<phiên bản>.exe` rồi chạy. Bộ cài cài theo người dùng (không cần quyền admin), không cần cài .NET.
+Có thể kiểm tra file bằng `NexoConverter-Setup-<phiên bản>.exe.sha256`:
+```powershell
+(Get-FileHash .\NexoConverter-Setup-1.2.0.exe -Algorithm SHA256).Hash.ToLower()
+```
+Bộ cài hỗ trợ: `/S` (im lặng), `/NOSHORTCUT`, `/NOLAUNCH`, `/UPDATE` (dùng bởi trình tự cập nhật), `/D=<thư mục>` (đặt cuối cùng).
+
+### Tự build
+Cần Windows 10/11 x64 và [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+```powershell
+dotnet build NexoConverter.sln -c Release   # build tất cả
+.\publish.ps1                               # publish\ (cần .NET Desktop Runtime) và publish-standalone\ (tự chứa)
+.\build-installer.ps1                       # dist\NexoConverter-Setup-<ver>.exe + .sha256
+```
+Bộ cài được biên dịch bằng `csc.exe` của .NET Framework 4.x có sẵn trong Windows, không cần công cụ bên thứ ba.
+
+Bản phát hành chính thức có thể kèm một "dấu vân tay" tương thích được tạo cục bộ từ file jar Nexo (`Core/nexo-1.19.1-converter.txt`, không có trong repo). Bản build từ mã nguồn công khai không có file này nên sẽ bỏ qua bước kiểm tra "logic chuyển đổi của Nexo đã thay đổi"; mọi chức năng chuyển đổi khác vẫn hoạt động như nhau.
+
+### Dòng lệnh (CLI)
+Xem phần [CLI usage](#cli-usage) bên dưới (giống nhau cho cả hai ngôn ngữ).
+
+---
+
+## English
+
+### What it does
+- Reads a folder or .zip with ItemsAdder, Oraxen or resource-pack content and writes a Nexo folder: items, glyphs, recipes, resource pack and settings.
+- Cleans the resource pack (drops unused files, fixes known bugs), validates the converted Nexo pack and keeps a conversion history.
+- The conversion logic is adapted from the built-in converter of Nexo 1.19.1.
+
+### Download
+Get `NexoConverter-Setup-<version>.exe` from [Releases](https://github.com/TungHaiDon/NexoConverter/releases) and run it. It installs per user (no admin rights) and bundles the .NET runtime.
+Verify it against `NexoConverter-Setup-<version>.exe.sha256` (see the PowerShell line above).
+Installer switches: `/S` (silent), `/NOSHORTCUT`, `/NOLAUNCH`, `/UPDATE` (used by the self-updater), `/D=<folder>` (must be last).
+
+### Build from source
+Requires Windows 10/11 x64 and the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+```powershell
+dotnet build NexoConverter.sln -c Release   # build everything
+.\publish.ps1                               # publish\ (needs .NET Desktop Runtime) and publish-standalone\ (self-contained)
+.\build-installer.ps1                       # dist\NexoConverter-Setup-<ver>.exe + .sha256
+```
+The installer is compiled with the .NET Framework 4.x `csc.exe` that ships with Windows; no third-party tool is needed.
+
+Official release builds may include a locally generated compatibility fingerprint of the Nexo jar (`Core/nexo-1.19.1-converter.txt`, not part of this repository). Public builds without it skip the "Nexo converter logic changed" check; all other conversion features work the same.
+
+### CLI usage
+```text
+nexoconv <input folder|zip> <output folder> [options]
+
+  --mode auto|oraxen|itemsadder   which source format to convert (default: auto)
+  --prefer <name>                 preferred source when several are found (default: ItemsAdder)
+  --no-items --no-glyphs --no-recipes --no-pack --no-settings
+                                  skip a part of the conversion
+  --literal                       convert literally: no known-bug fixes, no pack sanitizing
+  --no-sanitize                   do not clean the resource pack
+  --zip                           write a .zip instead of a folder
+  --overwrite | --rename          what to do with files that already exist in the output
+
+nexoconv --jar-info <nexo.jar>              Nexo version and converter changes compared with 1.19.1
+nexoconv --jar-baseline <nexo.jar> <out>    write the converter fingerprint file
+```
+Run it from source with `dotnet run --project Cli -- <input> <output> [options]`.
+Exit codes: 0 ok, 1 error, 2 unknown option, 3 conversion finished with errors.
+
+---
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Release binaries (`NexoConverter.exe` and `NexoConverter-Setup-<version>.exe`) are built from this repository by the GitHub Actions workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) and signed through SignPath. Nothing is signed from a developer machine.
+- Only artifacts built from the source code in this repository are signed.
+
+### Team roles
+| Role | Member |
+|---|---|
+| Committer / reviewer | [Tùng Hài Dón](https://github.com/TungHaiDon) (repository owner) |
+| Approver (signing requests) | [Tùng Hài Dón](https://github.com/TungHaiDon) (repository owner) |
+
+### Privacy statement
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+The only network requests Nexo Converter makes go to `api.github.com` / `github.com` (release download hosts) to check for and download updates of Nexo Converter itself, and only when automatic update checking is enabled (on by default, at most every few hours; it can be turned off in Settings) or when the user starts a check. No telemetry, analytics or personal data is collected or sent. (GitHub may redirect release downloads to its own download host, e.g. `objects.githubusercontent.com`.)
+The optional "Push to server" feature does not connect anywhere by itself: when the user starts it, it hands files to the separately installed NixSCP program, which uses the server connections the user configured there.
+Chương trình chỉ gửi yêu cầu mạng tới `api.github.com` / `github.com` để kiểm tra và tải bản cập nhật, và chỉ khi tính năng tự kiểm tra cập nhật đang bật (mặc định bật, có thể tắt trong Cài đặt) hoặc khi người dùng bấm kiểm tra. Không có telemetry, không thu thập dữ liệu cá nhân.

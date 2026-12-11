@@ -1,0 +1,171 @@
+# Builds Nexo Converter, signs it through SignPath (when configured) and publishes a GitHub Release.
+#
+# Trigger: push a tag "v<version>" (must equal <Version> in App/NexoConverter.App.csproj), e.g.
+#   git tag v1.2.0
+#   git push --tags
+# or run it by hand (Actions > Release > Run workflow): that creates a DRAFT release.
+#
+# Signing: if the secret SIGNPATH_API_TOKEN is not set (e.g. before SignPath Foundation approved the project),
+# the signing steps are skipped and an UNSIGNED release is published. See docs/SIGNPATH.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # create the release
+  actions: read     # SignPath reads the uploaded artifacts / job details
+
+env:
+  SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+  SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID || secrets.SIGNPATH_ORGANIZATION_ID }}
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Check tools (.NET Framework csc.exe for the installer)
+        shell: powershell
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (-not (Test-Path $csc)) { throw "csc.exe not found: $csc" }
+          Write-Host "csc: $csc"
+          dotnet --info | Select-Object -First 12
+
+      - name: Publish app (unsigned)
+        shell: powershell
+        run: .\publish.ps1
+
+      - name: Read version
+        id: ver
+        shell: powershell
+        run: |
+          $exe = 'publish-standalone\NexoConverter.exe'
+          $v = ((Get-Item $exe).VersionInfo.ProductVersion -split '\+')[0]
+          if ('${{ github.ref_type }}' -eq 'tag' -and '${{ github.ref_name }}' -ne "v$v") {
+            throw "Tag ${{ github.ref_name }} does not match the app version $v (App/NexoConverter.App.csproj)"
+          }
+          Write-Host "version $v"
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
+
+      # ---------------------------------------------------------------- app exe
+      - name: Upload unsigned app
+        id: upload-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-unsigned
+          path: publish-standalone/NexoConverter.exe
+          if-no-files-found: error
+
+      # SignPath docs (docs.signpath.io/trusted-build-systems/github) currently show @v3 of this action; the
+      # inputs used here are the same. Pinned to the major version documented by SignPath.
+      - name: Sign app (SignPath)
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ env.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: 'NexoConverter'
+          signing-policy-slug: 'release-signing'
+          artifact-configuration-slug: 'app'
+          github-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600   # release-signing needs a manual approval in SignPath
+          output-artifact-directory: signed/app
+
+      - name: Use signed app
+        if: env.SIGNPATH_API_TOKEN != ''
+        shell: powershell
+        run: |
+          $signed = 'signed\app\NexoConverter.exe'
+          $sig = Get-AuthenticodeSignature $signed
+          if ($sig.Status -ne 'Valid') { throw "Signed app has signature status $($sig.Status)" }
+          Write-Host "signed by: $($sig.SignerCertificate.Subject)"
+          Copy-Item $signed 'publish-standalone\NexoConverter.exe' -Force
+
+      # ---------------------------------------------------------------- installer
+      - name: Build installer
+        shell: powershell
+        run: .\build-installer.ps1 -SkipPublish
+
+      - name: Stage installer for signing
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force staging | Out-Null
+          Copy-Item 'dist\NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe' 'staging\NexoConverter-Setup.exe' -Force
+
+      - name: Upload unsigned installer
+        id: upload-setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup-unsigned
+          path: staging/NexoConverter-Setup.exe
+          if-no-files-found: error
+
+      - name: Sign installer (SignPath)
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ env.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: 'NexoConverter'
+          signing-policy-slug: 'release-signing'
+          artifact-configuration-slug: 'installer'
+          github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed/setup
+
+      - name: Use signed installer
+        if: env.SIGNPATH_API_TOKEN != ''
+        shell: powershell
+        run: |
+          $signed = 'signed\setup\NexoConverter-Setup.exe'
+          $sig = Get-AuthenticodeSignature $signed
+          if ($sig.Status -ne 'Valid') { throw "Signed installer has signature status $($sig.Status)" }
+          Copy-Item $signed 'dist\NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe' -Force
+
+      - name: SHA-256
+        shell: powershell
+        run: |
+          $name = 'NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe'
+          $file = Join-Path 'dist' $name
+          $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText((Resolve-Path 'dist').Path + "\$name.sha256", "$hash  $name`n", (New-Object Text.UTF8Encoding $false))
+          Get-Content "dist\$name.sha256"
+          if (-not $env:SIGNPATH_API_TOKEN) { Write-Host '::warning::SIGNPATH_API_TOKEN is not set - this release is UNSIGNED' }
+
+      - name: Upload release files (workflow artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ steps.ver.outputs.version }}
+          path: |
+            dist/NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe
+            dist/NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe.sha256
+
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
+          name: Nexo Converter ${{ steps.ver.outputs.version }}
+          draft: ${{ github.ref_type != 'tag' }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe
+            dist/NexoConverter-Setup-${{ steps.ver.outputs.version }}.exe.sha256

@@ -1,0 +1,31 @@
+# Compile check for every push and pull request (no publish, no signing, no release).
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build solution
+        run: dotnet build NexoConverter.sln -c Release
+
+      - name: CLI smoke test (--help)
+        run: dotnet run --project Cli/NexoConverter.Cli.csproj -c Release --no-build -- --help

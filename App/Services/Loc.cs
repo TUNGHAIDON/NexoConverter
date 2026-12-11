@@ -1,0 +1,372 @@
+﻿using System.ComponentModel;
+using System.Windows.Data;
+using System.Windows.Markup;
+
+namespace NexoConverter.App.Services;
+
+/// <summary>
+/// Tiny live-switchable localization service. XAML binds through <see cref="TExtension"/> ({s:T Key}); switching
+/// <see cref="Language"/> raises "Item[]" so every bound string updates without reloading views.
+/// </summary>
+public sealed class Loc : INotifyPropertyChanged
+{
+    public static Loc I { get; } = new();
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public static event Action? LanguageChanged;
+
+    private string _lang = "vi";
+    public string Language
+    {
+        get => _lang;
+        set
+        {
+            if (_lang == value) return;
+            _lang = value == "en" ? "en" : "vi";
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Language)));
+            LanguageChanged?.Invoke();
+        }
+    }
+
+    public string this[string key] => T(key);
+
+    public static string T(string key)
+    {
+        if (Strings.TryGetValue(key, out var v)) return I._lang == "en" ? v.En : v.Vi;
+        return key;
+    }
+
+    public static string F(string key, params object?[] args)
+    {
+        try { return string.Format(T(key), args); } catch { return T(key); }
+    }
+
+    private static readonly Dictionary<string, (string Vi, string En)> Strings = new()
+    {
+        // ---- shell
+        ["App.Name"] = ("Nexo Converter", "Nexo Converter"),
+        ["Nav.Quick"] = ("Chuyển đổi nhanh", "Quick convert"),
+        ["Nav.Check"] = ("Kiểm tra pack", "Pack checks"),
+        ["Nav.Push"] = ("Đẩy lên server", "Push to server"),
+        ["Nav.History"] = ("Lịch sử", "History"),
+        ["Nav.Settings"] = ("Cài đặt", "Settings"),
+        ["Nav.Help"] = ("Hướng dẫn", "Guide"),
+        ["Nav.Version"] = ("Phiên bản {0}", "Version {0}"),
+        ["Caption.Min"] = ("Thu nhỏ", "Minimize"),
+        ["Caption.Max"] = ("Phóng to", "Maximize"),
+        ["Caption.Close"] = ("Đóng", "Close"),
+        ["Drop.Overlay"] = ("Thả thư mục hoặc file .zip để quét", "Drop a folder or .zip to scan"),
+
+        // ---- quick convert
+        ["Q.Selected"] = ("Đã chọn", "Selected"),
+        ["Q.Entries"] = ("mục", "entries"),
+        ["Q.Found"] = ("Tìm thấy {0} item · {1} file · {2}", "Found {0} items · {1} files · {2}"),
+        ["Q.NoInput"] = ("Chưa chọn dữ liệu nguồn", "No input selected yet"),
+        ["Q.Rescan"] = ("Quét lại", "Rescan"),
+        ["Q.Convert"] = ("Chuyển đổi", "Convert"),
+        ["Q.Cancel"] = ("Huỷ", "Cancel"),
+        ["Q.Scanning"] = ("Đang quét…", "Scanning…"),
+        ["Q.Opening"] = ("Đang mở dữ liệu nguồn…", "Opening input…"),
+        ["Q.Converting"] = ("Đang chuyển đổi", "Converting"),
+        ["Q.Source"] = ("Nguồn", "Source"),
+        ["Q.Output"] = ("Đầu ra", "Output"),
+        ["Q.PickFolder"] = ("Chọn thư mục", "Choose folder"),
+        ["Q.PickZip"] = ("Chọn .zip", "Choose .zip"),
+        ["Q.Browse"] = ("Duyệt…", "Browse…"),
+        ["Q.OutputHint"] = ("Thư mục Nexo sẽ được tạo bên trong", "A Nexo folder is created inside it"),
+        ["Q.DropTitle"] = ("Kéo thả thư mục plugin hoặc file .zip vào đây", "Drag a plugin folder or .zip here"),
+        ["Q.DropSub"] = ("Hỗ trợ ItemsAdder (contents/ hoặc thư mục namespace có configs/, resourcepack/), Oraxen (items/, pack/), Nexo và resource pack chỉ có models/textures. Có thể chọn cả thư mục chứa nhiều pack và file .zip.", "Supports ItemsAdder (contents/ or a namespace folder with configs/, resourcepack/), Oraxen (items/, pack/), Nexo and plain resource packs (models/textures only). A folder holding many packs and .zip files works too."),
+        ["Q.SelectAll"] = ("Chọn tất cả", "Select all"),
+        ["Q.Defaults"] = ("Mặc định", "Defaults"),
+        ["Q.NoPlugins"] = ("Không tìm thấy thư mục ItemsAdder/Oraxen trong nguồn đã chọn", "No ItemsAdder/Oraxen data folder found in the selected input"),
+        ["Q.NoPluginsFound"] = ("Không có dữ liệu ItemsAdder/Oraxen/Nexo để chuyển. Chỉ thấy: {0} (chưa hỗ trợ)", "No ItemsAdder/Oraxen/Nexo data to convert. Found only: {0} (not supported)"),
+        ["Q.SkippedRoot"] = ("{0} · bỏ qua (trùng với bản {1})", "{0} · skipped (same as the {1} copy)"),
+        ["Q.Options"] =("Tuỳ chọn chuyển đổi", "Conversion options"),
+        ["Q.OptionsSub"] = ("Sửa lỗi, làm sạch model, nén zip, xử lý file trùng", "Bug fixes, model cleanup, zip, conflicts"),
+        ["Q.FixBugs"] = ("Sửa lỗi converter của Nexo", "Fix Nexo converter bugs"),
+        ["Q.FixBugsSub"] = ("Áp dụng hành vi đúng ở những chỗ converter Nexo 1.19.1 bị lỗi", "Apply the intended behaviour where Nexo 1.19.1's converter is buggy"),
+        ["Q.Sanitize"] = ("Làm sạch model JSON", "Sanitize model JSON"),
+        ["Q.SanitizeSub"] = ("Sửa parent/texture không hợp lệ khiến Nexo bỏ qua model", "Repair invalid parent/texture keys that make Nexo drop models"),
+        ["Q.Zip"] = ("Tạo Nexo.zip", "Create Nexo.zip"),
+        ["Q.ZipSub"] = ("Nén thư mục Nexo đầu ra thành một file zip", "Also pack the output Nexo folder into a zip"),
+        ["Q.Conflict"] = ("Khi file đã tồn tại", "When a file already exists"),
+        ["Q.Skip"] = ("Bỏ qua file đã có", "Skip existing"),
+        ["Q.Overwrite"] = ("Ghi đè", "Overwrite"),
+        ["Q.Rename"] = ("Tự đổi tên", "Auto-rename"),
+        ["Q.RenameTip"] = ("File cấu hình trùng tên được lưu thành ten_1.yml, ten_2.yml…; file giống hệt bị bỏ qua; texture/model giữ bản cũ (đổi tên sẽ làm hỏng đường dẫn).", "Conflicting config files are saved as name_1.yml, name_2.yml…; identical files are skipped; textures/models keep the existing file (renaming would break paths)."),
+        ["Q.Log"] = ("Nhật ký", "Log"),
+        ["Q.LogEmpty"] = ("Chưa có nhật ký", "No log yet"),
+        ["Q.ClearLog"] = ("Xoá", "Clear"),
+        ["Q.CopyLog"] = ("Sao chép", "Copy"),
+        ["Q.ResultTitle"] = ("Chuyển đổi hoàn tất", "Conversion finished"),
+        ["Q.ResultCancelled"] = ("Đã huỷ chuyển đổi", "Conversion cancelled"),
+        ["Q.ResultFailed"] = ("Chuyển đổi thất bại", "Conversion failed"),
+        ["Q.ResultLine"] = ("{0} file đã ghi · {1} bỏ qua · {2} cảnh báo · {3} lỗi · {4}", "{0} written · {1} skipped · {2} warnings · {3} errors · {4}"),
+        ["Q.OpenFolder"] = ("Mở thư mục", "Open folder"),
+        ["Q.NeedOutput"] = ("Hãy chọn thư mục đầu ra", "Please choose an output folder"),
+        ["Q.Stage"] = ("Giai đoạn: {0}", "Stage: {0}"),
+        ["Q.Broken"] = ("{0} file lỗi", "{0} broken"),
+        ["Q.BrokenTip"] = ("Không đọc được YAML: {0}", "Could not parse YAML: {0}"),
+        ["Q.PartOfItems"] = ("thuộc Items", "part of Items"),
+        ["Q.CountItems"] = ("{0} item", "{0} items"),
+        ["Q.CountEntries"] = ("{0} mục", "{0} entries"),
+        ["Q.CountFiles"] = ("{0} file", "{0} files"),
+        ["Q.ScanFailed"] = ("Quét thất bại: {0}", "Scan failed: {0}"),
+
+        ["Cat.Items"] = ("Item", "Items"),
+        ["Cat.Glyphs"] = ("Glyph / font_images", "Glyphs / font_images"),
+        ["Cat.Recipes"] = ("Công thức chế tạo", "Recipes"),
+        ["Cat.ResourcePack"] = ("Resource pack", "Resource pack"),
+        ["Cat.Settings"] = ("Cài đặt & tin nhắn", "Settings & messages"),
+        ["Cat.Armor"] = ("Giáp tuỳ chỉnh", "Custom armor"),
+        ["Cat.Furniture"] = ("Nội thất / block", "Furniture / blocks"),
+
+        // ---- pack checks
+        ["C.Title"] = ("Kiểm tra pack", "Pack checks"),
+        ["C.Sub"] = ("Kiểm tra JSON, key Minecraft, texture/model bị thiếu và tham chiếu trong item config", "Checks JSON, Minecraft keys, missing textures/models and item config references"),
+        ["C.Folder"] = ("Thư mục Nexo", "Nexo folder"),
+        ["C.Run"] = ("Kiểm tra", "Check"),
+        ["C.Running"] = ("Đang kiểm tra…", "Checking…"),
+        ["C.FixAll"] = ("Tự sửa tất cả", "Auto-fix all"),
+        ["C.Fix"] = ("Tự sửa", "Auto-fix"),
+        ["C.OpenFile"] = ("Mở file", "Open file"),
+        ["C.All"] = ("Tất cả", "All"),
+        ["C.Errors"] = ("Lỗi", "Errors"),
+        ["C.Warnings"] = ("Cảnh báo", "Warnings"),
+        ["C.Infos"] = ("Thông tin", "Info"),
+        ["C.Problems"] = ("vấn đề", "issues"),
+        ["C.Summary"] = ("{0} model · {1} file item config · {2} pack", "{0} models · {1} item config files · {2} packs"),
+        ["C.NotRun"] = ("Chọn thư mục Nexo rồi bấm Kiểm tra", "Choose a Nexo folder and press Check"),
+        ["C.Clean"] = ("Không phát hiện vấn đề nào", "No issues found"),
+        ["C.Fixed"] = ("Đã sửa {0} file model", "Fixed {0} model file(s)"),
+        ["C.NoFolder"] = ("Thư mục không tồn tại", "Folder does not exist"),
+
+        // ---- push
+        ["P.Title"] = ("Đẩy lên server", "Push to server"),
+        ["P.Sub"] = ("Tải file qua NixSCP Agent Access — mật khẩu luôn nằm trong NixSCP", "Upload through NixSCP Agent Access — passwords stay inside NixSCP"),
+        ["P.Exe"] = ("NixSCP (nixscp.exe)", "NixSCP (nixscp.exe)"),
+        ["P.Site"] = ("Site", "Site"),
+        ["P.LoadSites"] = ("Tải danh sách site", "Load sites"),
+        ["P.Remote"] = ("Thư mục trên server", "Remote folder"),
+        ["P.Local"] = ("Thư mục Nexo cục bộ", "Local Nexo folder"),
+        ["P.UseLast"] = ("Lần chạy gần nhất", "Last run"),
+        ["P.PickLocal"] = ("Chọn thư mục…", "Choose folder…"),
+        ["P.Merge"] = ("Gộp converter.yml", "Merge converter.yml"),
+        ["P.MergeSub"] = ("Tải converter.yml trên server về và thêm changedItemIds thay vì ghi đè", "Download the server's converter.yml and add changedItemIds instead of overwriting"),
+        ["P.Upload"] = ("Tải lên", "Upload"),
+        ["P.Retry"] = ("Thử lại file lỗi", "Retry failed"),
+        ["P.Files"] = ("{0}/{1} file được chọn · {2}", "{0}/{1} files selected · {2}"),
+        ["P.NoFiles"] = ("Chưa có file. Hãy chạy chuyển đổi hoặc chọn một thư mục Nexo.", "No files yet. Run a conversion or choose a Nexo folder."),
+        ["P.Reminder"] = ("Sau khi tải lên, chạy /nexo reload all trên server.", "After uploading, run /nexo reload all on the server."),
+        ["P.Done"] = ("Đã tải {0} file · {1} lỗi", "Uploaded {0} files · {1} failed"),
+        ["P.Finished"] = ("Tải lên hoàn tất · {0} file. Vào game chạy /nexo reload all", "Upload complete · {0} files. Run /nexo reload all in game"),
+        ["P.FinishedErrors"] = ("Tải lên xong nhưng có lỗi · {0} file thành công, {1} file lỗi (bấm Thử lại file lỗi)", "Upload finished with errors · {0} ok, {1} failed (press Retry failed)"),
+        ["P.Cancelled"] = ("Đã huỷ tải lên · {0}/{1} file đã tải", "Upload cancelled · {0}/{1} files uploaded"),
+        ["P.NoSite"] = ("Hãy chọn site", "Please choose a site"),
+        ["P.ExeMissing"] = ("Không tìm thấy nixscp.exe", "nixscp.exe not found"),
+        ["P.SitesLoaded"] = ("Đã tải {0} site", "Loaded {0} sites"),
+        ["P.Status.Pending"] = ("Chờ", "Pending"),
+        ["P.Status.Uploading"] = ("Đang tải", "Uploading"),
+        ["P.Status.Done"] = ("Xong", "Done"),
+        ["P.Status.Failed"] = ("Lỗi", "Failed"),
+        ["P.Status.Merged"] = ("Đã gộp", "Merged"),
+        ["P.Security"] = ("Ứng dụng không bao giờ đọc cấu hình NixSCP hay hỏi mật khẩu.", "This app never reads NixSCP's configuration or asks for passwords."),
+
+        // ---- history
+        ["H.Title"] = ("Lịch sử", "History"),
+        ["H.Sub"] = ("Các lần chuyển đổi trước đây", "Previous conversion runs"),
+        ["H.Empty"] = ("Chưa có lần chạy nào", "No runs yet"),
+        ["H.OpenOutput"] = ("Mở đầu ra", "Open output"),
+        ["H.Rescan"] = ("Quét lại nguồn", "Rescan input"),
+        ["H.Delete"] = ("Xoá", "Delete"),
+        ["H.ClearAll"] = ("Xoá tất cả", "Clear all"),
+        ["H.Line"] = ("{0} file · {1} bỏ qua · {2} cảnh báo · {3} lỗi · {4}", "{0} files · {1} skipped · {2} warnings · {3} errors · {4}"),
+        ["H.Status.ok"] = ("Thành công", "Succeeded"),
+        ["H.Status.cancelled"] = ("Đã huỷ", "Cancelled"),
+        ["H.Status.failed"] = ("Thất bại", "Failed"),
+
+        // ---- settings
+        ["S.Title"] = ("Cài đặt", "Settings"),
+        ["S.Sub"] = ("Ngôn ngữ, giao diện và tuỳ chọn mặc định", "Language, appearance and defaults"),
+        ["S.Appearance"] = ("Giao diện", "Appearance"),
+        ["S.Language"] = ("Ngôn ngữ", "Language"),
+        ["S.Theme"] = ("Chủ đề", "Theme"),
+        ["S.Light"] = ("Sáng", "Light"),
+        ["S.Dark"] = ("Tối", "Dark"),
+        ["S.Defaults"] = ("Tuỳ chọn chuyển đổi mặc định", "Default conversion options"),
+        ["S.Server"] = ("Server (NixSCP)", "Server (NixSCP)"),
+        ["S.Data"] = ("Dữ liệu", "Data"),
+        ["S.SettingsFile"] = ("File cài đặt", "Settings file"),
+        ["S.ClearHistory"] = ("Xoá lịch sử", "Clear history"),
+        ["S.HistoryCleared"] = ("Đã xoá lịch sử", "History cleared"),
+        ["S.About"] = ("Giới thiệu", "About"),
+        ["S.AboutText"] = ("Chuyển thư mục plugin ItemsAdder / Oraxen sang định dạng Nexo.", "Converts ItemsAdder / Oraxen plugin folders into Nexo format."),
+        ["S.Credits"] = ("Dựa trên converter của Nexo {0}", "Based on Nexo {0} converter"),
+
+        // ---- nexo jar
+        ["J.Section"] = ("Plugin Nexo (.jar)", "Nexo plugin (.jar)"),
+        ["J.Pick"] = ("Chọn nexo.jar…", "Choose nexo.jar…"),
+        ["J.ResetBtn"] = ("Dùng bản tích hợp", "Use built-in"),
+        ["J.BuiltIn"] = ("Đang dùng Nexo {0} (tích hợp sẵn)", "Using Nexo {0} (built-in)"),
+        ["J.BuiltInSub"] = ("Chưa nạp file jar nào. Nạp file nexo-x.y.z.jar mới để app đọc phiên bản, converter.yml mặc định và kiểm tra converter của Nexo có thay đổi không.", "No jar loaded. Load a newer nexo-x.y.z.jar so the app reads its version, default converter.yml and checks whether Nexo's converter changed."),
+        ["J.Loaded"] = ("Đang dùng Nexo {0} · {1}", "Using Nexo {0} · {1}"),
+        ["J.Same"] = ("Converter giống hệt bản {0} mà app đã port → kết quả chuyển đổi tương thích hoàn toàn.", "Converter is identical to the {0} version this app ports → output is fully compatible."),
+        ["J.Changed"] = ("Converter khác bản {0}: {1} chuỗi mới, {2} chuỗi bị bỏ, {3} class thay đổi. converter.yml và phiên bản đã được cập nhật; phần logic thay đổi (danh sách bên dưới) cần cập nhật code app.", "Converter differs from {0}: {1} new strings, {2} removed, {3} class changes. converter.yml and version were updated; the changed logic (list below) needs an app code update."),
+        ["J.Help"] = ("Có thể kéo-thả file .jar vào cửa sổ. App không chạy code Java: file jar được dùng để lấy dữ liệu (phiên bản, converter.yml) và phát hiện thay đổi so với bản đã port.", "You can also drop a .jar on the window. The app does not run Java code: the jar provides data (version, converter.yml) and detects changes against the ported version."),
+        ["J.ImportedSame"] = ("Đã nạp Nexo {0} — converter không đổi", "Loaded Nexo {0} — converter unchanged"),
+        ["J.ImportedChanged"] = ("Đã nạp Nexo {0} — converter có thay đổi, xem Cài đặt", "Loaded Nexo {0} — converter changed, see Settings"),
+        ["J.Reset"] = ("Đã chuyển về Nexo {0} tích hợp", "Switched back to built-in Nexo {0}"),
+        ["J.Failed"] = ("Không đọc được file jar: {0}", "Could not read the jar: {0}"),
+
+        // ---- help
+        ["Help.Title"] = ("Hướng dẫn sử dụng", "User guide"),
+        ["Help.Quick.T"] = ("Chuyển đổi nhanh", "Quick convert"),
+        ["Help.Quick.B"] = (
+            "• Kéo thả thư mục hoặc file .zip vào cửa sổ, hoặc bấm Chọn thư mục / Chọn .zip. Có thể chọn cả thư mục chứa nhiều pack, app tự mở các file .zip bên trong.\n" +
+            "• App quét và chia theo nhóm: Item, Glyph, Công thức, Resource pack, Cài đặt… Bỏ tích nhóm hoặc từng file không muốn chuyển.\n" +
+            "• Chọn thư mục Đầu ra (không được nằm trong thư mục nguồn). App tạo thư mục Nexo bên trong, cấu trúc giống plugins/Nexo trên server.\n" +
+            "• Bấm Chuyển đổi, theo dõi tiến trình và Nhật ký; có thể Huỷ giữa chừng. Quét lại khi bạn sửa file nguồn.",
+            "• Drop a folder or .zip onto the window, or press Choose folder / Choose .zip. A folder holding many packs works too, .zip files inside are opened automatically.\n" +
+            "• The scan groups everything into Items, Glyphs, Recipes, Resource pack, Settings… Untick groups or single files you don't want.\n" +
+            "• Choose an Output folder (not inside the input). A Nexo folder is created in it with the same layout as plugins/Nexo on the server.\n" +
+            "• Press Convert and follow the progress and Log; you can Cancel. Use Rescan after editing the source."),
+        ["Help.Formats.T"] = ("Định dạng được nhận diện", "Supported inputs"),
+        ["Help.Formats.B"] = (
+            "• ItemsAdder: thư mục ItemsAdder (contents/), hoặc thư mục namespace có configs/ + resourcepack/.\n" +
+            "• Oraxen: thư mục có items/ và pack/.\n" +
+            "• Nexo: thư mục Nexo có sẵn trong pack được chép nguyên trạng.\n" +
+            "• Resource pack thuần (chỉ có assets/ models, textures — như pack MMOItems/ModelEngine): mỗi model thành một item Nexo, giữ nguyên material và custom_model_data.\n" +
+            "• Pack có nhiều bản (ItemsAdder + Oraxen, Current/Old Version…): app chỉ giữ một bản (ưu tiên Nexo › ItemsAdder › Oraxen › resource pack), các bản còn lại hiện là \"bỏ qua (trùng…)\".\n" +
+            "• MMOItems, ModelEngine, MythicMobs, cosmetics, .bbmodel: chưa hỗ trợ, app sẽ báo đã thấy gì.",
+            "• ItemsAdder: an ItemsAdder folder (contents/) or a namespace folder with configs/ + resourcepack/.\n" +
+            "• Oraxen: a folder with items/ and pack/.\n" +
+            "• Nexo: a Nexo folder shipped with the pack is copied unchanged.\n" +
+            "• Plain resource pack (assets/ only — models, textures, e.g. MMOItems/ModelEngine packs): each model becomes a Nexo item keeping its material and custom_model_data.\n" +
+            "• Packs shipped several times (ItemsAdder + Oraxen, Current/Old Version…): only one copy is kept (Nexo › ItemsAdder › Oraxen › resource pack), the others show as \"skipped (same as…)\".\n" +
+            "• MMOItems, ModelEngine, MythicMobs, cosmetics plugins, .bbmodel: not supported, the app tells you what it found."),
+        ["Help.Options.T"] = ("Tuỳ chọn chuyển đổi", "Conversion options"),
+        ["Help.Options.B"] = (
+            "• Sửa lỗi converter của Nexo: dùng cách xử lý đúng ở những chỗ converter Nexo bị lỗi (mũ, giáp, âm thanh…). Tắt để ra kết quả y hệt plugin.\n" +
+            "• Làm sạch model JSON: sửa parent/texture không hợp lệ khiến Nexo bỏ qua model.\n" +
+            "• Tạo Nexo.zip: nén thư mục đầu ra thành một file.\n" +
+            "• Khi file đã tồn tại: Bỏ qua (giữ file cũ), Ghi đè, hoặc Tự đổi tên — file .yml trùng được lưu thành ten_1.yml, ten_2.yml…; file giống hệt bị bỏ qua; texture/model giữ bản cũ.",
+            "• Fix Nexo converter bugs: use the intended behaviour where Nexo's converter is buggy (hats, armor, sounds…). Off = exactly the plugin's output.\n" +
+            "• Sanitize model JSON: repair invalid parent/texture keys that make Nexo drop models.\n" +
+            "• Create Nexo.zip: also pack the output folder into one file.\n" +
+            "• When a file already exists: Skip (keep the old file), Overwrite, or Auto-rename — conflicting .yml files are saved as name_1.yml, name_2.yml…; identical files are skipped; textures/models keep the old file."),
+        ["Help.Check.T"] = ("Kiểm tra pack", "Pack checks"),
+        ["Help.Check.B"] = (
+            "• Chọn thư mục Nexo (tự điền sau mỗi lần chuyển đổi) rồi bấm Kiểm tra.\n" +
+            "• App tìm JSON hỏng, key Minecraft sai, texture/model bị thiếu và item config trỏ tới model không tồn tại. Lọc theo Lỗi / Cảnh báo / Thông tin.\n" +
+            "• Bấm Tự sửa ở từng dòng hoặc Tự sửa tất cả; Mở file để xem chỗ lỗi.",
+            "• Choose a Nexo folder (filled in after each conversion) and press Check.\n" +
+            "• Finds broken JSON, invalid Minecraft keys, missing textures/models and item configs pointing at missing models. Filter by Errors / Warnings / Info.\n" +
+            "• Press Auto-fix on a row or Auto-fix all; Open file to see the problem."),
+        ["Help.Push.T"] = ("Đẩy lên server", "Push to server"),
+        ["Help.Push.B"] = (
+            "• Cần mở NixSCP (bật Agent Access) và đặt đường dẫn nixscp.exe trong Cài đặt. App không đọc mật khẩu hay cấu hình NixSCP.\n" +
+            "• Chọn Site, kiểm tra Thư mục trên server (mặc định /plugins/Nexo). Danh sách file lấy từ Lần chạy gần nhất, hoặc bấm Chọn thư mục… để dùng thư mục Nexo khác.\n" +
+            "• Bật Gộp converter.yml để giữ changedItemIds đang có trên server.\n" +
+            "• Bấm Tải lên; khi xong sẽ hiện khung \"Tải lên hoàn tất\". File lỗi có thể bấm Thử lại file lỗi. Cuối cùng vào game chạy /nexo reload all.",
+            "• NixSCP must be running (Agent Access on) and nixscp.exe set in Settings. The app never reads NixSCP passwords or configuration.\n" +
+            "• Choose a Site and check the Remote folder (default /plugins/Nexo). Files come from the Last run, or press Choose folder… for another Nexo folder.\n" +
+            "• Keep Merge converter.yml on to keep the server's changedItemIds.\n" +
+            "• Press Upload; an \"Upload complete\" banner appears at the end. Use Retry failed for failed files. Then run /nexo reload all in game."),
+        ["Help.History.T"] = ("Lịch sử", "History"),
+        ["Help.History.B"] = (
+            "• Mỗi lần chuyển đổi được lưu: nguồn, đầu ra, số file, cảnh báo, lỗi, thời gian.\n" +
+            "• Mở đầu ra để mở thư mục kết quả, Quét lại nguồn để chạy lại, Xoá để bỏ một mục.",
+            "• Every conversion is saved: input, output, file count, warnings, errors, duration.\n" +
+            "• Open output opens the result folder, Rescan input runs it again, Delete removes an entry."),
+        ["Help.Settings.T"] = ("Cài đặt", "Settings"),
+        ["Help.Settings.B"] = (
+            "• Ngôn ngữ (Tiếng Việt / English) và giao diện Sáng / Tối.\n" +
+            "• Tuỳ chọn chuyển đổi mặc định cho mỗi lần mở app.\n" +
+            "• Server (NixSCP): đường dẫn nixscp.exe và thư mục mặc định trên server.\n" +
+            "• Plugin Nexo (.jar): khi Nexo ra bản mới, chọn file nexo-x.y.z.jar (hoặc kéo thả .jar vào cửa sổ). App đọc phiên bản, converter.yml mặc định và báo converter của Nexo có thay đổi so với bản app đang dùng không. Dùng bản tích hợp để quay lại.\n" +
+            "• Dữ liệu: mở thư mục cài đặt, xoá lịch sử.",
+            "• Language (Tiếng Việt / English) and Light / Dark theme.\n" +
+            "• Default conversion options used each time the app starts.\n" +
+            "• Server (NixSCP): nixscp.exe path and default remote folder.\n" +
+            "• Nexo plugin (.jar): when Nexo releases a new version, choose its nexo-x.y.z.jar (or drop the .jar on the window). The app reads its version and default converter.yml and reports whether Nexo's converter changed. Use built-in to go back.\n" +
+            "• Data: open the settings folder, clear history."),
+        ["Help.Tips.T"] = ("Mẹo", "Tips"),
+        ["Help.Tips.B"] = (
+            "• Thư mục nguồn không bao giờ bị sửa; app làm việc trên bản sao.\n" +
+            "• Giữ file converter.yml trên server: Nexo dùng changedItemIds để đổi item cũ trong thế giới sang id mới.\n" +
+            "• Cảnh báo \"duplicate Item-ID\" nghĩa là hai item trùng id, item sau được đổi thành <namespace>_<id>.\n" +
+            "• Nhấn Esc hoặc bấm ra ngoài để đóng hướng dẫn.",
+            "• The source folder is never modified; the app works on a copy.\n" +
+            "• Keep converter.yml on the server: Nexo uses changedItemIds to move old items in your worlds to their new ids.\n" +
+            "• A \"duplicate Item-ID\" warning means two items share an id; the later one becomes <namespace>_<id>.\n" +
+            "• Press Esc or click outside to close this guide."),
+        ["J.NoCompare"] = ("Đã nạp Nexo {0}. Bản dựng này không có dấu vân tay {1} nên không so được thay đổi logic converter.", "Loaded Nexo {0}. This build has no {1} fingerprint, so converter logic changes can't be compared."),
+        ["J.ImportedNeutral"] = ("Đã nạp Nexo {0}", "Loaded Nexo {0}"),
+
+        // ---- donate
+        ["Nav.Donate"] = ("Donate", "Donate"),
+        ["Nav.License"] = ("Giấy phép sử dụng", "License"),
+        ["Don.Title"] = ("Donate", "Donate"),
+        ["Don.Sub"] = ("Cảm ơn bạn đã ủng hộ Nexo Converter!", "Thanks for supporting Nexo Converter!"),
+        ["Don.Noodle"] = ("Tặng gói mỳ tôm", "Buy me instant noodles"),
+        ["Don.Coffee"] = ("Tặng ly cà phê", "Buy me a coffee"),
+        ["Don.Pho"] = ("Tặng bát phở", "Buy me a bowl of pho"),
+        ["Don.Buffet"] = ("Tặng bữa buffet", "Buy me a buffet"),
+        ["Don.Scan"] = ("Quét mã bằng app ngân hàng", "Scan with any banking app"),
+        ["Don.Bank"] = ("Ngân hàng", "Bank"),
+        ["Don.Account"] = ("Số tài khoản", "Account number"),
+        ["Don.Holder"] = ("Chủ tài khoản", "Account holder"),
+        ["Don.Content"] = ("Nội dung", "Transfer note"),
+        ["Common.Copy"] = ("Sao chép", "Copy"),
+        ["Common.Copied"] = ("Đã sao chép: {0}", "Copied: {0}"),
+
+        // ---- ui scale
+        ["S.UiScale"] = ("Kích cỡ giao diện", "Interface size"),
+        ["S.UiScaleSub"] = ("Phím tắt: Ctrl + =  /  Ctrl + -  /  Ctrl + 0", "Shortcuts: Ctrl + =  /  Ctrl + -  /  Ctrl + 0"),
+
+        // ---- updates
+        ["Upd.Section"] = ("Cập nhật", "Updates"),
+        ["Upd.Current"] = ("Phiên bản hiện tại", "Current version"),
+        ["Upd.Check"] = ("Kiểm tra cập nhật", "Check for updates"),
+        ["Upd.Checking"] = ("Đang kiểm tra…", "Checking…"),
+        ["Upd.UpToDate"] = ("Bạn đang dùng bản mới nhất ({0})", "You're up to date ({0})"),
+        ["Upd.Available"] = ("Có bản mới {0}", "New version {0} available"),
+        ["Upd.Error"] = ("Không kiểm tra được cập nhật: {0}", "Couldn't check for updates: {0}"),
+        ["Upd.NewVersion"] = ("Bản mới {0}", "New version {0}"),
+        ["Upd.Update"] = ("Cập nhật", "Update"),
+        ["Upd.Downloading"] = ("Đang tải {0}%", "Downloading {0}%"),
+        ["Upd.Restart"] = ("Khởi động lại để cập nhật", "Restart to update"),
+        ["Upd.Notes"] = ("Xem ghi chú phát hành", "View release notes"),
+        ["Upd.AutoCheck"] = ("Tự động kiểm tra cập nhật", "Check for updates automatically"),
+        ["Upd.AutoCheckSub"] = ("Kiểm tra GitHub Releases khi mở app (tối đa 6 giờ một lần)", "Checks GitHub Releases at startup (at most every 6 hours)"),
+        ["Upd.AutoInstall"] = ("Tự động tải bản cập nhật", "Download updates automatically"),
+        ["Upd.AutoInstallSub"] = ("Tải sẵn bản mới ở chế độ nền, sau đó chỉ cần bấm \"Khởi động lại để cập nhật\"", "Downloads new versions in the background, then just click \"Restart to update\""),
+        ["Upd.Busy"] = ("Đang chuyển đổi hoặc tải lên server — đợi xong rồi hãy cập nhật.", "A conversion or upload is running — wait for it to finish before updating."),
+        ["Upd.DownloadFailed"] = ("Tải bản cập nhật thất bại: {0}", "Update download failed: {0}"),
+        ["Upd.NoAsset"] = ("Bản phát hành {0} không có file cài đặt NexoConverter-Setup-*.exe", "Release {0} has no NexoConverter-Setup-*.exe installer"),
+        ["Upd.Ready"] = ("Đã tải bản {0} — sẵn sàng cài đặt", "Version {0} downloaded — ready to install"),
+
+        // ---- licenses
+        ["Lic.Section"] = ("Giấy phép & bên thứ ba", "License & third-party notices"),
+        ["Lic.Text"] = ("Nexo Converter được phát hành theo giấy phép MIT.", "Nexo Converter is released under the MIT license."),
+        ["Lic.License"] = ("Giấy phép sử dụng", "License"),
+        ["Lic.Notices"] = ("Thành phần bên thứ ba", "Third-party notices"),
+        ["Common.Close"] = ("Đóng", "Close"),
+        ["Err.NotFound"] = ("Không tìm thấy: {0}", "Not found: {0}"),
+    };
+}
+
+/// <summary>{s:T Key} → live binding to Loc.I[Key].</summary>
+[MarkupExtensionReturnType(typeof(object))]
+public sealed class TExtension : MarkupExtension
+{
+    public string Key { get; set; } = "";
+    public TExtension() { }
+    public TExtension(string key) => Key = key;
+
+    public override object ProvideValue(IServiceProvider sp)
+    {
+        var b = new Binding($"[{Key}]") { Source = Loc.I, Mode = BindingMode.OneWay };
+        return b.ProvideValue(sp);
+    }
+}

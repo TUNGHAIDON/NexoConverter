@@ -1,0 +1,142 @@
+using System.IO;
+using System.Windows.Input;
+using Microsoft.Win32;
+using NexoConverter.App.Mvvm;
+using NexoConverter.App.Services;
+using NexoConverter.Core;
+
+namespace NexoConverter.App.ViewModels;
+
+public sealed class IssueHeaderRow
+{
+    public IssueSeverity Severity { get; init; }
+    public string Title { get; init; } = "";
+    public int Count { get; init; }
+}
+
+public sealed class IssueRow
+{
+    public required PackIssue Issue { get; init; }
+    public IssueSeverity Severity => Issue.Severity;
+    public string RelPath => Issue.RelPath;
+    public string Message => Issue.Message;
+    public bool Fixable => Issue.Fixable;
+    public string Glyph => Issue.Severity switch { IssueSeverity.Error => "", IssueSeverity.Warning => "", _ => "" };
+}
+
+public sealed class PackCheckViewModel : ObservableObject
+{
+    private ValidationReport? _report;
+    private CancellationTokenSource? _cts;
+    public BulkObservableCollection<object> Rows { get; } = new();
+
+    public PackCheckViewModel()
+    {
+        var last = SettingsService.Current.History.FirstOrDefault(h => Directory.Exists(h.OutputNexo));
+        _folder = last?.OutputNexo ?? "";
+        BrowseCommand = new RelayCommand(Browse, () => !IsBusy);
+        ValidateCommand = new AsyncCommand(ValidateAsync, () => !IsBusy && Directory.Exists(Folder));
+        FixCommand = new AsyncCommand(p => FixAsync(p as IssueRow), _ => !IsBusy);
+        FixAllCommand = new AsyncCommand(() => FixAsync(null), () => !IsBusy && FixableCount > 0);
+        OpenFileCommand = new RelayCommand(p => { if (p is IssueRow r) AppServices.OpenFile(r.Issue.FilePath); });
+        RevealCommand = new RelayCommand(p => { if (p is IssueRow r) AppServices.OpenFolder(r.Issue.FilePath); });
+        OpenFolderCommand = new RelayCommand(() => AppServices.OpenFolder(Folder));
+        Loc.LanguageChanged += () => { RaiseAll(); Rebuild(); };
+    }
+
+    private string _folder;
+    public string Folder { get => _folder; set { if (Set(ref _folder, value)) CommandManager.InvalidateRequerySuggested(); } }
+
+    private bool _busy;
+    public bool IsBusy { get => _busy; private set { if (Set(ref _busy, value)) CommandManager.InvalidateRequerySuggested(); } }
+
+    private string _filter = "all";
+    public string Filter { get => _filter; set { if (Set(ref _filter, value)) Rebuild(); } }
+
+    public bool HasReport => _report != null;
+    public int ErrorCount => _report?.Issues.Count(i => i.Severity == IssueSeverity.Error) ?? 0;
+    public int WarningCount => _report?.Issues.Count(i => i.Severity == IssueSeverity.Warning) ?? 0;
+    public int InfoCount => _report?.Issues.Count(i => i.Severity == IssueSeverity.Info) ?? 0;
+    public int ProblemCount => ErrorCount + WarningCount;
+    public int FixableCount => _report?.Issues.Count(i => i.Fixable) ?? 0;
+    public string SummaryText => _report == null ? Loc.T("C.NotRun") : Loc.F("C.Summary", _report.ModelsChecked, _report.ItemConfigsChecked, _report.PackCount);
+    public bool IsClean => _report != null && _report.Issues.Count == 0;
+
+    public ICommand BrowseCommand { get; }
+    public ICommand ValidateCommand { get; }
+    public ICommand FixCommand { get; }
+    public ICommand FixAllCommand { get; }
+    public ICommand OpenFileCommand { get; }
+    public ICommand RevealCommand { get; }
+    public ICommand OpenFolderCommand { get; }
+
+    private void Browse()
+    {
+        var d = new OpenFolderDialog { Title = Loc.T("C.Folder") };
+        if (Directory.Exists(Folder)) d.InitialDirectory = Folder;
+        if (d.ShowDialog() == true) Folder = d.FolderName;
+    }
+
+    public async Task ValidateAsync()
+    {
+        if (!Directory.Exists(Folder)) { AppServices.Notify(Loc.T("C.NoFolder")); return; }
+        _cts?.Cancel();
+        var cts = _cts = new CancellationTokenSource();
+        IsBusy = true;
+        try
+        {
+            var folder = Folder;
+            _report = await Task.Run(() => PackValidator.Validate(folder, cts.Token), cts.Token);
+        }
+        finally { IsBusy = false; }
+        Rebuild();
+        RaiseAll();
+    }
+
+    private async Task FixAsync(IssueRow? row)
+    {
+        if (_report == null) return;
+        var dirs = row != null
+            ? new[] { row.Issue.FixPackDir! }
+            : _report.Issues.Where(i => i.Fixable).Select(i => i.FixPackDir!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        IsBusy = true;
+        int n;
+        try
+        {
+            n = await Task.Run(() =>
+            {
+                var log = new ListLog();
+                int total = 0;
+                foreach (var d in dirs) total += PackSanitizer.Sanitize(d, log);
+                return total;
+            });
+        }
+        finally { IsBusy = false; }
+        AppServices.Notify(Loc.F("C.Fixed", n));
+        await ValidateAsync();
+    }
+
+    private void Rebuild()
+    {
+        if (_report == null) { Rows.ReplaceAll(Array.Empty<object>()); return; }
+        var list = new List<object>();
+        foreach (var sev in new[] { IssueSeverity.Error, IssueSeverity.Warning, IssueSeverity.Info })
+        {
+            if (Filter != "all" && !Filter.Equals(sev.ToString(), StringComparison.OrdinalIgnoreCase)) continue;
+            var items = _report.Issues.Where(i => i.Severity == sev).ToList();
+            if (items.Count == 0) continue;
+            list.Add(new IssueHeaderRow
+            {
+                Severity = sev, Count = items.Count,
+                Title = Loc.T(sev switch { IssueSeverity.Error => "C.Errors", IssueSeverity.Warning => "C.Warnings", _ => "C.Infos" }),
+            });
+            list.AddRange(items.Select(i => new IssueRow { Issue = i }));
+        }
+        Rows.ReplaceAll(list);
+    }
+
+    private sealed class ListLog : ILog
+    {
+        public void Log(LogLevel level, string message) { }
+    }
+}
