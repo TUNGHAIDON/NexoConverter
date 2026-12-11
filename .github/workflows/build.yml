@@ -28,4 +28,10 @@ jobs:
         run: dotnet build NexoConverter.sln -c Release
 
       - name: CLI smoke test (--help)
-        run: dotnet run --project Cli/NexoConverter.Cli.csproj -c Release --no-build -- --help
+        shell: pwsh
+        run: |
+          # nexoconv prints its usage and exits 1 when called without input; only the usage text matters here
+          $out = dotnet run --project Cli/NexoConverter.Cli.csproj -c Release --no-build -- --help 2>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch 'Usage: nexoconv') { throw 'CLI did not print its usage' }
+          exit 0
