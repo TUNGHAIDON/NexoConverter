@@ -1,0 +1,13 @@
+ruby_sword_recipe:
+  ingredients:
+    R:
+      minecraft_type: REDSTONE_BLOCK
+    S:
+      minecraft_type: STICK
+  result:
+    amount: 1
+    nexo_item: ruby_sword
+  shape:
+  - ' R '
+  - ' R '
+  - ' S '

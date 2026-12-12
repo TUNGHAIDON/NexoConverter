@@ -1,0 +1,7 @@
+smile:
+  texture: smile
+  ascent: 8
+  height: 8
+  chat:
+    placeholders:
+    - ":smile:"

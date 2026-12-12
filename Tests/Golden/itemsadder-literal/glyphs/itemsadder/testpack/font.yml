@@ -1,0 +1,5 @@
+heart:
+  texture: testpack:font/heart.png
+  height: 9
+  ascent: 8
+  permission: testpack.heart

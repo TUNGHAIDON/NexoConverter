@@ -9,3 +9,7 @@
 *.jar binary
 *.exe binary
 *.dll binary
+
+# golden test data must stay byte-exact
+Tests/Fixtures/** -text
+Tests/Golden/** -text

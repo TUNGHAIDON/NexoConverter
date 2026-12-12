@@ -1,0 +1,10 @@
+{
+  "parent": "item/handheld",
+  "textures": {
+    "layer0": "item/diamond_sword"
+  },
+  "overrides": [
+    {"predicate": {"custom_model_data": 1001}, "model": "frost:item/frost_sword"},
+    {"predicate": {"custom_model_data": 1002}, "model": "frost:item/not_in_pack"}
+  ]
+}

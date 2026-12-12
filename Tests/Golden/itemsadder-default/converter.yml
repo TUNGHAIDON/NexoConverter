@@ -1,0 +1,5 @@
+itemsadderConverter:
+  convertItems: true
+  convertResourcePack: true
+  convertFurnitureOnLoad: true
+  changedItemIds: {}

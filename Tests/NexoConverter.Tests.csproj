@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\NexoConverter.Core.csproj" />
+    <ProjectReference Include="..\Oraxen\NexoConverter.Oraxen.csproj" />
+    <ProjectReference Include="..\ItemsAdder\NexoConverter.ItemsAdder.csproj" />
+  </ItemGroup>
+
+  <!-- Fixtures (input packs) and Golden (expected output) are read from the source tree, not copied:
+       TestPaths finds them next to this .csproj so UPDATE_GOLDEN=1 can rewrite the expected files in place. -->
+  <ItemGroup>
+    <None Remove="Fixtures\**;Golden\**" />
+    <Compile Remove="Fixtures\**;Golden\**" />
+  </ItemGroup>
+
+</Project>

@@ -48,6 +48,9 @@ jobs:
           dotnet --version
           exit 0
 
+      - name: Tests (a release is never built from failing code)
+        run: dotnet test Tests/NexoConverter.Tests.csproj -c Release
+
       - name: Publish app (unsigned)
         shell: powershell
         run: .\publish.ps1

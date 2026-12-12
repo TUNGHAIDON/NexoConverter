@@ -1,0 +1,9 @@
+info:
+  namespace: testpack
+font_images:
+  heart:
+    permission: testpack.heart
+    show_in_gui: true
+    path: font/heart.png
+    y_position: 8
+    scale_ratio: 9

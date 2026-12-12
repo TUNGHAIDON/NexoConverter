@@ -1,0 +1,16 @@
+info:
+  namespace: testpack
+recipes:
+  crafting_table:
+    ruby_sword_recipe:
+      enabled: true
+      pattern:
+      - " R "
+      - " R "
+      - " S "
+      ingredients:
+        R: REDSTONE_BLOCK
+        S: STICK
+      result:
+        item: testpack:ruby_sword
+        amount: 1

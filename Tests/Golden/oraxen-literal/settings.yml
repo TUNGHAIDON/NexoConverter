@@ -1,0 +1,6 @@
+Plugin:
+  commands:
+    give_item: /oraxen give
+Pack:
+  generation:
+    generate: true

@@ -1,0 +1,6 @@
+frost_sword:
+  itemname: <white>Frost Sword
+  material: DIAMOND_SWORD
+  Pack:
+    model: frost:item/frost_sword
+    custom_model_data: 1001

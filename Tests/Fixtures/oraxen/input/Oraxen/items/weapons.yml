@@ -1,0 +1,19 @@
+amethyst_blade:
+  displayname: "<light_purple>Amethyst Blade"
+  lore:
+  - "<gray>Shimmers faintly"
+  material: IRON_SWORD
+  Pack:
+    generate_model: true
+    parent_model: item/handheld
+    textures:
+    - amethyst_blade
+amethyst_staff:
+  displayname: "<light_purple>Amethyst Staff"
+  material: STICK
+  Pack:
+    generate_model: false
+    model: amethyst_staff
+  Mechanics:
+    durability:
+      value: 500

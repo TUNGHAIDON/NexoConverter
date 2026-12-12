@@ -1,0 +1,8 @@
+Plugin:
+  commands:
+    give_item: /oraxen give
+Pack:
+  server:
+    polymath:
+      server: atlas.nexomc.com
+      secret: nexomc

@@ -1,0 +1,44 @@
+ruby_sword:
+  itemname: '&cRuby Sword'
+  material: DIAMOND_SWORD
+  lore:
+  - '&7A sharp red blade'
+  AttributeModifiers:
+  - amount: 9.0
+    attribute: ATTACK_DAMAGE
+    operation: 0
+    slot: MAINHAND
+  Pack:
+    model: testpack:item/ruby_sword
+ruby_helmet:
+  itemname: Ruby Helmet
+  material: CHAINMAIL_HELMET
+  Pack:
+    texture: testpack:item/ruby_helmet
+    CustomArmor:
+      layer1: testpack:armor/ruby_layer_1
+      layer2: testpack:armor/ruby_layer_2
+  Components:
+    equippable:
+      slot: HEAD
+      asset_id: nexo:ruby
+ruby_chestplate:
+  itemname: Ruby Chestplate
+  material: CHAINMAIL_CHESTPLATE
+  Pack:
+    texture: testpack:item/ruby_chestplate
+    CustomArmor:
+      layer1: testpack:armor/ruby_layer_1
+      layer2: testpack:armor/ruby_layer_2
+  Components:
+    equippable:
+      slot: CHEST
+      asset_id: nexo:ruby
+ruby_crown:
+  itemname: Ruby Crown
+  material: PAPER
+  Pack:
+    model: testpack:item/ruby_crown
+  Components:
+    equippable:
+      slot: HEAD

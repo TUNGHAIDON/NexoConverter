@@ -1,0 +1,49 @@
+info:
+  namespace: testpack
+items:
+  ruby_sword:
+    display_name: "&cRuby Sword"
+    lore:
+    - "&7A sharp red blade"
+    resource:
+      material: DIAMOND_SWORD
+      generate: false
+      model_path: item/ruby_sword
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 9
+  ruby_helmet:
+    display_name: Ruby Helmet
+    resource:
+      material: LEATHER_HELMET
+      generate: true
+      textures:
+      - item/ruby_helmet.png
+    specific_properties:
+      armor:
+        slot: head
+        custom_armor: ruby_helmet
+  ruby_chestplate:
+    display_name: Ruby Chestplate
+    resource:
+      material: LEATHER_CHESTPLATE
+      generate: true
+      textures:
+      - item/ruby_chestplate.png
+    specific_properties:
+      armor:
+        slot: chest
+        custom_armor: ruby_helmet
+  ruby_crown:
+    display_name: Ruby Crown
+    resource:
+      material: PAPER
+      generate: false
+      model_path: item/ruby_crown
+    behaviours:
+      hat: true
+equipments:
+  ruby_helmet:
+    type: armor
+    layer_1: armor/ruby_layer_1
+    layer_2: armor/ruby_layer_2
