@@ -89,3 +89,25 @@ strings) stays local. A loaded jar uses the profile with the same fingerprint, e
 To add a Nexo version: `nexoconv --jar-info <new nexo.jar>` prints its fingerprint hash; run the reference check on
 the sample packs; copy the profile JSON with the new version and hash once the output matches (or after porting the
 converter changes).
+
+## Pack checks and the server log (acceptance)
+
+`nexoconv check <Nexo folder> [--lang en]` runs the pack checker (rule codes such as `model.texture-missing`,
+`item.duplicate-id`; exit 5 when there are errors).
+
+`nexoconv log` reads Nexo's problems from a server log, starting at the last `[Nexo] Enabling Nexo` or `/nexo reload`
+line, and sorts them with the output manifest (`Nexo/.nexoconverter/manifest.json`):
+
+- **made by the app**: the model / item / file is in the manifest;
+- **old file from an earlier run**: same pack folder and namespace as the app's files but not in the current output
+  (SFTP cannot delete files: remove them on the panel);
+- **not made by the app**: other packs, Nexo's own atlas (`missingno`), vanilla. Ignored.
+
+```
+nexoconv log latest.log --nexo "<output>\Nexo"
+nexoconv log --site <NixSCP site> --nexo "<output>\Nexo" [--save latest.log]   # fetches /logs/latest.log first
+```
+
+Exit 0 = no problem from files the app made (acceptance criterion), 5 = some. The message patterns live in the
+Nexo profile (`Core/Profiles/nexo-<version>.json`, `log.patterns`); unknown Nexo warnings and errors are still listed
+through a generic rule.

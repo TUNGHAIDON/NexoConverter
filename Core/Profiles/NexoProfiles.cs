@@ -20,6 +20,34 @@ public sealed class NexoVersionProfile
     /// <summary>Ids of the known reference differences (see <see cref="ReferenceComparer"/>) for this version.</summary>
     [JsonPropertyName("knownDifferences")] public List<string> KnownDifferences { get; init; } = new();
 
+    /// <summary>How to read this version's server log (see <see cref="LogAnalyzer"/>).</summary>
+    [JsonPropertyName("log")] public LogSettings Log { get; init; } = new();
+
+    public sealed class LogSettings
+    {
+        /// <summary>Regexes of lines where a Nexo load starts (plugin enable, /nexo reload): analysis starts at the last one.</summary>
+        [JsonPropertyName("anchors")] public List<string> Anchors { get; init; } = new();
+        [JsonPropertyName("patterns")] public List<LogPattern> Patterns { get; init; } = new();
+    }
+
+    /// <summary>
+    /// A known Nexo log message. Named groups model / texture / item / file / atlas are looked up in the output
+    /// manifest; <see cref="Args"/> lists the groups shown in the message (text key "log.&lt;id&gt;").
+    /// </summary>
+    public sealed class LogPattern
+    {
+        [JsonPropertyName("id")] public string Id { get; init; } = "";
+        [JsonPropertyName("regex")] public string Regex { get; init; } = "";
+        /// <summary>error | warning | info | skip (drop the line).</summary>
+        [JsonPropertyName("severity")] public string Severity { get; init; } = "error";
+        /// <summary>Never caused by the app's files (e.g. Nexo's own atlas).</summary>
+        [JsonPropertyName("ignore")] public bool Ignore { get; init; }
+        /// <summary>Nexo repairs it by itself while loading.</summary>
+        [JsonPropertyName("nexoHandles")] public bool NexoHandles { get; init; }
+        [JsonPropertyName("fixup")] public string? Fixup { get; init; }
+        [JsonPropertyName("args")] public List<string> Args { get; init; } = new();
+    }
+
     public sealed class ReferenceSettings
     {
         [JsonPropertyName("paperVersion")] public string PaperVersion { get; init; } = "";

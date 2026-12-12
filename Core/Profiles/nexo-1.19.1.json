@@ -21,5 +21,26 @@
     "nexo-own-files",
     "skipped-existing",
     "load-time-item-rewrite"
-  ]
+  ],
+  "log": {
+    "anchors": [
+      "\\[Nexo\\] Enabling Nexo v",
+      "issued server command: /(nexo|n) (reload|rl)\\b",
+      "Nexo \\| .*\\b[Rr]eload(ing|ed)\\b"
+    ],
+    "patterns": [
+      { "id": "model-missing-texture", "severity": "error", "fixup": "model.missing-textures", "args": ["model", "texture"],
+        "regex": "Model (?<model>\\S+) is trying to use texture (?<texture>\\S+?)(\\.png)?, but it does not exist" },
+      { "id": "atlas-missing-texture", "severity": "info", "ignore": true, "args": ["atlas", "texture"],
+        "regex": "Atlas (?<atlas>\\S+) is trying to use texture (?<texture>\\S+?)(\\.png)?, but it does not exist" },
+      { "id": "item-no-equippable", "severity": "info", "nexoHandles": true, "args": ["item"],
+        "regex": "Item (?<item>\\S+) does not have an equippable-component set" },
+      { "id": "item-equippable-invalid", "severity": "warning", "fixup": "item.armor-equippable", "args": ["item"],
+        "regex": "Item (?<item>\\S+) does not have an equippable-component configured properly" },
+      { "id": "failed-deserialize", "severity": "error", "args": ["what"],
+        "regex": "Failed to deserialize (?<what>.+)" },
+      { "id": "skip", "severity": "skip",
+        "regex": "Nexo has been configured to use Components for custom-armor|Custom Armor will not work unless|Configured Components\\.equippable\\.model to" }
+    ]
+  }
 }

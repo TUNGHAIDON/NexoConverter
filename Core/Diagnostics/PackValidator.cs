@@ -1,21 +1,56 @@
-using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using NexoConverter.Core;
 
-namespace NexoConverter.App.Services;
+namespace NexoConverter.Core;
 
 public enum IssueSeverity { Error, Warning, Info }
 
+/// <summary>One check of the pack checker: stable id (also the text key in <see cref="DiagText"/>), severity and
+/// the fixup that repairs it, if any.</summary>
+public sealed record ValidationRule(string Code, IssueSeverity Severity, string? FixupId = null);
+
+/// <summary>Every rule of <see cref="PackValidator"/>.</summary>
+public static class ValidationRules
+{
+    public static readonly ValidationRule JsonInvalid = new("json.invalid", IssueSeverity.Error);
+    public static readonly ValidationRule JsonNotObject = new("json.not-object", IssueSeverity.Error);
+    public static readonly ValidationRule YamlInvalid = new("yaml.invalid", IssueSeverity.Error);
+    public static readonly ValidationRule ParentInvalid = new("model.parent-invalid", IssueSeverity.Error, "model.invalid-parent");
+    public static readonly ValidationRule ParentMissing = new("model.parent-missing", IssueSeverity.Warning);
+    public static readonly ValidationRule EmptyElements = new("model.empty-elements", IssueSeverity.Error, "model.empty-elements");
+    public static readonly ValidationRule TextureInvalid = new("model.texture-invalid", IssueSeverity.Error, "model.missing-textures");
+    public static readonly ValidationRule TextureMissing = new("model.texture-missing", IssueSeverity.Error, "model.missing-textures");
+    public static readonly ValidationRule OverlayName = new("pack.overlay-name", IssueSeverity.Error, "pack.overlay-names");
+    public static readonly ValidationRule DuplicateId = new("item.duplicate-id", IssueSeverity.Error, "item.duplicate-ids");
+    public static readonly ValidationRule ItemModelInvalid = new("item.model-invalid", IssueSeverity.Error);
+    public static readonly ValidationRule ItemModelMissing = new("item.model-missing", IssueSeverity.Error);
+    public static readonly ValidationRule ItemTextureInvalid = new("item.texture-invalid", IssueSeverity.Error);
+    public static readonly ValidationRule ItemTextureMissing = new("item.texture-missing", IssueSeverity.Error);
+    public static readonly ValidationRule Unreferenced = new("model.unreferenced", IssueSeverity.Info);
+
+    public static IReadOnlyList<ValidationRule> All { get; } = new[]
+    {
+        JsonInvalid, JsonNotObject, YamlInvalid, ParentInvalid, ParentMissing, EmptyElements, TextureInvalid, TextureMissing,
+        OverlayName, DuplicateId, ItemModelInvalid, ItemModelMissing, ItemTextureInvalid, ItemTextureMissing, Unreferenced,
+    };
+}
+
 public sealed class PackIssue
 {
-    public required IssueSeverity Severity { get; init; }
+    public required ValidationRule Rule { get; init; }
+    public IssueSeverity Severity => Rule.Severity;
+    public string Code => Rule.Code;
     public required string FilePath { get; init; }
     public required string RelPath { get; init; }
-    public required string Message { get; init; }
+    /// <summary>Text key in <see cref="DiagText"/> (usually <see cref="Code"/>) and its arguments.</summary>
+    public required string TextKey { get; init; }
+    public IReadOnlyList<string> Args { get; init; } = Array.Empty<string>();
     /// <summary>Pack folder to hand to <see cref="PackSanitizer.Sanitize"/> when the issue is auto-fixable.</summary>
     public string? FixPackDir { get; init; }
     public bool Fixable => FixPackDir != null;
+
+    public string Message(string lang) => DiagText.Format(lang, TextKey, Args);
+    public override string ToString() => $"{Code}: {Message("en")}";
 }
 
 public sealed class ValidationReport
@@ -72,9 +107,10 @@ public static class PackValidator
         }
 
         var referencedModels = new HashSet<string>(StringComparer.Ordinal);
-        void Add(IssueSeverity s, string file, string msg, string? fix = null) => report.Issues.Add(new PackIssue
+        void Add(ValidationRule rule, string file, string? fix, params string[] args) => AddKey(rule, rule.Code, file, fix, args);
+        void AddKey(ValidationRule rule, string key, string file, string? fix, params string[] args) => report.Issues.Add(new PackIssue
         {
-            Severity = s, FilePath = file, RelPath = SafeRel(nexoDir, file), Message = msg, FixPackDir = fix,
+            Rule = rule, FilePath = file, RelPath = SafeRel(nexoDir, file), TextKey = key, Args = args, FixPackDir = fix,
         });
 
         // ---- models
@@ -89,25 +125,25 @@ public static class PackValidator
                     report.ModelsChecked++;
                     JsonNode? node;
                     try { node = JsonNode.Parse(FileUtil.ReadText(f), documentOptions: JOpts); }
-                    catch (Exception e) { Add(IssueSeverity.Error, f, $"JSON: {e.Message}"); continue; }
-                    if (node is not JsonObject o) { Add(IssueSeverity.Error, f, "JSON root is not an object"); continue; }
+                    catch (Exception e) { Add(ValidationRules.JsonInvalid, f, null, e.Message); continue; }
+                    if (node is not JsonObject o) { Add(ValidationRules.JsonNotObject, f, null); continue; }
 
                     if (o["parent"] is JsonValue pv && pv.TryGetValue<string>(out var parent))
                     {
                         if (!PackSanitizer.KeyRx.IsMatch(parent))
-                            Add(IssueSeverity.Error, f, $"parent \"{parent}\" is not a valid Minecraft key", p.Dir);
+                            Add(ValidationRules.ParentInvalid, f, p.Dir, parent);
                         else
                         {
                             var key = NormKey(parent);
                             referencedModels.Add(key);
                             if (!IsVanilla(key) && !models.ContainsKey(key) && !parent.StartsWith("builtin/"))
-                                Add(IssueSeverity.Warning, f, $"parent model \"{parent}\" not found in any pack");
+                                Add(ValidationRules.ParentMissing, f, null, parent);
                         }
                     }
                     if (o["elements"] is JsonArray els)
                     {
                         int bad = els.Count(e => e is not JsonObject eo || eo["faces"] is not JsonObject || eo["from"] is not JsonArray || eo["to"] is not JsonArray);
-                        if (bad > 0) Add(IssueSeverity.Error, f, $"{bad} element(s) without from/to/faces — Nexo fails to read this model", p.Dir);
+                        if (bad > 0) Add(ValidationRules.EmptyElements, f, p.Dir, bad.ToString());
                     }
                     if (o["textures"] is JsonObject tex)
                     {
@@ -117,15 +153,16 @@ public static class PackValidator
                             if (!PackSanitizer.KeyRx.IsMatch(v))
                             {
                                 bool fixable = PackSanitizer.KeyRx.IsMatch(v.ToLowerInvariant());
-                                Add(IssueSeverity.Error, f, $"texture \"{kv.Key}\": \"{v}\" is not a valid Minecraft key", fixable ? p.Dir : null);
+                                Add(ValidationRules.TextureInvalid, f, fixable ? p.Dir : null, kv.Key, v);
                                 continue;
                             }
                             var key = NormKey(StripPng(v));
                             if (!IsVanilla(key) && !textures.Contains(key))
                             {
                                 var fix = PackSanitizer.ResolveTexture(StripPng(v), Path.GetFileName(nsDir), textures);
-                                Add(IssueSeverity.Error, f, $"texture \"{kv.Key}\": \"{v}\" → assets/{key.Split(':')[0]}/textures/{key.Split(':')[1]}.png missing"
-                                    + (fix != null ? $" (auto-fix: use \"{fix}\")" : ""), fix != null ? p.Dir : null);
+                                var where = $"assets/{key.Split(':')[0]}/textures/{key.Split(':')[1]}.png";
+                                if (fix != null) AddKey(ValidationRules.TextureMissing, "model.texture-missing.fix", f, p.Dir, kv.Key, v, where, fix);
+                                else Add(ValidationRules.TextureMissing, f, null, kv.Key, v, where);
                             }
                         }
                     }
@@ -138,7 +175,7 @@ public static class PackValidator
                 foreach (var f in SafeFiles(Path.Combine(nsDir, "items"), "*.json"))
                 {
                     try { CollectModelStrings(JsonNode.Parse(FileUtil.ReadText(f), documentOptions: JOpts), referencedModels); }
-                    catch (Exception e) { Add(IssueSeverity.Error, f, $"JSON: {e.Message}"); }
+                    catch (Exception e) { Add(ValidationRules.JsonInvalid, f, null, e.Message); }
                 }
             }
         }
@@ -151,9 +188,9 @@ public static class PackValidator
             {
                 foreach (var (_, dir) in PackSanitizer.OverlayEntries(JsonNode.Parse(FileUtil.ReadText(meta), documentOptions: JOpts)))
                     if (!PackSanitizer.OverlayDirRx.IsMatch(dir))
-                        Add(IssueSeverity.Error, meta, $"overlay directory \"{dir}\" is not [a-z0-9-_]: Nexo rejects this pack.mcmeta", Path.GetDirectoryName(meta));
+                        Add(ValidationRules.OverlayName, meta, Path.GetDirectoryName(meta), dir);
             }
-            catch (Exception e) { Add(IssueSeverity.Error, meta, $"JSON: {e.Message}"); }
+            catch (Exception e) { Add(ValidationRules.JsonInvalid, meta, null, e.Message); }
         }
 
         // ---- item configs
@@ -165,11 +202,11 @@ public static class PackValidator
             report.ItemConfigsChecked++;
             YMap y;
             try { y = YamlIO.Load(f); }
-            catch (Exception e) { Add(IssueSeverity.Error, f, $"YAML: {e.Message}"); continue; }
+            catch (Exception e) { Add(ValidationRules.YamlInvalid, f, null, e.Message); continue; }
             foreach (var (id, item) in Nodes.ChildMaps(y))
             {
                 if (itemIds.TryGetValue(id, out var firstFile))
-                    Add(IssueSeverity.Error, f, $"{id}: duplicate item id (also in {firstFile}); Nexo loads only one of them");
+                    Add(ValidationRules.DuplicateId, f, null, id, firstFile);
                 else itemIds[id] = SafeRel(nexoDir, f);
                 var pack = Nodes.Map(item, "Pack");
                 if (pack == null) continue;
@@ -178,20 +215,20 @@ public static class PackValidator
                 void CheckModel(string? m, string field)
                 {
                     if (string.IsNullOrWhiteSpace(m)) return;
-                    if (!PackSanitizer.KeyRx.IsMatch(m)) { Add(IssueSeverity.Error, f, $"{id}: {field} \"{m}\" is not a valid key"); return; }
+                    if (!PackSanitizer.KeyRx.IsMatch(m)) { Add(ValidationRules.ItemModelInvalid, f, null, id, field, m); return; }
                     var key = NormKey(m);
                     referencedModels.Add(key);
                     if (!IsVanilla(key) && !models.ContainsKey(key))
-                        Add(IssueSeverity.Error, f, $"{id}: {field} \"{m}\" → model not found");
+                        Add(ValidationRules.ItemModelMissing, f, null, id, field, m);
                 }
                 void CheckTexture(string? t, string field)
                 {
                     if (string.IsNullOrWhiteSpace(t)) return;
                     var s = StripPng(t);
-                    if (!PackSanitizer.KeyRx.IsMatch(s)) { Add(IssueSeverity.Error, f, $"{id}: {field} \"{t}\" is not a valid key"); return; }
+                    if (!PackSanitizer.KeyRx.IsMatch(s)) { Add(ValidationRules.ItemTextureInvalid, f, null, id, field, t); return; }
                     var key = NormKey(s);
                     if (!IsVanilla(key) && !textures.Contains(key))
-                        Add(IssueSeverity.Error, f, $"{id}: {field} \"{t}\" → texture not found");
+                        Add(ValidationRules.ItemTextureMissing, f, null, id, field, t);
                 }
 
                 if (!generate) CheckModel(Nodes.GetString(pack, null, "model"), "model");
@@ -215,7 +252,7 @@ public static class PackValidator
         foreach (var (key, file) in models)
         {
             if (IsVanilla(key) || referencedModels.Contains(key)) continue;
-            Add(IssueSeverity.Info, file, $"model \"{key}\" is not referenced by any item or model");
+            Add(ValidationRules.Unreferenced, file, null, key);
         }
 
         report.Issues.Sort((a, b) =>
@@ -245,14 +282,14 @@ public static class PackValidator
 
     private static bool IsVanilla(string key) => key.StartsWith("minecraft:", StringComparison.Ordinal);
 
-    private static string NormKey(string s)
+    internal static string NormKey(string s)
     {
         s = s.Trim();
         int i = s.IndexOf(':');
         return i < 0 ? "minecraft:" + s : s;
     }
 
-    private static string StripPng(string s) => s.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? s[..^4] : s;
+    internal static string StripPng(string s) => s.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? s[..^4] : s;
     private static string StripExt(string rel) { int i = rel.LastIndexOf('.'); return i > rel.LastIndexOf('/') ? rel[..i] : rel; }
 
     private static string SafeRel(string b, string p) { try { return FileUtil.Rel(b, p); } catch { return p; } }

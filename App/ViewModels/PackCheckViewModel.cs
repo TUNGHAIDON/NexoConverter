@@ -19,7 +19,8 @@ public sealed class IssueRow
     public required PackIssue Issue { get; init; }
     public IssueSeverity Severity => Issue.Severity;
     public string RelPath => Issue.RelPath;
-    public string Message => Issue.Message;
+    public string Message => Issue.Message(Loc.I.Language);
+    public string Code => Issue.Code;
     public bool Fixable => Issue.Fixable;
     public string Glyph => Issue.Severity switch { IssueSeverity.Error => "", IssueSeverity.Warning => "", _ => "" };
 }

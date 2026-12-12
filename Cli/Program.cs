@@ -48,6 +48,73 @@ if (args.Length >= 1 && args[0] == "--reference")
     }
     catch (Exception e) { Console.Error.WriteLine("[ERROR] " + e.Message); return 1; }
 }
+// nexoconv check <Nexo folder> [--lang vi|en] : the pack checker. Exit 0 = no errors, 5 = errors.
+if (args.Length >= 1 && args[0] == "check")
+{
+    if (args.Length < 2) { Console.Error.WriteLine("Usage: nexoconv check <Nexo folder> [--lang vi|en]"); return 2; }
+    var lang = Cli.Lang(args);
+    if (!Directory.Exists(args[1])) { Console.Error.WriteLine("[ERROR] Folder not found: " + args[1]); return 1; }
+    var rep = PackValidator.Validate(args[1], CancellationToken.None);
+    foreach (var i in rep.Issues)
+        Console.WriteLine($"{i.Severity.ToString().ToUpperInvariant(),-7} {i.Code,-22} {i.RelPath}\n        {i.Message(lang)}{(i.Fixable ? "  [auto-fix]" : "")}");
+    int err = rep.Issues.Count(i => i.Severity == IssueSeverity.Error), warn = rep.Issues.Count(i => i.Severity == IssueSeverity.Warning);
+    Console.WriteLine($"models={rep.ModelsChecked} itemFiles={rep.ItemConfigsChecked} packs={rep.PackCount} errors={err} warnings={warn} info={rep.Issues.Count - err - warn}");
+    return err > 0 ? 5 : 0;
+}
+// nexoconv log <latest.log> [--nexo <Nexo folder>] [--all] [--lang vi|en]
+// nexoconv log --site <NixSCP site> [--nixscp <exe>] [--remote /logs/latest.log] [--save <file>] [--nexo <folder>]
+//   reads Nexo's problems since the last enable / reload and sorts them with the output manifest.
+//   Exit 0 = no problem from files the app made, 5 = some.
+if (args.Length >= 1 && args[0] == "log")
+{
+    string? file = null, nexo = null, site = null, save = null;
+    string exe = NixScpClient.DefaultExe, remote = NixScpClient.DefaultLogPath;
+    bool all = false;
+    for (int i = 1; i < args.Length; i++)
+    {
+        switch (args[i])
+        {
+            case "--nexo": nexo = args[++i]; break;
+            case "--site": site = args[++i]; break;
+            case "--nixscp": exe = args[++i]; break;
+            case "--remote": remote = args[++i]; break;
+            case "--save": save = args[++i]; break;
+            case "--all": all = true; break;
+            case "--lang": i++; break;
+            default:
+                if (args[i].StartsWith("--") || file != null) { Console.Error.WriteLine("Unknown option " + args[i]); return 2; }
+                file = args[i]; break;
+        }
+    }
+    var lang = Cli.Lang(args);
+    try
+    {
+        if (site != null)
+        {
+            file = save ?? Path.Combine(Path.GetTempPath(), "nexoconv-latest.log");
+            await new NixScpClient(exe).FetchLogAsync(site, file, CancellationToken.None, remote);
+            Console.WriteLine($"fetched {remote} -> {file}");
+        }
+        if (file == null) { Console.Error.WriteLine("Usage: nexoconv log <latest.log> [--nexo <Nexo folder>] [--all]  |  nexoconv log --site <name> --nexo <folder>"); return 2; }
+        var rep = LogAnalyzer.AnalyzeFile(file, new LogAnalyzer.Options { NexoDir = nexo, WholeLog = all });
+        Console.WriteLine($"lines {rep.StartLine}-{rep.TotalLines}{(rep.StartText != null ? "  from: " + rep.StartText : "")}");
+        if (!rep.HasManifest) Console.WriteLine(nexo == null ? "(no --nexo folder: every problem is listed as not from the app)" : "(no manifest in " + nexo + ")");
+        foreach (var g in rep.Entries.GroupBy(e => e.Origin))
+        {
+            Console.WriteLine($"== {DiagText.Get(lang, "log.origin." + g.Key.ToString().ToLowerInvariant())} ({g.Count()})");
+            foreach (var e in g)
+            {
+                Console.WriteLine($"  L{e.Line,-6} {e.Severity.ToString().ToUpperInvariant(),-7} {e.Text(lang)}{(e.Count > 1 ? $"  (x{e.Count})" : "")}");
+                if (e.File != null) Console.WriteLine($"          file: {e.File}");
+                if (e.Hint(lang) is { } h) Console.WriteLine($"          -> {h}");
+            }
+        }
+        int n = rep.AppProblems.Count();
+        Console.WriteLine($"app problems={n} ignored={rep.Ignored.Count()}");
+        return n > 0 ? 5 : 0;
+    }
+    catch (Exception e) { Console.Error.WriteLine("[ERROR] " + e.Message); return 1; }
+}
 // nexoconv --list-fixes : every fix id the app can apply (for --skip-fix)
 if (args.Length >= 1 && args[0] == "--list-fixes")
 {
@@ -82,6 +149,9 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
           --zip              also write Nexo.zip
           --overwrite | --rename   when a file already exists (default: skip)
         Other: nexoconv --jar-info <nexo.jar> | nexoconv --list-fixes
+               nexoconv check <Nexo folder>                     (pack checker)
+               nexoconv log <latest.log> --nexo <Nexo folder>   (server log: problems from the app's files)
+               nexoconv log --site <NixSCP site> --nexo <Nexo folder>   (fetch /logs/latest.log first)
                nexoconv --reference <input> --jar <nexo.jar> --accept-eula   (compare with Nexo's own converter)
         """);
     return args.Length < 2 ? 1 : 0;
@@ -150,4 +220,15 @@ catch (Exception e)
 {
     Console.Error.WriteLine("[ERROR] " + e.Message);
     return 1;
+}
+
+static class Cli
+{
+    /// <summary>--lang vi|en (default vi, like the app); also switches the console to UTF-8 for Vietnamese text.</summary>
+    public static string Lang(string[] args)
+    {
+        try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
+        int i = Array.IndexOf(args, "--lang");
+        return i >= 0 && i + 1 < args.Length && args[i + 1] == "en" ? "en" : "vi";
+    }
 }
