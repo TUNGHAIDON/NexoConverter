@@ -16,6 +16,8 @@ public sealed class RunResult
     public List<string> ProducedFiles { get; } = new();
     /// <summary>For each produced file (output-relative path): the staging-relative path it came from (differs when renamed).</summary>
     public Dictionary<string, string> ProducedFrom { get; } = new(StringComparer.Ordinal);
+    /// <summary>Every change the fixups made (paths relative to the staged Nexo folder, i.e. before any rename).</summary>
+    public List<FixRecord> Fixes { get; } = new();
     public TimeSpan Duration { get; set; }
 }
 

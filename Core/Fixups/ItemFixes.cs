@@ -2,59 +2,59 @@ using System.Text.RegularExpressions;
 
 namespace NexoConverter.Core;
 
-/// <summary>
-/// Fix-mode (FixKnownBugs) passes over the staged item configs of one run, after all converters and the feature
-/// filter. Not part of Nexo's converter, so never run for literal output.
-/// <list type="bullet">
-/// <item>Duplicate item ids across files: Nexo keeps only one of them. The later one (ordinal path order, existing
-/// output files first) is renamed; ItemsAdder items get the rename in converter.yml changedItemIds.</item>
-/// <item>Items with Pack.CustomArmor and no equippable asset get Components.equippable slot + asset_id exactly as
-/// Nexo's ComponentCustomArmor assigns at load ("does not have an equippable-component set").</item>
-/// </list>
-/// </summary>
-public static class ItemFixups
+internal static class ItemFixUtil
 {
     /// <summary>CustomArmorType.itemIdRegex of Nexo 1.19.1 (used with Regex.replace(id, "$1") for the armor prefix).</summary>
-    private static readonly Regex ArmorIdRx = new(
+    public static readonly Regex ArmorIdRx = new(
         "(.*)_(helmet|chestplate|leggings|boots|elytra|wolf_armor|llama_armor|horse_armor|camel_saddle|donkey_saddle|horse_saddle|mule_saddle|pig_saddle|skeleton_horse_saddle|strider_saddle|zombie_horse_saddle|harness)",
         RegexOptions.CultureInvariant);
 
-    public static void Apply(string staging, string output, ConvertOptions opts, ILog log, CancellationToken ct = default)
-    {
-        if (!opts.FixKnownBugs || !opts.ConvertItems) return;
-        var items = Path.Combine(staging, "items");
-        if (!Directory.Exists(items)) return;
-        try { DedupeIds(staging, output, log, ct); }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception e) { log.Warn("Duplicate item id check failed: " + e.Message); }
-        try { AddArmorEquippable(staging, log, ct); }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception e) { log.Warn("CustomArmor equippable fix failed: " + e.Message); }
-    }
-
-    internal static List<string> ItemFiles(string itemsDir) =>
+    public static List<string> ItemFiles(string itemsDir) =>
         Directory.Exists(itemsDir)
             ? Directory.GetFiles(itemsDir, "*.*", SearchOption.AllDirectories)
                 .Where(p => p.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(p => FileUtil.Rel(itemsDir, p), StringComparer.Ordinal).ToList()
             : new();
 
-    // ------------------------------------------------------------------------------------------------- ids
+    public static bool HasItems(FixupContext ctx) => Directory.Exists(Path.Combine(ctx.Root, "items"));
+}
 
-    private static void DedupeIds(string staging, string output, ILog log, CancellationToken ct)
+/// <summary>
+/// Duplicate item ids across files: Nexo keeps only one of them. The later one (ordinal path order, existing
+/// output files first) is renamed; ItemsAdder items get the rename in converter.yml changedItemIds.
+/// </summary>
+public sealed class DuplicateItemIdsFixup : IFixup
+{
+    public string Id => "item.duplicate-ids";
+    public FixupGroup Group => FixupGroup.Items;
+    public string Description => "Rename item ids defined twice (Nexo would load only one); ItemsAdder renames go to converter.yml changedItemIds";
+
+    public void Apply(FixupContext ctx)
     {
+        if (!ItemFixUtil.HasItems(ctx)) return;
+        try { DedupeIds(ctx); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception e) { ctx.Log.Warn("Duplicate item id check failed: " + e.Message); }
+    }
+
+    private void DedupeIds(FixupContext ctx)
+    {
+        string staging = ctx.Root;
+        var log = ctx.Log;
         var seen = new Dictionary<string, string>(StringComparer.Ordinal);   // id -> rel file (relative to the Nexo folder)
         // files already in the output folder that this run does not replace stay next to the new ones
-        var outItems = Path.Combine(output, "items");
-        foreach (var f in ItemFiles(outItems))
+        if (ctx.OutputNexo != null)
         {
-            var rel = FileUtil.Rel(output, f);
-            if (File.Exists(Path.Combine(staging, rel))) continue;
-            try { foreach (var (id, _) in Nodes.ChildMaps(YamlIO.Load(f))) seen.TryAdd(id, rel); } catch { }
+            var outItems = Path.Combine(ctx.OutputNexo, "items");
+            foreach (var f in ItemFixUtil.ItemFiles(outItems))
+            {
+                var rel = FileUtil.Rel(ctx.OutputNexo, f);
+                if (File.Exists(Path.Combine(staging, rel))) continue;
+                try { foreach (var (id, _) in Nodes.ChildMaps(YamlIO.Load(f))) seen.TryAdd(id, rel); } catch { }
+            }
         }
 
-        var stagedItems = Path.Combine(staging, "items");
-        var files = ItemFiles(stagedItems);
+        var files = ItemFixUtil.ItemFiles(Path.Combine(staging, "items"));
         // every id of this run is reserved first, so a new name never takes an id defined further down
         var all = new HashSet<string>(seen.Keys, StringComparer.Ordinal);
         var loaded = new List<(string File, string Rel, YMap Y)>();
@@ -71,7 +71,7 @@ public static class ItemFixups
         int renamed = 0;
         foreach (var (f, rel, y) in loaded)
         {
-            ct.ThrowIfCancellationRequested();
+            ctx.Ct.ThrowIfCancellationRequested();
             bool changed = false;
             foreach (var (id, _) in Nodes.ChildMaps(y).ToList())
             {
@@ -83,7 +83,7 @@ public static class ItemFixups
                 RenameKeepOrder(y, id, newId);
                 changed = true;
                 renamed++;
-                log.Warn($"Duplicate item id {id} in {rel} (also in {firstRel}): renamed to {newId}");
+                ctx.Fixed(Id, f, LogLevel.Warn, $"Duplicate item id {id} in {rel} (also in {firstRel}): renamed to {newId}");
                 if (ns == null) continue;
                 // ItemsAdder item: let Nexo move existing world items to the new id
                 conv ??= File.Exists(convFile) ? YamlIO.Load(convFile) : new YMap();
@@ -97,7 +97,9 @@ public static class ItemFixups
                     log.Warn($"Could not tell which ItemsAdder item became {id}; changedItemIds not updated for {newId}");
                     continue;
                 }
-                ids[mapped.Count == 1 ? mapped[0] : ns + ":" + id] = newId;
+                var iaId = mapped.Count == 1 ? mapped[0] : ns + ":" + id;
+                ids[iaId] = newId;
+                lock (ctx.Records) ctx.Records.Add(new FixRecord(Id, "converter.yml", $"changedItemIds {iaId}: {newId}"));
             }
             if (changed) YamlIO.Save(y, f);
         }
@@ -115,7 +117,7 @@ public static class ItemFixups
     private static string NewId(string id, string? ns, HashSet<string> taken)
     {
         if (ns != null && !id.StartsWith(ns + "_", StringComparison.Ordinal) && !taken.Contains(ns + "_" + id)) return ns + "_" + id;
-        var m = ArmorIdRx.Match(id);
+        var m = ItemFixUtil.ArmorIdRx.Match(id);
         // armor keeps its _helmet/_chestplate... suffix so Nexo still treats it as custom armor
         bool armor = m.Success && m.Index == 0 && m.Length == id.Length;
         for (int n = 2; ; n++)
@@ -131,11 +133,29 @@ public static class ItemFixups
         y.Clear();
         foreach (var kv in entries) y[kv.Key == oldKey ? newKey : kv.Key] = kv.Value;
     }
+}
 
-    // ------------------------------------------------------------------------------------------- equippable
+/// <summary>
+/// Items with Pack.CustomArmor and no equippable asset get Components.equippable slot + asset_id exactly as
+/// Nexo's ComponentCustomArmor assigns at load ("does not have an equippable-component set").
+/// </summary>
+public sealed class ArmorEquippableFixup : IFixup
+{
+    public string Id => "item.armor-equippable";
+    public FixupGroup Group => FixupGroup.Items;
+    public string Description => "Give CustomArmor helmets/chestplates/leggings/boots Components.equippable (slot + asset_id nexo:<prefix>) as Nexo does at load";
 
-    private static void AddArmorEquippable(string staging, ILog log, CancellationToken ct)
+    public void Apply(FixupContext ctx)
     {
+        if (!ItemFixUtil.HasItems(ctx)) return;
+        try { AddArmorEquippable(ctx); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception e) { ctx.Log.Warn("CustomArmor equippable fix failed: " + e.Message); }
+    }
+
+    private void AddArmorEquippable(FixupContext ctx)
+    {
+        string staging = ctx.Root;
         // Nexo only assigns the component for CustomArmor.type COMPONENT (the default); a TRIMS/NONE server must not get it
         var settings = Path.Combine(staging, "settings.yml");
         if (File.Exists(settings))
@@ -148,9 +168,9 @@ public static class ItemFixups
             catch { }
         }
         int added = 0;
-        foreach (var f in ItemFiles(Path.Combine(staging, "items")))
+        foreach (var f in ItemFixUtil.ItemFiles(Path.Combine(staging, "items")))
         {
-            ct.ThrowIfCancellationRequested();
+            ctx.Ct.ThrowIfCancellationRequested();
             YMap y;
             try { y = YamlIO.Load(f); } catch { continue; }
             bool changed = false;
@@ -158,7 +178,7 @@ public static class ItemFixups
             {
                 if (Nodes.Map(item, "Pack", "CustomArmor") is not YMap ca) continue;
                 if (!Nodes.Has(ca, "layer1") && !Nodes.Has(ca, "layer2")) continue;
-                var m = ArmorIdRx.Match(id);
+                var m = ItemFixUtil.ArmorIdRx.Match(id);
                 if (!m.Success) continue;
                 string? slot = m.Groups[2].Value switch
                 {
@@ -166,7 +186,7 @@ public static class ItemFixups
                 };
                 if (slot == null) continue;
                 // ComponentCustomArmor: itemIdRegex.replace(itemId, "$1") -> nexo:<prefix>
-                string prefix = ArmorIdRx.Replace(id, "$1");
+                string prefix = ItemFixUtil.ArmorIdRx.Replace(id, "$1");
                 if (prefix.Length == 0) continue;
                 var existing = Nodes.Map(item, "Components", "equippable");
                 if (existing != null && (Nodes.Has(existing, "asset_id") || Nodes.Has(existing, "model"))) continue;
@@ -175,9 +195,10 @@ public static class ItemFixups
                 eq.PutIfAbsent("asset_id", "nexo:" + prefix);
                 changed = true;
                 added++;
+                lock (ctx.Records) ctx.Records.Add(new FixRecord(Id, FileUtil.Rel(staging, f), $"{id}: equippable slot {slot}, asset_id nexo:{prefix}"));
             }
             if (changed) YamlIO.Save(y, f);
         }
-        if (added > 0) log.Info($"Set Components.equippable (slot + asset_id nexo:<armor prefix>) on {added} CustomArmor item(s), as Nexo would at load");
+        if (added > 0) ctx.Log.Info($"Set Components.equippable (slot + asset_id nexo:<armor prefix>) on {added} CustomArmor item(s), as Nexo would at load");
     }
 }

@@ -21,7 +21,9 @@ public static class OutputManifest
     public static bool IsAppMetadata(string rel) =>
         rel.Replace('\\', '/').StartsWith(Folder + "/", StringComparison.OrdinalIgnoreCase);
 
-    public sealed record Entry(string Path, string Sha256, string Source, string SourcePath, string Run, IReadOnlyList<string> Ids);
+    /// <param name="Fixes">Ids of the fixups that changed this file (see <see cref="Fixups.Catalog"/>).</param>
+    public sealed record Entry(string Path, string Sha256, string Source, string SourcePath, string Run, IReadOnlyList<string> Ids,
+        IReadOnlyList<string> Fixes);
 
     public sealed record Manifest(string Generator, string Updated, IReadOnlyDictionary<string, Entry> Files);
 
@@ -41,8 +43,8 @@ public static class OutputManifest
                 foreach (var (rel, node) in fo)
                 {
                     if (node is not JsonObject e) continue;
-                    var ids = (e["ids"] as JsonArray)?.Select(x => x?.GetValue<string>() ?? "").Where(x => x.Length > 0).ToList() ?? new List<string>();
-                    files[rel] = new Entry(rel, Str(e, "sha256"), Str(e, "source"), Str(e, "sourcePath"), Str(e, "run"), ids);
+                    var ids = StrList(e, "ids");
+                    files[rel] = new Entry(rel, Str(e, "sha256"), Str(e, "source"), Str(e, "sourcePath"), Str(e, "run"), ids, StrList(e, "fixes"));
                 }
             return new Manifest(Str(root, "generator"), Str(root, "updated"), files);
         }
@@ -50,6 +52,9 @@ public static class OutputManifest
     }
 
     private static string Str(JsonObject o, string key) => o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+
+    private static List<string> StrList(JsonObject o, string key) =>
+        (o[key] as JsonArray)?.Select(x => x is JsonValue v && v.TryGetValue<string>(out var s) ? s : "").Where(x => x.Length > 0).ToList() ?? new List<string>();
 
     internal static void Update(ConversionContext ctx)
     {
@@ -62,6 +67,8 @@ public static class OutputManifest
                 if (File.Exists(System.IO.Path.Combine(nexo, e.Path)) && !IsAppMetadata(e.Path))
                     files[e.Path] = e;
 
+        var fixesByFile = ctx.Result.Fixes.GroupBy(x => x.Path, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(x => x.FixId).Distinct().ToList(), StringComparer.Ordinal);
         foreach (var rel in ctx.Result.ProducedFiles.Distinct())
         {
             var full = System.IO.Path.Combine(nexo, rel);
@@ -77,7 +84,8 @@ public static class OutputManifest
             }
             else if (rel == "converter.yml") source = "merged";
             else source = "app"; // created by a fixup step, not by a converter
-            files[rel] = new Entry(rel, Sha256(full), source, sourcePath, now, DefinedIds(rel, full));
+            var fixes = staged != null && fixesByFile.TryGetValue(staged, out var fl) ? fl : (IReadOnlyList<string>)Array.Empty<string>();
+            files[rel] = new Entry(rel, Sha256(full), source, sourcePath, now, DefinedIds(rel, full), fixes);
         }
 
         var json = new JsonObject
@@ -97,6 +105,7 @@ public static class OutputManifest
             if (e.SourcePath.Length > 0) o["sourcePath"] = e.SourcePath;
             o["run"] = e.Run;
             if (e.Ids.Count > 0) o["ids"] = new JsonArray(e.Ids.Select(i => (JsonNode)JsonValue.Create(i)!).ToArray());
+            if (e.Fixes.Count > 0) o["fixes"] = new JsonArray(e.Fixes.Select(i => (JsonNode)JsonValue.Create(i)!).ToArray());
             fo[e.Path] = o;
         }
         json["files"] = fo;

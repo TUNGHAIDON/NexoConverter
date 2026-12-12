@@ -1,0 +1,237 @@
+using System.Text.Json.Nodes;
+using NexoConverter.Core;
+using Xunit;
+
+namespace NexoConverter.Tests;
+
+/// <summary>Each fixup on a tiny hand-made Nexo folder.</summary>
+public class FixupTests : IDisposable
+{
+    private readonly TempDir _tmp = new();
+    private string Root => _tmp.Path;
+    public void Dispose() => _tmp.Dispose();
+
+    private void Write(string rel, string text)
+    {
+        var p = Path.Combine(Root, rel);
+        Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+        File.WriteAllText(p, text);
+    }
+    private void Png(string rel) => Write(rel, "png");
+    private string Read(string rel) => File.ReadAllText(Path.Combine(Root, rel));
+    private JsonObject Json(string rel) => (JsonObject)JsonNode.Parse(Read(rel))!;
+
+    private FixupContext Ctx(ConvertOptions? o = null, string? output = null) => new()
+    {
+        Root = Root, PackDir = Path.Combine(Root, "pack"), OutputNexo = output, Options = o ?? new ConvertOptions(), Log = new ListLog(),
+    };
+
+    private static FixupContext Apply(IFixup f, FixupContext ctx) { f.Apply(ctx); return ctx; }
+
+    // ---------------------------------------------------------------------------------------------- catalog
+
+    [Fact]
+    public void Catalog_ids_are_unique_and_namespaced()
+    {
+        var ids = Fixups.Catalog().Select(c => c.Id).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.All(ids, id => Assert.Matches(@"^(item|pack|model|font)\.[a-z-]+$", id));
+        Assert.Contains("model.empty-elements", ids);
+        Assert.DoesNotContain("pack.json", ids); // container only, its fixes are listed instead
+    }
+
+    [Fact]
+    public void Literal_options_run_no_fixup()
+    {
+        Write("items/a.yml", "x:\n  material: PAPER\n");
+        Write("items/b.yml", "x:\n  material: PAPER\n");
+        var ctx = Ctx(Convert.Literal());
+        Fixups.Run(FixupGroup.Items, ctx);
+        Fixups.Run(FixupGroup.Pack, ctx);
+        Assert.Empty(ctx.Records);
+    }
+
+    [Fact]
+    public void Disabled_fixup_is_skipped()
+    {
+        Write("items/a.yml", "x:\n  material: PAPER\n");
+        Write("items/b.yml", "x:\n  material: PAPER\n");
+        var o = new ConvertOptions();
+        o.DisabledFixups.Add("item.duplicate-ids");
+        var ctx = Ctx(o);
+        Fixups.Run(FixupGroup.Items, ctx);
+        Assert.Empty(ctx.Records);
+        Assert.StartsWith("x:", Read("items/b.yml"));
+    }
+
+    // ------------------------------------------------------------------------------------------------ items
+
+    [Fact]
+    public void Duplicate_ids_rename_the_later_itemsadder_item_and_map_it()
+    {
+        Write("items/itemsadder/alpha/items.yml", "sword:\n  material: IRON_SWORD\n");
+        Write("items/itemsadder/beta/items.yml", "sword:\n  material: GOLDEN_SWORD\n");
+        var ctx = Apply(new DuplicateItemIdsFixup(), Ctx());
+        Assert.StartsWith("beta_sword:", Read("items/itemsadder/beta/items.yml"));
+        Assert.StartsWith("sword:", Read("items/itemsadder/alpha/items.yml"));
+        Assert.Contains("beta:sword: beta_sword", Read("converter.yml"));
+        Assert.Contains(ctx.Records, r => r.FixId == "item.duplicate-ids" && r.Path == "items/itemsadder/beta/items.yml");
+        Assert.Contains(ctx.Records, r => r.Path == "converter.yml");
+    }
+
+    [Fact]
+    public void Duplicate_ids_also_count_files_already_in_the_output()
+    {
+        using var output = new TempDir();
+        Directory.CreateDirectory(Path.Combine(output.Path, "items"));
+        File.WriteAllText(Path.Combine(output.Path, "items", "old.yml"), "gem:\n  material: EMERALD\n");
+        Write("items/new.yml", "gem:\n  material: DIAMOND\n");
+        Apply(new DuplicateItemIdsFixup(), Ctx(output: output.Path));
+        Assert.StartsWith("gem_2:", Read("items/new.yml"));
+    }
+
+    [Fact]
+    public void Armor_equippable_is_added_for_custom_armor()
+    {
+        Write("items/armor.yml", "ruby_helmet:\n  material: CHAINMAIL_HELMET\n  Pack:\n    CustomArmor:\n      layer1: a\n      layer2: b\n");
+        var ctx = Apply(new ArmorEquippableFixup(), Ctx());
+        var y = YamlIO.Load(Path.Combine(Root, "items/armor.yml"));
+        Assert.Equal("HEAD", Nodes.GetString(y, null, "ruby_helmet", "Components", "equippable", "slot"));
+        Assert.Equal("nexo:ruby", Nodes.GetString(y, null, "ruby_helmet", "Components", "equippable", "asset_id"));
+        Assert.Single(ctx.Records);
+    }
+
+    [Fact]
+    public void Armor_equippable_is_not_added_on_a_trims_server()
+    {
+        Write("settings.yml", "CustomArmor:\n  type: TRIMS\n");
+        Write("items/armor.yml", "ruby_helmet:\n  material: CHAINMAIL_HELMET\n  Pack:\n    CustomArmor:\n      layer1: a\n");
+        var ctx = Apply(new ArmorEquippableFixup(), Ctx());
+        Assert.Empty(ctx.Records);
+        Assert.DoesNotContain("equippable", Read("items/armor.yml"));
+    }
+
+    // ------------------------------------------------------------------------------------------------- pack
+
+    [Fact]
+    public void Overlay_with_invalid_name_is_renamed_on_disk_and_in_mcmeta()
+    {
+        Write("pack/external_packs/Anim/pack.mcmeta", """{"pack":{"pack_format":34},"overlays":{"entries":[{"formats":[34,40],"directory":"_1.21_Lang"}]}}""");
+        Write("pack/external_packs/Anim/_1.21_Lang/assets/minecraft/lang/en_us.json", "{}");
+        var ctx = Apply(new OverlayNamesFixup(), Ctx());
+        Assert.True(Directory.Exists(Path.Combine(Root, "pack/external_packs/Anim/_1_21_lang")));
+        Assert.Contains("\"directory\": \"_1_21_lang\"", Read("pack/external_packs/Anim/pack.mcmeta"));
+        Assert.Equal("pack/external_packs/Anim/pack.mcmeta", Assert.Single(ctx.Records).Path);
+    }
+
+    private FixupContext RunJson(params string[] onlyIds)
+    {
+        var o = new ConvertOptions();
+        foreach (var f in PackJsonFixes.All.Where(f => onlyIds.Length > 0 && !onlyIds.Contains(f.Id))) o.DisabledFixups.Add(f.Id);
+        return Apply(new PackJsonFixup(), Ctx(o));
+    }
+
+    [Fact]
+    public void Invalid_parent_is_removed_when_the_model_has_elements()
+    {
+        Write("pack/assets/ns/models/a.json", """{"parent":"Pixelmonpack","elements":[{"from":[0,0,0],"to":[1,1,1],"faces":{}}]}""");
+        var ctx = RunJson("model.invalid-parent");
+        Assert.False(Json("pack/assets/ns/models/a.json").ContainsKey("parent"));
+        Assert.Equal("model.invalid-parent", Assert.Single(ctx.Records).FixId);
+    }
+
+    [Fact]
+    public void Upper_case_parent_is_lower_cased()
+    {
+        Write("pack/assets/ns/models/a.json", """{"parent":"Item/Handheld","textures":{"layer0":"minecraft:item/stick"}}""");
+        RunJson("model.invalid-parent");
+        Assert.Equal("item/handheld", Json("pack/assets/ns/models/a.json")["parent"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Empty_elements_are_removed()
+    {
+        Write("pack/assets/ns/models/bone.json", """{"textures":{"0":"minecraft:block/stone"},"elements":[{}]}""");
+        Write("pack/assets/ns/models/ok.json", """{"elements":[{"from":[0,0,0],"to":[1,1,1],"faces":{"up":{"texture":"#0"}}},{}]}""");
+        var ctx = RunJson("model.empty-elements");
+        Assert.False(Json("pack/assets/ns/models/bone.json").ContainsKey("elements"));
+        Assert.Single(Json("pack/assets/ns/models/ok.json")["elements"]!.AsArray());
+        Assert.Equal(2, ctx.Records.Count);
+    }
+
+    [Fact]
+    public void Model_texture_without_namespace_is_pointed_to_the_owner_namespace()
+    {
+        Png("pack/assets/blood/textures/purplestar/dagger.png");
+        Write("pack/assets/blood/models/dagger.json", """{"textures":{"layer0":"purplestar/dagger"}}""");
+        var ctx = RunJson("model.missing-textures");
+        Assert.Equal("blood:purplestar/dagger", Json("pack/assets/blood/models/dagger.json")["textures"]!["layer0"]!.GetValue<string>());
+        Assert.Equal("pack/assets/blood/models/dagger.json", Assert.Single(ctx.Records).Path);
+    }
+
+    [Fact]
+    public void Existing_texture_is_left_alone()
+    {
+        Png("pack/assets/ns/textures/item/a.png");
+        const string json = """{"textures":{"layer0":"ns:item/a"}}""";
+        Write("pack/assets/ns/models/a.json", json);
+        var ctx = RunJson();
+        Assert.Empty(ctx.Records);
+        Assert.Equal(json, Read("pack/assets/ns/models/a.json"));
+    }
+
+    [Fact]
+    public void Font_file_without_namespace_is_pointed_to_the_owner_namespace()
+    {
+        Png("pack/assets/glyphs/textures/icons/heart.png");
+        Write("pack/assets/glyphs/font/default.json", """{"providers":[{"type":"bitmap","file":"icons/heart.png","ascent":8,"height":8,"chars":["a"]}]}""");
+        var ctx = RunJson("font.missing-textures");
+        Assert.Equal("glyphs:icons/heart.png", Json("pack/assets/glyphs/font/default.json")["providers"]![0]!["file"]!.GetValue<string>());
+        Assert.Equal("font.missing-textures", Assert.Single(ctx.Records).FixId);
+    }
+
+    [Fact]
+    public void Unused_model_with_missing_texture_is_deleted_but_used_one_is_kept()
+    {
+        Write("pack/assets/ns/models/preview.json", """{"textures":{"0":"ns:item/nowhere"}}""");
+        Write("pack/assets/ns/models/used.json", """{"textures":{"0":"ns:item/nowhere"}}""");
+        Write("items/a.yml", "thing:\n  material: PAPER\n  Pack:\n    model: ns:used\n");
+        var ctx = Apply(new UnusedBrokenModelsFixup(), Ctx());
+        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/ns/models/preview.json")));
+        Assert.True(File.Exists(Path.Combine(Root, "pack/assets/ns/models/used.json")));
+        Assert.Equal("pack/assets/ns/models/preview.json", Assert.Single(ctx.Records).Path);
+    }
+
+    [Fact]
+    public void Sanitize_facade_used_by_the_pack_checker_still_repairs_a_pack_folder()
+    {
+        Write("pack/assets/ns/models/bone.json", """{"elements":[{}]}""");
+        Assert.Equal(1, PackSanitizer.Sanitize(Path.Combine(Root, "pack"), new ListLog()));
+        Assert.False(Json("pack/assets/ns/models/bone.json").ContainsKey("elements"));
+    }
+}
+
+public class FixReportTests
+{
+    [Fact]
+    public void Run_result_and_manifest_carry_the_fixes()
+    {
+        using var tmp = new TempDir();
+        var r = Convert.Run(TestPaths.Fixture("itemsadder"), tmp.Path);
+        Assert.Contains(r.Fixes, f => f.FixId == "item.armor-equippable" && f.Path == "items/itemsadder/testpack/items.yml");
+        Assert.Contains(r.Fixes, f => f.FixId == "model.empty-elements");
+        Assert.Contains(r.Fixes, f => f.FixId == "model.unused-broken");
+        var m = OutputManifest.Load(r.OutputNexo)!;
+        Assert.Contains("item.armor-equippable", m.Files["items/itemsadder/testpack/items.yml"].Fixes);
+        Assert.Equal(new[] { "model.empty-elements", "model.missing-textures" },
+            m.Files["pack/external_packs/ItemsAdder/assets/testpack/models/item/ruby_sword.json"].Fixes.OrderBy(x => x));
+    }
+
+    [Fact]
+    public void Literal_run_has_no_fixes()
+    {
+        using var tmp = new TempDir();
+        var r = Convert.Run(TestPaths.Fixture("itemsadder"), tmp.Path, Convert.Literal());
+        Assert.Empty(r.Fixes);
+    }
+}

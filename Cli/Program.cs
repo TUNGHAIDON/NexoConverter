@@ -3,6 +3,13 @@ using NexoConverter.ItemsAdder;
 using NexoConverter.Oraxen;
 
 // nexoconv <input folder|zip> <output folder> [options] — see Usage below
+// nexoconv --list-fixes : every fix id the app can apply (for --skip-fix)
+if (args.Length >= 1 && args[0] == "--list-fixes")
+{
+    foreach (var (id, group, desc) in Fixups.Catalog())
+        Console.WriteLine($"{id,-24} [{(group == FixupGroup.Items ? "fix" : "sanitize")}] {desc}");
+    return 0;
+}
 if (args.Length < 2 || args[0] is "--help" or "-h")
 {
     Console.WriteLine("""
@@ -26,9 +33,10 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
           --literal          reproduce Nexo's converter output exactly (no bug fixes, no sanitize)
           --no-fix           do not fix known Nexo converter bugs
           --no-sanitize      do not repair model JSON
+          --skip-fix <id>    leave out one fix (repeatable); nexoconv --list-fixes shows the ids
           --zip              also write Nexo.zip
           --overwrite | --rename   when a file already exists (default: skip)
-        Other: nexoconv --jar-info <nexo.jar>
+        Other: nexoconv --jar-info <nexo.jar> | nexoconv --list-fixes
         """);
     return args.Length < 2 ? 1 : 0;
 }
@@ -73,6 +81,7 @@ for (int i = 2; i < args.Length; i++)
         case "--no-fix": o.FixKnownBugs = false; break;
         case "--literal": o.FixKnownBugs = false; o.SanitizePack = false; break;
         case "--no-sanitize": o.SanitizePack = false; break;
+        case "--skip-fix": o.DisabledFixups.Add(args[++i]); break;
         case "--zip": o.ZipOutput = true; break;
         case "--overwrite": o.Conflict = ConflictMode.Overwrite; break;
         case "--rename": o.Conflict = ConflictMode.Rename; break;

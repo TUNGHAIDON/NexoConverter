@@ -5,25 +5,18 @@ using System.Text.RegularExpressions;
 namespace NexoConverter.Core;
 
 /// <summary>
-/// Repairs pack files that Nexo's pack reader (creative / adventure Key) rejects or cannot resolve. Only changed
-/// files are rewritten. Not part of Nexo's converter.
-/// <list type="bullet">
-/// <item>invalid "parent" (Blockbench leftover such as "Pixelmonpack") / upper-case keys;</item>
-/// <item>empty or face-less "elements" entries (ModelEngine bone/locator models: <c>"elements":[{}]</c>) that make
-///   the reader throw a NullPointerException;</item>
-/// <item>texture references that do not exist: a namespace-less "purplestar/x" inside assets/blood_dagger/ that only
-///   exists as blood_dagger:purplestar/x is re-pointed there, and a name that only differs by a suffix
-///   ("quyentruong" vs. the only file "quyentruongtexture.png") is re-pointed to that file. Fonts get the same fix.</item>
-/// </list>
+/// Shared helpers of the pack fixups (texture index, key rules, overlays) and the entry point of the pack checker's
+/// "Auto-fix": <see cref="Sanitize"/> runs the pack.overlay-names fixup and the model/font JSON fixes
+/// (<see cref="PackJsonFixes"/>) on one pack folder. The fixes themselves live in Core/Fixups.
 /// </summary>
 public static class PackSanitizer
 {
     public static readonly Regex KeyRx = new(@"^([a-z0-9_.\-]+:)?[a-z0-9_./\-]+$", RegexOptions.Compiled);
-    private static readonly JsonSerializerOptions Compact = new() { WriteIndented = false, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-    private static readonly JsonDocumentOptions ReadOpts = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+    internal static readonly JsonSerializerOptions Compact = new() { WriteIndented = false, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonDocumentOptions ReadOpts = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     /// <summary>All textures in the pack ("ns:path" without .png), over pack/assets and every external pack.</summary>
-    private sealed class TextureIndex
+    internal sealed class TextureIndex
     {
         public readonly HashSet<string> Keys = new(StringComparer.Ordinal);
         public readonly Dictionary<string, List<string>> ByDir = new(StringComparer.Ordinal);   // "ns:dir" -> names
@@ -94,101 +87,9 @@ public static class PackSanitizer
     { "block/", "item/", "entity/", "misc/", "gui/", "environment/", "painting/", "particle/", "mob_effect/",
       "models/", "trims/", "colormap/", "effect/", "font/", "map/", "trim_material/" };
 
-    private static bool IsVanillaTexture(string fullKey) =>
+    internal static bool IsVanillaTexture(string fullKey) =>
         fullKey.StartsWith("minecraft:", StringComparison.Ordinal)
         && VanillaTextureDirs.Any(d => fullKey.AsSpan(10).StartsWith(d, StringComparison.Ordinal));
-
-    /// <summary>
-    /// Deletes models that nothing uses (no item config, parent, override or item definition refers to them) and
-    /// that point to textures missing from every pack: they can never be shown and only make Nexo log
-    /// "is trying to use texture ... but it does not exist" (Blockbench leftovers such as a full-armor preview).
-    /// <paramref name="nexoDirs"/>: the Nexo folder(s) whose configs may reference the models; the first one's
-    /// pack/ is cleaned.
-    /// </summary>
-    public static int PruneOrphanBrokenModels(ILog log, params string[] nexoDirs)
-    {
-        var packDir = Path.Combine(nexoDirs[0], "pack");
-        if (!Directory.Exists(packDir)) return 0;
-        var index = new TextureIndex(packDir);
-        var tokens = new HashSet<string>(StringComparer.Ordinal);
-
-        void AddToken(string s)
-        {
-            s = s.Trim();
-            if (s.Length == 0 || s.Length > 300) return;
-            tokens.Add(s.ToLowerInvariant());
-        }
-        void FromJson(JsonNode? n)
-        {
-            switch (n)
-            {
-                case JsonObject o: foreach (var kv in o) FromJson(kv.Value); break;
-                case JsonArray a: foreach (var x in a) FromJson(x); break;
-                case JsonValue v when v.TryGetValue<string>(out var s): AddToken(s); break;
-            }
-        }
-        void FromYaml(object? n)
-        {
-            switch (n)
-            {
-                case YMap m: foreach (var kv in m) FromYaml(kv.Value); break;
-                case System.Collections.IEnumerable e when n is not string: foreach (var x in e) FromYaml(x); break;
-                case string s: AddToken(s); break;
-            }
-        }
-
-        // configs of every given Nexo folder (items, glyphs, furniture ...)
-        foreach (var dir in nexoDirs.Where(Directory.Exists))
-            foreach (var f in Directory.EnumerateFiles(dir, "*.y*ml", SearchOption.AllDirectories))
-            {
-                if (f.Replace('\\', '/').Contains("/pack/")) continue;
-                try { FromYaml(YamlIO.Load(f)); } catch { }
-            }
-        // every JSON in the pack (parents, overrides, item definitions, atlases ...)
-        var models = new List<(string file, string key, JsonObject json)>();
-        foreach (var f in Directory.EnumerateFiles(packDir, "*.json", SearchOption.AllDirectories))
-        {
-            JsonNode? node;
-            try { node = JsonNode.Parse(FileUtil.ReadText(f), documentOptions: ReadOpts); } catch { continue; }
-            var p = f.Replace('\\', '/');
-            int mi = p.IndexOf("/models/", StringComparison.Ordinal);
-            if (mi > 0 && node is JsonObject mo)
-            {
-                var ns = OwnerNs(p);
-                var path = p[(mi + 8)..^5];
-                if (!(ns == "minecraft" && (path.StartsWith("item/") || path.StartsWith("block/") || path.StartsWith("builtin/"))))
-                    models.Add((f, ns + ":" + path, mo));
-                // a model's own textures are not references to other models; only its parent is
-                if (mo["parent"] is JsonValue pv && pv.TryGetValue<string>(out var parent)) AddToken(parent);
-                if (mo["overrides"] is JsonArray ov) FromJson(ov);
-                continue;
-            }
-            FromJson(node);
-        }
-
-        int removed = 0;
-        foreach (var (file, key, json) in models)
-        {
-            int c = key.IndexOf(':');
-            string ns = key[..c], path = key[(c + 1)..];
-            bool used = tokens.Contains(key) || (ns == "minecraft" && tokens.Contains(path));
-            if (used || json["textures"] is not JsonObject tex) continue;
-            var missing = tex.Select(kv => kv.Value is JsonValue v && v.TryGetValue<string>(out var s) ? s : null)
-                .Where(s => s != null && !s.StartsWith('#') && KeyRx.IsMatch(s))
-                .Select(s => s!.Contains(':') ? s! : "minecraft:" + s)
-                .Where(k => !index.Keys.Contains(k) && !IsVanillaTexture(k))
-                .Distinct().ToList();
-            if (missing.Count == 0) continue;
-            try
-            {
-                File.Delete(file);
-                removed++;
-                log.Warn($"Removed unused model {key}: its texture(s) {string.Join(", ", missing)} do not exist in any pack");
-            }
-            catch (Exception e) { log.Warn($"Could not remove unused model {key}: {e.Message}"); }
-        }
-        return removed;
-    }
 
     private static IEnumerable<string> AssetRoots(string packDir)
     {
@@ -204,7 +105,7 @@ public static class PackSanitizer
     }
 
     /// <summary>Namespace of a file below .../assets/&lt;ns&gt;/..., or "minecraft".</summary>
-    private static string OwnerNs(string path)
+    internal static string OwnerNs(string path)
     {
         var parts = path.Replace('\\', '/').Split('/');
         for (int i = parts.Length - 2; i >= 0; i--)
@@ -212,41 +113,21 @@ public static class PackSanitizer
         return "minecraft";
     }
 
+    /// <summary>
+    /// Repairs one pack folder (overlay names, then model/font JSON). Returns the number of files changed.
+    /// Used by the pack checker; a conversion runs the same fixups from its pipeline.
+    /// </summary>
     public static int Sanitize(string packDir, ILog log)
     {
         if (!Directory.Exists(packDir)) return 0;
-        int fixedCount = 0;
-        // an external pack (pack/external_packs/X) is merged with all others by Nexo: index the whole pack folder
-        var parent = Path.GetDirectoryName(Path.GetFullPath(packDir).TrimEnd('\\', '/'));
-        var indexRoot = parent != null && Path.GetFileName(parent).Equals("external_packs", StringComparison.OrdinalIgnoreCase)
-            ? Path.GetDirectoryName(parent)! : packDir;
-        var index = new TextureIndex(indexRoot);
-        fixedCount += FixOverlays(packDir, log);
-        foreach (var f in FileUtil.WalkFiles(packDir))
-        {
-            var p = f.Replace('\\', '/');
-            if (!p.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) continue;
-            bool isModel = p.Contains("/models/"), isFont = p.Contains("/font/");
-            if (!isModel && !isFont) continue;
-            var rel = FileUtil.Rel(packDir, f);
-            try
-            {
-                if (JsonNode.Parse(FileUtil.ReadText(f), documentOptions: ReadOpts) is not JsonObject o) continue;
-                bool changed = isModel ? FixModel(o, rel, OwnerNs(p), index, log) : FixFont(o, rel, OwnerNs(p), index, log);
-                if (changed) { FileUtil.WriteText(f, o.ToJsonString(Compact)); fixedCount++; }
-            }
-            catch (Exception e)
-            {
-                log.Warn($"Could not check {(isModel ? "model" : "font")} {rel}: {e.Message}");
-            }
-        }
+        var ctx = new FixupContext { Root = packDir, PackDir = packDir, Options = new ConvertOptions(), Log = log };
+        int fixedCount = new OverlayNamesFixup().Run(ctx) + PackJsonFixup.Run(ctx);
         if (fixedCount > 0) log.Success($"Sanitized {fixedCount} pack file(s) for Nexo's pack reader");
         return fixedCount;
     }
 
     /// <summary>Overlay directory names accepted by Nexo's pack reader (creative: [a-z0-9-_]+).</summary>
     public static readonly Regex OverlayDirRx = new("^[a-z0-9_\\-]+$", RegexOptions.CultureInvariant);
-    private static readonly Regex OverlayBadChar = new("[^a-z0-9_\\-]", RegexOptions.CultureInvariant);
 
     /// <summary>pack.mcmeta files of a pack folder: its own and those of pack/external_packs/*.</summary>
     public static IEnumerable<string> PackMetas(string packDir)
@@ -270,138 +151,4 @@ public static class PackSanitizer
             if (e is JsonObject o && o["directory"] is JsonValue v && v.TryGetValue<string>(out var d)) yield return (o, d);
     }
 
-    /// <summary>
-    /// A pack.mcmeta overlay whose "directory" is not [a-z0-9-_]+ makes Nexo reject the whole pack.mcmeta
-    /// ("Invalid directory name"). Renames such overlays (lower case, other characters -> '_', unique) on disk
-    /// and in pack.mcmeta. Returns the number of pack.mcmeta files changed.
-    /// </summary>
-    private static int FixOverlays(string packDir, ILog log)
-    {
-        int changedFiles = 0;
-        foreach (var meta in PackMetas(packDir))
-        {
-            var root = Path.GetDirectoryName(meta)!;
-            var rel = FileUtil.Rel(packDir, meta);
-            try
-            {
-                var node = JsonNode.Parse(FileUtil.ReadText(meta), documentOptions: ReadOpts);
-                var entries = OverlayEntries(node).ToList();
-                if (entries.All(e => OverlayDirRx.IsMatch(e.Dir))) continue;
-                var used = new HashSet<string>(entries.Where(e => OverlayDirRx.IsMatch(e.Dir)).Select(e => e.Dir), StringComparer.OrdinalIgnoreCase);
-                foreach (var d in Directory.EnumerateDirectories(root)) used.Add(Path.GetFileName(d));
-                var renamed = new Dictionary<string, string>(StringComparer.Ordinal);
-                foreach (var (entry, dir) in entries)
-                {
-                    if (OverlayDirRx.IsMatch(dir)) continue;
-                    if (!renamed.TryGetValue(dir, out var nd))
-                    {
-                        var bas = OverlayBadChar.Replace(dir.ToLowerInvariant(), "_");
-                        if (bas.Length == 0) bas = "overlay";
-                        nd = bas;
-                        // the old folder itself may differ only in case/characters: it does not block its new name
-                        for (int n = 2; used.Contains(nd) && !nd.Equals(dir, StringComparison.OrdinalIgnoreCase); n++) nd = bas + "_" + n;
-                        used.Add(nd);
-                        renamed[dir] = nd;
-                        var src = Path.Combine(root, dir);
-                        if (Directory.Exists(src))
-                        {
-                            var tmp = Path.Combine(root, nd + ".overlay-rename-tmp");
-                            Directory.Move(src, tmp);   // two steps: a case-only rename on Windows
-                            Directory.Move(tmp, Path.Combine(root, nd));
-                        }
-                        log.Warn($"Renamed resource-pack overlay \"{dir}\" to \"{nd}\" in {rel} (Nexo only accepts [a-z0-9-_] overlay folders)");
-                    }
-                    entry["directory"] = nd;
-                }
-                FileUtil.WriteText(meta, node!.ToJsonString(new JsonSerializerOptions(Compact) { WriteIndented = true }));
-                changedFiles++;
-            }
-            catch (Exception e)
-            {
-                log.Warn($"Could not check overlays of {rel}: {e.Message}");
-            }
-        }
-        return changedFiles;
-    }
-
-    private static bool FixModel(JsonObject o, string rel, string ownerNs, TextureIndex index, ILog log)
-    {
-        bool changed = false;
-        if (o["parent"] is JsonValue pv && pv.TryGetValue<string>(out var parent) && !KeyRx.IsMatch(parent))
-        {
-            var lower = parent.ToLowerInvariant();
-            if (o.ContainsKey("elements") || !KeyRx.IsMatch(lower))
-            {
-                o.Remove("parent");
-                log.Warn($"Removed invalid parent '{parent}' from model {rel}");
-            }
-            else
-            {
-                o["parent"] = lower;
-                log.Warn($"Lower-cased parent '{parent}' in model {rel}");
-            }
-            changed = true;
-        }
-
-        // elements without faces crash the reader (ModelEngine bones / locators export "elements":[{}])
-        if (o["elements"] is JsonArray els)
-        {
-            int before = els.Count;
-            for (int i = els.Count - 1; i >= 0; i--)
-                if (els[i] is not JsonObject e || e["faces"] is not JsonObject || e["from"] is not JsonArray || e["to"] is not JsonArray)
-                    els.RemoveAt(i);
-            if (els.Count != before)
-            {
-                if (els.Count == 0) o.Remove("elements");
-                log.Warn($"Removed {before - els.Count} empty element(s) from model {rel}");
-                changed = true;
-            }
-        }
-
-        if (o["textures"] is JsonObject tex)
-        {
-            foreach (var key in tex.Select(kv => kv.Key).ToList())
-            {
-                if (tex[key] is not JsonValue tv || !tv.TryGetValue<string>(out var v)) continue;
-                if (v.StartsWith('#')) continue;
-                if (!KeyRx.IsMatch(v))
-                {
-                    var lower = v.ToLowerInvariant();
-                    if (KeyRx.IsMatch(lower))
-                    {
-                        log.Warn($"Lower-cased texture '{v}' in model {rel}");
-                        tex[key] = v = lower;
-                        changed = true;
-                    }
-                    else { log.Warn($"Model {rel} has an invalid texture reference '{v}' (left unchanged)"); continue; }
-                }
-                var fix = index.Resolve(v, ownerNs);
-                if (fix != null)
-                {
-                    tex[key] = fix;
-                    log.Warn($"Texture '{v}' does not exist, model {rel} now uses '{fix}'");
-                    changed = true;
-                }
-            }
-        }
-        return changed;
-    }
-
-    private static bool FixFont(JsonObject o, string rel, string ownerNs, TextureIndex index, ILog log)
-    {
-        if (o["providers"] is not JsonArray providers) return false;
-        bool changed = false;
-        foreach (var pr in providers.OfType<JsonObject>())
-        {
-            if (pr["file"] is not JsonValue fv || !fv.TryGetValue<string>(out var file) || !file.EndsWith(".png")) continue;
-            var reference = file[..^4];
-            // font "file" without namespace means minecraft too
-            var fix = index.Resolve(reference, ownerNs);
-            if (fix == null) continue;
-            pr["file"] = fix + ".png";
-            log.Warn($"Font texture '{file}' does not exist, font {rel} now uses '{fix}.png'");
-            changed = true;
-        }
-        return changed;
-    }
 }

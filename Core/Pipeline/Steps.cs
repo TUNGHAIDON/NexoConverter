@@ -80,24 +80,35 @@ public sealed class FeatureFilterStep : IPipelineStep
     }
 }
 
-/// <summary>Fix mode only: duplicate item ids across files, CustomArmor items without an equippable component.</summary>
-public sealed class ItemFixupsStep : IPipelineStep
+/// <summary>Runs the fixups of one group on staging and adds what they changed to <see cref="RunResult.Fixes"/>.</summary>
+public abstract class FixupGroupStep : IPipelineStep
 {
-    public string Id => "fixups";
-    public void Run(ConversionContext ctx) => ItemFixups.Apply(ctx.Staging, ctx.OutputNexo, ctx.Options, ctx.Counting, ctx.Ct);
+    public abstract string Id { get; }
+    protected abstract FixupGroup Group { get; }
+    public void Run(ConversionContext ctx)
+    {
+        var fx = new FixupContext
+        {
+            Root = ctx.Staging, PackDir = Path.Combine(ctx.Staging, "pack"), OutputNexo = ctx.OutputNexo,
+            Options = ctx.Options, Log = ctx.Counting, Ct = ctx.Ct,
+        };
+        Fixups.Run(Group, fx);
+        ctx.Result.Fixes.AddRange(fx.Records);
+    }
+}
+
+/// <summary>Fix mode only: duplicate item ids across files, CustomArmor items without an equippable component.</summary>
+public sealed class ItemFixupsStep : FixupGroupStep
+{
+    public override string Id => "fixups";
+    protected override FixupGroup Group => FixupGroup.Items;
 }
 
 /// <summary>Repairs model JSON that Nexo rejects and drops unused models with missing textures.</summary>
-public sealed class SanitizeStep : IPipelineStep
+public sealed class SanitizeStep : FixupGroupStep
 {
-    public string Id => "sanitize";
-    public void Run(ConversionContext ctx)
-    {
-        if (!ctx.Options.SanitizePack || !ctx.Options.ConvertResourcePack) return;
-        PackSanitizer.Sanitize(Path.Combine(ctx.Staging, "pack"), ctx.Counting);
-        // items already in the output folder may use a staged model too, so both folders count as references
-        PackSanitizer.PruneOrphanBrokenModels(ctx.Counting, ctx.Staging, ctx.OutputNexo);
-    }
+    public override string Id => "sanitize";
+    protected override FixupGroup Group => FixupGroup.Pack;
 }
 
 /// <summary>Merges staging into the output Nexo folder following <see cref="ConvertOptions.Conflict"/>.</summary>
