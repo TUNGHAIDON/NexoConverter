@@ -48,6 +48,8 @@ public sealed class FeatureVm : ObservableObject
     public event Action<FeatureVm>? Changed;
 
     public FeatureVm(ConvertFeature f, string icon, string doc) { Feature = f; Icon = icon; DocUrl = doc; }
+    /// <summary>16×16 pixel icon (see <see cref="Controls.PixelIcons"/>).</summary>
+    public System.Windows.Media.ImageSource? Pixel => Controls.PixelIcons.ForFeature(Feature);
 
     public string Title => Loc.T("F." + Feature);
     public string Description => Loc.T("F." + Feature + ".Sub");
@@ -103,6 +105,7 @@ public sealed class CategoryVm : ObservableObject, ISegment
     public string Icon { get; }
     /// <summary>Has its own ConvertOptions flag (otherwise informational, part of Items).</summary>
     public bool HasFlag => Kind is not (CategoryKind.Armor or CategoryKind.Furniture);
+    public ImageSource? Pixel => Controls.PixelIcons.ForCategory(Kind);
     public event Action? Changed;
 
     public CategoryVm(CategoryKind kind)

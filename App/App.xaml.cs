@@ -228,6 +228,17 @@ public partial class App : Application
             vm.ShowText("Lic.License", "LICENSE.txt");
             await Shot("21-license-dark");
             vm.IsTextOpen = false;
+            // every other page in dark mode (text colours)
+            vm.Navigate("check");
+            vm.Check.Tab = "folder";
+            await Shot("29-check-dark");
+            vm.Check.Tab = "log";
+            await Shot("29b-log-dark");
+            vm.Check.Tab = "folder";
+            vm.Navigate("push");
+            await Shot("30-push-dark");
+            vm.Navigate("history");
+            await Shot("31-history-dark");
         }
         catch (Exception ex) { report.AppendLine("ERROR " + ex); }
         File.WriteAllText(Path.Combine(dir, "render-report.txt"), report.ToString());

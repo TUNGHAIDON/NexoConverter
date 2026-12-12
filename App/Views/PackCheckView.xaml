@@ -197,9 +197,7 @@
                 <TextBlock Margin="7,0,18,0"><Run Text="{s:T L.Stale}"/><Run Text="  "/><Run Text="{Binding StaleCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock>
                 <Ellipse Width="7" Height="7" Fill="{DynamicResource B.Info}" VerticalAlignment="Center"/>
                 <TextBlock Margin="7,0,18,0"><Run Text="{s:T L.Ignored}"/><Run Text="  "/><Run Text="{Binding IgnoredCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock>
-                <CheckBox Style="{StaticResource Check.RoundSmall}" IsChecked="{Binding WholeLog}" VerticalAlignment="Center" Margin="6,0,0,0">
-                    <TextBlock Text="{s:T L.WholeLog}" Margin="6,0,0,0"/>
-                </CheckBox>
+                <CheckBox Style="{StaticResource Check.RoundSmall}" IsChecked="{Binding WholeLog}" VerticalAlignment="Center" Margin="6,0,0,0" Content="{s:T L.WholeLog}"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Style="{StaticResource Btn.Link}" Command="{Binding CopyStaleCommand}" Margin="0,0,14,0" Visibility="{Binding StaleCount, Converter={StaticResource Vis}}">
@@ -211,8 +209,8 @@
             </StackPanel>
         </DockPanel>
 
-        <Grid Grid.Row="2">
-            <StackPanel VerticalAlignment="Top">
+        <DockPanel Grid.Row="2" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,8" Visibility="{Binding NoManifest, Converter={StaticResource Vis}}">
                     <TextBlock Text="{s:T L.NoManifest}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource B.Warn}"/>
                 </Border>
@@ -225,7 +223,7 @@
                     </StackPanel>
                 </Border>
             </StackPanel>
-            <ListBox Style="{StaticResource List.Plain}" ItemsSource="{Binding Rows}" VirtualizingPanel.ScrollUnit="Pixel" Margin="0,0,-12,0" Padding="0,0,12,0">
+            <ListBox Style="{StaticResource List.Plain}" DockPanel.Dock="Top" ItemsSource="{Binding Rows}" VirtualizingPanel.ScrollUnit="Pixel" Margin="0,0,-12,0" Padding="0,0,12,0">
                 <ListBox.Resources>
                     <DataTemplate DataType="{x:Type vm:LogHeaderRow}">
                         <StackPanel Orientation="Horizontal" Margin="4,10,0,8">
@@ -268,7 +266,7 @@
                     </DataTemplate>
                 </ListBox.Resources>
             </ListBox>
-        </Grid>
+        </DockPanel>
     </Grid>
     </Grid>
     </Grid>
