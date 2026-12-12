@@ -163,6 +163,18 @@ public partial class App : Application
             vm.Navigate("check");
             if (Directory.Exists(vm.Check.Folder)) await vm.Check.ValidateAsync();
             await Shot("05-check");
+            // server log tab: sample log from NEXOCONV_SNAPSHOT_LOG (any latest.log), analysed against the check folder
+            vm.Check.Tab = "log";
+            await Shot("05b-log-empty");
+            if (Environment.GetEnvironmentVariable("NEXOCONV_SNAPSHOT_LOG") is { } snapLog && File.Exists(snapLog))
+            {
+                await vm.Check.Log.LoadFileAsync(snapLog);
+                await Shot("05c-log-result");
+                vm.Check.Log.ToggleIgnoredCommand.Execute(null);
+                await Shot("05d-log-ignored-open");
+                report.AppendLine($"log: app={vm.Check.Log.AppCount} stale={vm.Check.Log.StaleCount} ignored={vm.Check.Log.IgnoredCount}");
+            }
+            vm.Check.Tab = "folder";
             vm.Navigate("push");
             await vm.Push.LoadSitesAsync();
             await Shot("06-push");

@@ -57,7 +57,11 @@ public sealed class PackCheckViewModel : ObservableObject
 
     private string _tab = "folder";
     /// <summary>"folder" | "log".</summary>
-    public string Tab { get => _tab; set => Set(ref _tab, value); }
+    public string Tab
+    {
+        get => _tab;
+        set { if (Set(ref _tab, value) && value == "log" && Log.Sites.Count == 0 && File.Exists(Log.NixPath)) _ = Log.LoadSitesAsync(); }
+    }
 
     private string _filter = "all";
     public string Filter { get => _filter; set { if (Set(ref _filter, value)) Rebuild(); } }

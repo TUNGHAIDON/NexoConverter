@@ -157,7 +157,7 @@
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel>
                         <TextBlock Text="{s:T L.Title}" FontSize="13" Foreground="{DynamicResource B.Text2}"/>
-                        <StackPanel Orientation="Horizontal" Margin="-2,0,0,0">
+                        <StackPanel Orientation="Horizontal" Margin="-2,0,0,0" Visibility="{Binding HasReport, Converter={StaticResource Vis}}">
                             <TextBlock Text="{Binding ProblemCount}" FontFamily="{StaticResource F.Display}" FontSize="54" FontWeight="Bold"/>
                             <TextBlock Text="{s:T L.Problems}" FontFamily="{StaticResource F.Display}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Bottom" Margin="10,0,0,13"/>
                         </StackPanel>

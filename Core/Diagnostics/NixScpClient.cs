@@ -7,7 +7,9 @@ namespace NexoConverter.Core;
 /// <summary>One NixSCP site from <c>nixscp --list --json</c> (fields: approval, host, kind, name, permissions, port, user).</summary>
 public sealed record NixSite(string Name, string Host, string Permissions, string Kind = "", int Port = 0, string User = "", string Approval = "")
 {
-    public string Display => string.IsNullOrEmpty(Host) ? Name : $"{Name}  ·  {Host}";
+    public string Display => string.IsNullOrEmpty(Host) || Name.Contains(Host, StringComparison.OrdinalIgnoreCase) ? Name : $"{Name}  ·  {Host}";
+    /// <summary>The app's ComboBox template shows the selected item through ToString().</summary>
+    public override string ToString() => Display;
 }
 
 public sealed record ProcResult(int ExitCode, string StdOut, string StdErr)
