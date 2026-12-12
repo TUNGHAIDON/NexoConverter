@@ -37,28 +37,55 @@ Case file format:
 [ { "name": "my-pack-literal", "input": "C:\\packs\\MyPack\\ItemsAdder", "args": "--literal", "java": true } ]
 ```
 
-## Nexo's own converter on a local test server (any Nexo version)
+Add `"nexo": true` to a literal case to also compare it with Nexo's own converter (next section); those checks
+only run with `-AcceptEula` (optional `-NexoJar`, `-ReferenceWork`).
+
+## Nexo's own converter on a local test server (reference check, any Nexo version)
 
 Nexo's converter classes need a running server (NexoPlugin instance, Bukkit BlockData, the vanilla resource pack
 Nexo downloads at runtime, Kotlin/Configurate libraries Paper loads for it), so they cannot be called from a plain
-JVM. `tools/nexo-harness.ps1` instead starts an offline Paper server with the given nexo.jar, lets Nexo convert
-`plugins/Nexo/converter/<Plugin>` while it enables, stops the server and copies every new or changed file of
-`plugins/Nexo` to `<Out>/Nexo`.
+JVM. The reference check (`Core/Reference`) instead starts an offline Paper test server with the given nexo.jar,
+lets Nexo convert `plugins/Nexo/converter/<Plugin>` while it enables, stops the server and collects every new or
+changed file of `plugins/Nexo`. The app's `--literal` output of the same root is then compared file by file.
 
-```powershell
-powershell -File tools\nexo-harness.ps1 -NexoJar ..\nexo\nexo-1.19.1.jar -Plugin ItemsAdder `
-  -Source C:\path\to\plugins\ItemsAdder -Out C:\temp\nexo-ref -AcceptEula
-```
+- App: Settings › "Compare with Nexo's own converter" (needs a loaded nexo.jar and the EULA tick box; asks before
+  downloading Java / Paper).
+- CLI:
 
-`-AcceptEula` means you accept the Minecraft EULA (https://aka.ms/MinecraftEULA). The first run downloads Paper
-(~55 MB, SHA-256 checked), the Mojang server (~55 MB) and Nexo's libraries; later runs take about 15 s per start.
+  ```powershell
+  nexoconv --reference C:\path\to\plugins\ItemsAdder --jar ..\nexo\nexo-1.19.1.jar --accept-eula [--work <dir>] [--download-java]
+  ```
 
-What the server output contains besides the converter's own files (expected, not app bugs):
-- `converter.yml` is Nexo's full default file with the converter's section merged in;
-- files Nexo rewrites while loading after the conversion: item YAML (e.g. a `textures` list of identical entries
-  becomes `texture`), `sounds.yml`, `settings.yml`. Equippable auto-assign is switched off by the script so armor
-  items are not edited too;
-- an Oraxen `settings.yml` is not copied when Nexo's own exists ("Skipping copying ... as it already exists").
+  Exit code 0 = no real differences, 4 = differences (listed), 1 = error.
 
-Result for Nexo 1.19.1 (PixelMine): ItemsAdder 57/57 data files byte-identical to `nexoconv --literal`;
-Oraxen 55/57, the two others only differ by the load-time rewrites above.
+`--accept-eula` / the tick box mean you accept the Minecraft EULA (https://aka.ms/MinecraftEULA). Java 21+ is
+taken from the app's download, `JAVA_HOME` or `PATH` (or downloaded from Adoptium); Paper comes from
+fill.papermc.io (SHA-256 checked). Downloads and the test server live in `%LOCALAPPDATA%\NexoConverter\reference`
+(next to the data of a portable copy). The first start takes about a minute, later ones about 15 s.
+
+Differences that come from running on a server, not from the converter, are "known" when the Nexo version's profile
+(`Core/Profiles/nexo-<version>.json`) lists them:
+
+| id | what |
+|---|---|
+| `converter-yml-merged` | Nexo merges the converter's `converter.yml` into its full default file; the sections the app writes must be equal |
+| `nexo-own-files` | Nexo's own files (`settings.yml`, `sounds.yml` ...) outside `items/ glyphs/ recipes/ pack/external_packs/` |
+| `skipped-existing` | "Skipping copying of ... as it already exists", e.g. an Oraxen `settings.yml` |
+| `load-time-item-rewrite` | item YAML Nexo rewrites while loading (key order, a `textures` list of identical entries becoming `texture`) |
+
+Equippable auto-assign is switched off on the test server so armor items are not edited at load.
+
+Result for Nexo 1.19.1 (PixelMine): ItemsAdder 57 identical + `converter.yml` merged; Oraxen 55 identical + 4 known.
+No real differences.
+
+## Nexo version profiles
+
+`Core/Profiles/nexo-<version>.json` (embedded) holds, per Nexo version: the SHA-256 of its converter fingerprint
+(class names + string constants of `com/nexomc/nexo/converter`, see `nexoconv --jar-info`), the fixups that apply,
+the Paper version for the reference check and the known reference differences. It contains nothing extracted from
+the jar itself, so it is published; the detailed fingerprint (`Core/nexo-1.19.1-converter.txt`, listing the changed
+strings) stays local. A loaded jar uses the profile with the same fingerprint, else the newest older one.
+
+To add a Nexo version: `nexoconv --jar-info <new nexo.jar>` prints its fingerprint hash; run the reference check on
+the sample packs; copy the profile JSON with the new version and hash once the output matches (or after porting the
+converter changes).

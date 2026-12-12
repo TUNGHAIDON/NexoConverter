@@ -16,6 +16,8 @@
   <ItemGroup>
     <!-- fingerprint of Nexo 1.19.1's converter classes, regenerate with the CLI: nexoconv (jar-baseline option) <nexo.jar> Core/nexo-1.19.1-converter.txt -->
     <EmbeddedResource Include="nexo-1.19.1-converter.txt" Condition="Exists('nexo-1.19.1-converter.txt')" />
+    <!-- Nexo version profiles: data only (fingerprint hash, fixup ids, reference server), safe to publish -->
+    <EmbeddedResource Include="Profiles\nexo-*.json" />
   </ItemGroup>
 
 </Project>

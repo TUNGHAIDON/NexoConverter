@@ -16,13 +16,20 @@ param(
     [switch]$Record,
     [string]$Only = '',
     [string]$Cases = '',
-    [string]$JavaJar = ''
+    [string]$JavaJar = '',
+    # cases with "nexo": true run Nexo's own converter on a local Minecraft test server (nexoconv --reference):
+    # -AcceptEula means you accept the Minecraft EULA (https://aka.ms/MinecraftEULA); without it those checks are skipped
+    [switch]$AcceptEula,
+    [string]$NexoJar = '',
+    [string]$ReferenceWork = ''
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $regressDir = Join-Path (Split-Path -Parent $repo) 'regress'
 if ($Cases -eq '') { $Cases = Join-Path $regressDir 'cases.json' }
 if ($JavaJar -eq '') { $JavaJar = Join-Path $env:USERPROFILE 'Desktop\Nexo Converter v1.0 Jar\NexoConverter.jar' }
+if ($NexoJar -eq '') { $NexoJar = Join-Path (Split-Path -Parent $repo) 'nexo\nexo-1.19.1.jar' }
+if ($ReferenceWork -eq '') { $ReferenceWork = Join-Path $env:LOCALAPPDATA 'NexoConverter\reference' }
 if (-not (Test-Path $Cases)) { throw "Cases file not found: $Cases" }
 $baselineDir = Join-Path $regressDir 'baseline'
 $work = Join-Path $regressDir 'out'
@@ -93,6 +100,24 @@ foreach ($c in $list) {
     } else {
         $diff = Compare-Lists ([IO.File]::ReadAllLines($baseline)) $tree
         foreach ($d in $diff) { $problems.Add($d) }
+    }
+
+    if ($c.nexo) {
+        if (-not $AcceptEula) { $line += '  [nexo: skipped, needs -AcceptEula]' }
+        elseif (-not (Test-Path $NexoJar)) { $problems.Add("nexo.jar not found: $NexoJar") }
+        else {
+            $ErrorActionPreference = 'Continue'
+            $rlog = & $cli @('--reference', $c.input, '--jar', $NexoJar, '--accept-eula', '--work', $ReferenceWork) 2>&1 | ForEach-Object { "$_" } | Out-String
+            $rcode = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            Set-Content -Path (Join-Path $work ($c.name + '.reference.txt')) -Value $rlog -Encoding UTF8
+            if ($rcode -eq 0) { $line += '  [= nexo]' }
+            else {
+                $problems.Add("vs nexo (exit $rcode), see $(Join-Path $work ($c.name + '.reference.txt'))")
+                $rlog -split "`n" | Where-Object { $_ -match '^\s+(Different|OnlyApp|OnlyReference)\s' } | Select-Object -First 20 |
+                    ForEach-Object { $problems.Add('vs nexo: ' + $_.Trim()) }
+            }
+        }
     }
 
     if ($c.java) {

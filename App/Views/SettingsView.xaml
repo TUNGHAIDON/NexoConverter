@@ -145,6 +145,72 @@
                 </StackPanel>
             </Border>
 
+            <!-- reference check: Nexo's own converter on a local test server -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16" DataContext="{Binding Reference}">
+                <StackPanel>
+                    <StackPanel Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="&#xE9D5;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
+                        <TextBlock Text="{s:T R.Section}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="{s:T R.Sub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="2,0,0,8"/>
+                    <TextBlock Text="{Binding JarText}" Style="{StaticResource RowLabel}" FontWeight="SemiBold" Margin="2,0,0,8"/>
+                    <TextBlock Text="{s:T R.Input}" Style="{StaticResource T.Caption}" Margin="2,4,0,5"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBox Style="{StaticResource Input}" Text="{Binding Input, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource F.Mono}"/>
+                        <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding BrowseInputCommand}" Content="{s:T Q.Browse}"/>
+                    </Grid>
+                    <DockPanel Style="{StaticResource Row}">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Small}" Command="{Binding OpenEulaCommand}" Content="{s:T R.EulaLink}"/>
+                        <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding EulaAccepted}" VerticalAlignment="Center">
+                            <TextBlock Text="{s:T R.Eula}" TextWrapping="Wrap"/>
+                        </CheckBox>
+                    </DockPanel>
+                    <DockPanel Margin="0,4,0,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource Btn.Small}" Margin="0,0,8,0" Command="{Binding OpenResultCommand}" Content="{s:T R.OpenResult}"/>
+                            <Button Style="{StaticResource Btn.Secondary}" Height="36" MinWidth="110" Command="{Binding RunCommand}" Content="{Binding RunLabel}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="2,0,12,0"/>
+                    </DockPanel>
+                    <ProgressBar Style="{StaticResource Progress.Thin}" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Margin="0,10,0,0"
+                                 Visibility="{Binding IsRunning, Converter={StaticResource Vis}}"/>
+                    <ItemsControl ItemsSource="{Binding Log}" Margin="0,8,0,0" MaxHeight="140"
+                                  Visibility="{Binding IsRunning, Converter={StaticResource Vis}}">
+                        <ItemsControl.Template>
+                            <ControlTemplate><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Text}" Style="{StaticResource T.Caption}" FontFamily="{StaticResource F.Mono}" FontSize="11.5" TextWrapping="Wrap"/></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Rows}" Margin="0,10,0,0" MaxHeight="260"
+                                  Visibility="{Binding HasResult, Converter={StaticResource Vis}}">
+                        <ItemsControl.Template>
+                            <ControlTemplate><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                    <TextBlock x:Name="Mark" Text="{Binding Mark}" Width="18" FontWeight="Bold" Foreground="{DynamicResource B.Success}"/>
+                                    <TextBlock x:Name="Line" Text="{Binding Text}" Style="{StaticResource T.Caption}" FontFamily="{StaticResource F.Mono}" FontSize="11.5" TextWrapping="Wrap"/>
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsProblem}" Value="True">
+                                        <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource B.Error}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                        <Setter TargetName="Line" Property="FontWeight" Value="SemiBold"/>
+                                        <Setter TargetName="Line" Property="Margin" Value="0,6,0,0"/>
+                                        <Setter TargetName="Mark" Property="Margin" Value="0,6,0,0"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
             <!-- data -->
             <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16">
                 <StackPanel>

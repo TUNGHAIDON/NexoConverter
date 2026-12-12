@@ -1,0 +1,25 @@
+{
+  "nexoVersion": "1.19.1",
+  "converterFingerprintSha256": "a56d9e928406a14f7f9142b9e7d7a448ac24de308b2d7148d0730497e110a8b7",
+  "converterClasses": 16,
+  "fixups": [
+    "item.duplicate-ids",
+    "item.armor-equippable",
+    "pack.overlay-names",
+    "model.invalid-parent",
+    "model.empty-elements",
+    "model.missing-textures",
+    "font.missing-textures",
+    "model.unused-broken"
+  ],
+  "reference": {
+    "paperVersion": "1.21.11",
+    "javaMajor": 21
+  },
+  "knownDifferences": [
+    "converter-yml-merged",
+    "nexo-own-files",
+    "skipped-existing",
+    "load-time-item-rewrite"
+  ]
+}

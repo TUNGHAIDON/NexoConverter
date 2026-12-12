@@ -42,7 +42,10 @@ public sealed class FixupContext
         lock (Records) Records.Add(new FixRecord(fixId, rel, ILog.StripTags(message)));
     }
 
-    public bool IsDisabled(string fixId) => Options.DisabledFixups.Contains(fixId);
+    /// <summary>Switched off by the user (--skip-fix) or not listed in the target Nexo version's profile.</summary>
+    public bool IsDisabled(string fixId) =>
+        Options.DisabledFixups.Contains(fixId)
+        || Options.Profile != null && !Options.Profile.Fixups.Contains(fixId, StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>All fixups in the order they run.</summary>
@@ -82,7 +85,8 @@ public static class Fixups
         foreach (var f in All.Where(f => f.Group == group))
         {
             ctx.Ct.ThrowIfCancellationRequested();
-            if (ctx.IsDisabled(f.Id)) continue;
+            // pack.json is only a container: its model/font fixes are checked one by one
+            if (f is not PackJsonFixup && ctx.IsDisabled(f.Id)) continue;
             f.Apply(ctx);
         }
     }

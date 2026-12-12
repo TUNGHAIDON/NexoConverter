@@ -703,6 +703,8 @@ public sealed class QuickConvertViewModel : ObservableObject
             SanitizePack = SanitizePack,
             ZipOutput = ZipOutput,
             Conflict = Conflict,
+            // only the fixups the target Nexo version's profile lists
+            Profile = NexoProfile.Active,
         };
         // the scan categories' checkboxes are the same switches as the options panel
         foreach (var f in _features.Values) o[f.Feature] = f.IsOn;

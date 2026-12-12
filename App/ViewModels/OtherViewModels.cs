@@ -128,7 +128,7 @@ public sealed class SettingsViewModel : ObservableObject
             NexoProfile.Use(info);
             S.NexoJarPath = dest; SettingsService.Save();
             RaiseJar();
-            AppServices.Notify(Loc.F(!NexoJarInfo.CanCompare ? "J.ImportedNeutral" : info.ConverterUnchanged ? "J.ImportedSame" : "J.ImportedChanged", info.Version));
+            AppServices.Notify(Loc.F(info.ConverterUnchanged ? "J.ImportedSame" : "J.ImportedChanged", info.Version));
         }
         catch (Exception e)
         {
@@ -141,11 +141,12 @@ public sealed class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(JarTitle)); OnPropertyChanged(nameof(JarStatus)); OnPropertyChanged(nameof(JarDetails));
         OnPropertyChanged(nameof(HasJar)); OnPropertyChanged(nameof(JarChanged));
         _main.RaiseNexoVersion();
+        Reference.RaiseJar();
         CommandManager.InvalidateRequerySuggested();
     }
 
     public bool HasJar => NexoProfile.Jar != null;
-    public bool JarChanged => NexoJarInfo.CanCompare && NexoProfile.Jar is { ConverterUnchanged: false };
+    public bool JarChanged => NexoJarInfo.HasDetailedBaseline && NexoProfile.Jar is { ConverterUnchanged: false };
     public string JarTitle => NexoProfile.Jar is { } j
         ? Loc.F("J.Loaded", j.Version, Path.GetFileName(j.Path))
         : Loc.F("J.BuiltIn", NexoJarInfo.BaselineVersion);
@@ -155,8 +156,9 @@ public sealed class SettingsViewModel : ObservableObject
         {
             var j = NexoProfile.Jar;
             if (j == null) return Loc.T("J.BuiltInSub");
-            if (!NexoJarInfo.CanCompare) return Loc.F("J.NoCompare", j.Version, NexoJarInfo.BaselineVersion);
-            if (j.ConverterUnchanged) return Loc.F("J.Same", NexoJarInfo.BaselineVersion);
+            if (j.ConverterUnchanged) return Loc.F("J.Same", NexoProfile.Active.NexoVersion);
+            // the list of changed strings needs the detailed 1.19.1 fingerprint (local builds only)
+            if (!NexoJarInfo.HasDetailedBaseline) return Loc.F("J.ChangedNoDetail", NexoProfile.Active.NexoVersion);
             return Loc.F("J.Changed", NexoJarInfo.BaselineVersion, j.AddedStrings.Count, j.RemovedStrings.Count,
                 j.AddedClasses.Count + j.RemovedClasses.Count);
         }
@@ -167,7 +169,7 @@ public sealed class SettingsViewModel : ObservableObject
         get
         {
             var j = NexoProfile.Jar;
-            if (j == null || !NexoJarInfo.CanCompare || j.ConverterUnchanged && j.ConverterYmlChanges.Count == 0) return "";
+            if (j == null || !NexoJarInfo.HasDetailedBaseline || j.ConverterUnchanged && j.ConverterYmlChanges.Count == 0) return "";
             var sb = new System.Text.StringBuilder();
             foreach (var c in j.AddedClasses) sb.Append("+ class ").AppendLine(c);
             foreach (var c in j.RemovedClasses) sb.Append("- class ").AppendLine(c);
@@ -177,6 +179,9 @@ public sealed class SettingsViewModel : ObservableObject
             return sb.ToString().TrimEnd();
         }
     }
+
+    /// <summary>Settings › compare with Nexo's own converter.</summary>
+    public ReferenceViewModel Reference { get; } = new();
 
     public ICommand BrowseJarCommand { get; }
     public ICommand ResetJarCommand { get; }

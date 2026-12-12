@@ -50,6 +50,10 @@ public sealed class AppSettings
     public bool MergeConverterYml { get; set; } = true;
     /// <summary>Imported Nexo plugin jar (copied into the settings folder); null = built-in Nexo 1.19.1 profile.</summary>
     public string? NexoJarPath { get; set; }
+    /// <summary>Settings › reference check: input folder / zip.</summary>
+    public string? ReferenceInput { get; set; }
+    /// <summary>The user ticked "I accept the Minecraft EULA" for the reference check's local test server.</summary>
+    public bool ReferenceEulaAccepted { get; set; }
     /// <summary>Layout scale of the main window content (0.9 – 1.5).</summary>
     public double UiScale { get; set; } = 1.0;
     public bool AutoCheckUpdates { get; set; } = true;

@@ -37,13 +37,17 @@ public sealed class NexoJarInfo
     public List<string> ConverterYmlChanges { get; private set; } = new();
 
     /// <summary>
-    /// False when the build has no embedded 1.19.1 fingerprint (it is extracted from the proprietary Nexo jar and is
-    /// not part of the public repository); converter logic changes can then not be detected.
+    /// Converter changes can always be detected: every profile stores the SHA-256 of its converter fingerprint.
+    /// Listing WHICH strings changed needs the detailed fingerprint (<see cref="HasDetailedBaseline"/>), which is
+    /// extracted from the proprietary Nexo jar and therefore only embedded in local builds.
     /// </summary>
-    public static bool CanCompare => Baseline.Value.classes.Count > 0;
+    public static bool CanCompare => true;
 
-    public bool ConverterUnchanged => AddedStrings.Count == 0 && RemovedStrings.Count == 0
-                                      && AddedClasses.Count == 0 && RemovedClasses.Count == 0;
+    /// <summary>The profile whose converter fingerprint equals this jar's (null: a converter the app does not know).</summary>
+    public NexoVersionProfile? MatchingProfile => NexoProfiles.FindByFingerprint(FingerprintSha256);
+
+    /// <summary>True when this jar's converter is one the app has a profile for (byte-for-byte same logic).</summary>
+    public bool ConverterUnchanged => MatchingProfile != null;
 
     public static NexoJarInfo Read(string jarPath)
     {
@@ -80,8 +84,9 @@ public sealed class NexoJarInfo
     private void CompareWithBaseline()
     {
         var (bClasses, bStrings) = Baseline.Value;
-        if (!CanCompare) bClasses = new HashSet<string>(ConverterClasses, StringComparer.Ordinal);
-        if (!CanCompare) bStrings = new HashSet<string>(ConverterStrings, StringComparer.Ordinal);
+        // without the detailed baseline the lists stay empty (the change itself is still known from the hash)
+        if (!HasDetailedBaseline) bClasses = new HashSet<string>(ConverterClasses, StringComparer.Ordinal);
+        if (!HasDetailedBaseline) bStrings = new HashSet<string>(ConverterStrings, StringComparer.Ordinal);
         AddedClasses = ConverterClasses.Where(c => !bClasses.Contains(c)).ToList();
         RemovedClasses = bClasses.Where(c => !ConverterClasses.Contains(c)).ToList();
         AddedStrings = ConverterStrings.Where(s => !bStrings.Contains(s)).ToList();
@@ -177,14 +182,28 @@ public sealed class NexoJarInfo
     }
 
     /// <summary>Writes the baseline file format for this jar (used to regenerate the embedded resource).</summary>
-    public string ToBaselineText()
+    public string ToBaselineText() =>
+        "# Nexo " + Version + " converter fingerprint (class names + string constants)\n" + FingerprintBody(ConverterClasses, ConverterStrings);
+
+    private static string FingerprintBody(IEnumerable<string> classes, IEnumerable<string> strings)
     {
         var sb = new StringBuilder();
-        sb.Append("# Nexo ").Append(Version).Append(" converter fingerprint (class names + string constants)\n");
-        foreach (var c in ConverterClasses) sb.Append("class:").Append(c).Append('\n');
-        foreach (var s in ConverterStrings) sb.Append("str:").Append(Escape(s)).Append('\n');
+        foreach (var c in classes.OrderBy(c => c, StringComparer.Ordinal)) sb.Append("class:").Append(c).Append('\n');
+        foreach (var s in strings.OrderBy(s => s, StringComparer.Ordinal)) sb.Append("str:").Append(Escape(s)).Append('\n');
         return sb.ToString();
     }
+
+    /// <summary>
+    /// SHA-256 (hex, lower case) of the converter fingerprint (class names + string constants, version-independent).
+    /// Equal hashes = same converter logic. Profiles store only this hash, never the extracted strings.
+    /// </summary>
+    public string FingerprintSha256 => Sha256Hex(FingerprintBody(ConverterClasses, ConverterStrings));
+
+    internal static string Sha256Hex(string text) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+
+    /// <summary>The detailed 1.19.1 fingerprint is embedded (local builds only): changed strings can be listed.</summary>
+    public static bool HasDetailedBaseline => Baseline.Value.classes.Count > 0;
 
     public static string Escape(string s) => s.Replace("\\", "\\\\").Replace("\n", "\\n").Replace("\r", "\\r");
     private static string Unescape(string s)
@@ -211,12 +230,17 @@ public static class NexoProfile
     /// <summary>converter.yml defaults used when the output has none yet.</summary>
     public static string ConverterYmlTemplate { get; private set; } = NexoJarInfo.BaselineConverterYml;
     public static NexoJarInfo? Jar { get; private set; }
+    /// <summary>Profile of the loaded jar (or the built-in one): decides which fixups apply.</summary>
+    public static NexoVersionProfile Active { get; private set; } = NexoProfiles.BuiltIn;
+    /// <summary>Exact: the jar's converter is one the app knows; Nearest: unknown converter, closest profile used.</summary>
+    public static ProfileMatch ActiveMatch { get; private set; } = ProfileMatch.Exact;
 
     public static void Use(NexoJarInfo? jar)
     {
         Jar = jar;
         Version = jar?.Version ?? NexoJarInfo.BaselineVersion;
         ConverterYmlTemplate = jar?.ConverterYml ?? NexoJarInfo.BaselineConverterYml;
+        (Active, ActiveMatch) = jar != null ? NexoProfiles.Match(jar) : (NexoProfiles.BuiltIn, ProfileMatch.Exact);
     }
 }
 

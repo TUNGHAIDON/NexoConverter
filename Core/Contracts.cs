@@ -117,6 +117,8 @@ public sealed class ConvertOptions
     public ConflictMode Conflict { get; set; } = ConflictMode.Skip;
     /// <summary>Fixup ids (see <see cref="Fixups.Catalog"/>) not to run even when their group is on.</summary>
     public HashSet<string> DisabledFixups { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Nexo version profile of the target server; when set, only the fixups it lists run. Null = all fixups.</summary>
+    public NexoVersionProfile? Profile { get; set; }
     /// <summary>
     /// Paths (relative to a detected plugin root, forward slashes, e.g. "contents/my_pack" or "items/foo.yml")
     /// that are removed from the work copy before conversion. Key = plugin root full path.
