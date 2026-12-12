@@ -220,6 +220,13 @@ public class DiagnosticsTests : IDisposable
         Assert.DoesNotContain(files, f => f.StartsWith(OutputManifest.Folder));
     }
 
+    [Theory]
+    [InlineData("C:/Program Files/Git/plugins/Nexo")]
+    [InlineData("plugins/Nexo")]
+    [InlineData("\\plugins\\Nexo")]
+    public void Upload_rejects_non_posix_server_paths(string remote) =>
+        Assert.Throws<ArgumentException>(() => ServerUpload.CheckRemotePath(remote));
+
     // ---------------------------------------------------------------------------------------------- NixSCP
 
     [Fact]

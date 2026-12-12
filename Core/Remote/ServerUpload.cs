@@ -8,6 +8,18 @@ public static class ServerUpload
 {
     public sealed record FileResult(string Rel, bool Ok, bool Merged, string? Message);
 
+    /// <summary>
+    /// A server path must be absolute and POSIX ("/plugins/Nexo"). Rejects Windows paths such as
+    /// "C:/Program Files/Git/plugins/Nexo", which Git Bash makes out of "/plugins/Nexo" (MSYS path conversion):
+    /// SFTP would create a "C:" folder on the server.
+    /// </summary>
+    public static string CheckRemotePath(string remote)
+    {
+        if (!remote.StartsWith('/') || remote.Contains(':') || remote.Contains('\\'))
+            throw new ArgumentException($"Server path \"{remote}\" must look like /plugins/Nexo (from Git Bash set MSYS_NO_PATHCONV=1)");
+        return remote;
+    }
+
     /// <summary>Files to upload from a Nexo folder (relative path, local path), without the app's .nexoconverter metadata.</summary>
     public static List<(string Rel, string Local)> ListFiles(string nexoDir) =>
         FileUtil.WalkFiles(nexoDir).Select(f => (Rel: FileUtil.Rel(nexoDir, f), Local: f))
@@ -18,7 +30,7 @@ public static class ServerUpload
     public static async Task<FileResult> UploadFileAsync(NixScpClient client, string site, string local, string rel, string remoteBase,
         bool mergeConverterYml, CancellationToken ct)
     {
-        var remote = remoteBase.TrimEnd('/') + "/" + rel;
+        var remote = CheckRemotePath(remoteBase.TrimEnd('/') + "/" + rel);
         string? temp = null;
         bool merged = false;
         string? message = null;

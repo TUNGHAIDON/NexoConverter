@@ -136,6 +136,7 @@ if (args.Length >= 1 && args[0] == "push")
         }
     }
     if (dir == null || site == null) { Console.Error.WriteLine("Usage: nexoconv push <Nexo folder> --site <NixSCP site> [--remote /plugins/Nexo] [--no-merge] [--only-manifest]"); return 2; }
+    try { ServerUpload.CheckRemotePath(remoteBase); } catch (ArgumentException e) { Console.Error.WriteLine("[ERROR] " + e.Message); return 2; }
     var files = ServerUpload.ListFiles(dir);
     if (onlyManifest)
     {

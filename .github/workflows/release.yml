@@ -1,6 +1,6 @@
 # Builds Nexo Converter, signs it through SignPath (when configured) and publishes a GitHub Release.
 #
-# Trigger: push a tag "v<version>" (must equal <Version> in App/NexoConverter.App.csproj), e.g.
+# Trigger: push a tag "v<version>" (must equal <Version> in Directory.Build.props), e.g.
 #   git tag v1.2.0
 #   git push --tags
 # or run it by hand (Actions > Release > Run workflow): that creates a DRAFT release.
@@ -62,7 +62,7 @@ jobs:
           $exe = 'publish-standalone\NexoConverter.exe'
           $v = ((Get-Item $exe).VersionInfo.ProductVersion -split '\+')[0]
           if ('${{ github.ref_type }}' -eq 'tag' -and '${{ github.ref_name }}' -ne "v$v") {
-            throw "Tag ${{ github.ref_name }} does not match the app version $v (App/NexoConverter.App.csproj)"
+            throw "Tag ${{ github.ref_name }} does not match the app version $v (Directory.Build.props)"
           }
           Write-Host "version $v"
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii

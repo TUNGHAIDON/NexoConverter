@@ -70,6 +70,7 @@ public sealed class NixScpClient
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(local))!);
         if (File.Exists(local)) File.Delete(local);
+        ServerUpload.CheckRemotePath(remote);
         var r = await GetAsync(site, remote, local, ct);
         if (!r.Ok || !File.Exists(local))
             throw new InvalidOperationException(r.Message.Length > 0 ? r.Message : $"nixscp --get {remote} failed ({r.ExitCode})");

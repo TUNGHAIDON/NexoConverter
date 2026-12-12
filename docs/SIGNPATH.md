@@ -105,7 +105,7 @@ Không bao giờ ghi token vào file trong repo.
 
 ## 6. Phát hành một phiên bản
 
-1. Tăng `<Version>` trong `App/NexoConverter.App.csproj` (ví dụ `1.2.0`), commit và push.
+1. Tăng `<Version>` trong `Directory.Build.props` (ví dụ `2.0.1`), commit và push.
 2. Tạo tag trùng phiên bản và đẩy lên:
    ```powershell
    git tag v1.2.0
