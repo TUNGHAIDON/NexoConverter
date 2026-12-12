@@ -115,6 +115,56 @@ if (args.Length >= 1 && args[0] == "log")
     }
     catch (Exception e) { Console.Error.WriteLine("[ERROR] " + e.Message); return 1; }
 }
+// nexoconv push <Nexo folder> --site <NixSCP site> [--remote /plugins/Nexo] [--nixscp <exe>] [--no-merge] [--only-manifest]
+//   uploads every file (or only the manifest's files) one by one, converter.yml merged with the server copy.
+//   Exit 0 = all uploaded, 6 = some failed.
+if (args.Length >= 1 && args[0] == "push")
+{
+    string? dir = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : null, site = null;
+    string exe = NixScpClient.DefaultExe, remoteBase = "/plugins/Nexo";
+    bool merge = true, onlyManifest = false;
+    for (int i = dir == null ? 1 : 2; i < args.Length; i++)
+    {
+        switch (args[i])
+        {
+            case "--site": site = args[++i]; break;
+            case "--remote": remoteBase = args[++i]; break;
+            case "--nixscp": exe = args[++i]; break;
+            case "--no-merge": merge = false; break;
+            case "--only-manifest": onlyManifest = true; break;
+            default: Console.Error.WriteLine("Unknown option " + args[i]); return 2;
+        }
+    }
+    if (dir == null || site == null) { Console.Error.WriteLine("Usage: nexoconv push <Nexo folder> --site <NixSCP site> [--remote /plugins/Nexo] [--no-merge] [--only-manifest]"); return 2; }
+    var files = ServerUpload.ListFiles(dir);
+    if (onlyManifest)
+    {
+        var m = OutputManifest.Load(dir);
+        if (m == null) { Console.Error.WriteLine("[ERROR] No manifest in " + dir); return 1; }
+        files = files.Where(f => m.Files.ContainsKey(f.Rel)).ToList();
+    }
+    var client = new NixScpClient(exe);
+    var gate = new SemaphoreSlim(3);
+    int done = 0, failed = 0;
+    var results = await Task.WhenAll(files.Select(async f =>
+    {
+        await gate.WaitAsync();
+        try
+        {
+            ServerUpload.FileResult r;
+            try { r = await ServerUpload.UploadFileAsync(client, site, f.Local, f.Rel, remoteBase, merge, CancellationToken.None); }
+            catch (Exception e) { r = new ServerUpload.FileResult(f.Rel, false, false, e.Message); }
+            int n = Interlocked.Increment(ref done);
+            if (!r.Ok) { Interlocked.Increment(ref failed); Console.WriteLine($"FAILED {f.Rel}: {r.Message}"); }
+            else if (r.Merged) Console.WriteLine($"merged {f.Rel} ({r.Message})");
+            if (n % 50 == 0) Console.WriteLine($"  {n}/{files.Count}");
+            return r;
+        }
+        finally { gate.Release(); }
+    }));
+    Console.WriteLine($"uploaded={results.Count(r => r.Ok)} failed={failed} to {site}:{remoteBase}");
+    return failed > 0 ? 6 : 0;
+}
 // nexoconv --list-fixes : every fix id the app can apply (for --skip-fix)
 if (args.Length >= 1 && args[0] == "--list-fixes")
 {
@@ -152,6 +202,7 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
                nexoconv check <Nexo folder>                     (pack checker)
                nexoconv log <latest.log> --nexo <Nexo folder>   (server log: problems from the app's files)
                nexoconv log --site <NixSCP site> --nexo <Nexo folder>   (fetch /logs/latest.log first)
+               nexoconv push <Nexo folder> --site <NixSCP site> [--remote /plugins/Nexo]   (upload, converter.yml merged)
                nexoconv --reference <input> --jar <nexo.jar> --accept-eula   (compare with Nexo's own converter)
         """);
     return args.Length < 2 ? 1 : 0;

@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
-using NexoConverter.Core;
 
-namespace NexoConverter.App.Services;
+namespace NexoConverter.Core;
 
 /// <summary>Merges itemsadderConverter.changedItemIds of a local converter.yml into a remote copy, keeping comments when possible.</summary>
 public static class ConverterYmlMerger

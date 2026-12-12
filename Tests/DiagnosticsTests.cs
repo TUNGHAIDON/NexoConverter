@@ -192,6 +192,34 @@ public class DiagnosticsTests : IDisposable
         Assert.Equal(2, all.Entries.Count);
     }
 
+    // ---------------------------------------------------------------------------------------------- upload
+
+    [Fact]
+    public void ConverterYml_merge_keeps_server_comments_and_adds_ids()
+    {
+        Write("converter.yml", "itemsadderConverter:\n  changedItemIds:\n    a: b\n    c: d\n");
+        var local = Path.Combine(Root, "converter.yml");
+        var (text, n) = ConverterYmlMerger.Merge("# remote comment\nitemsadderConverter:\n  # keep me\n  changedItemIds: {}\n  other: true\n", local);
+        Assert.Equal(2, n);
+        Assert.Contains("# remote comment", text);
+        Assert.Contains("# keep me", text);
+        var ids = Nodes.Map(YamlIO.Parse(text), "itemsadderConverter", "changedItemIds")!;
+        Assert.Equal("b", Nodes.Str(ids["a"]));
+        Assert.Equal("d", Nodes.Str(ids["c"]));
+        var (same, n2) = ConverterYmlMerger.Merge(text, local);
+        Assert.Equal(0, n2);
+        Assert.Equal(text, same);
+    }
+
+    [Fact]
+    public void Upload_list_leaves_out_app_metadata()
+    {
+        var nexo = MakeOutput();
+        var files = ServerUpload.ListFiles(nexo).Select(f => f.Rel).ToList();
+        Assert.Contains("items/demo.yml", files);
+        Assert.DoesNotContain(files, f => f.StartsWith(OutputManifest.Folder));
+    }
+
     // ---------------------------------------------------------------------------------------------- NixSCP
 
     [Fact]

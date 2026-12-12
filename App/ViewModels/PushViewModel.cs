@@ -152,8 +152,7 @@ public sealed class PushViewModel : ObservableObject
         var dir = d.FolderName;
         LocalFolder = dir;
         // .nexoconverter/ is the app's own metadata (manifest), never uploaded to the server
-        var files = await Task.Run(() => FileUtil.WalkFiles(dir).Select(f => (Rel: FileUtil.Rel(dir, f), f))
-            .Where(x => !OutputManifest.IsAppMetadata(x.Rel)).ToList());
+        var files = await Task.Run(() => ServerUpload.ListFiles(dir));
         SetFiles(files);
     }
 
@@ -207,33 +206,9 @@ public sealed class PushViewModel : ObservableObject
                 try
                 {
                     f.Status = PushStatus.Uploading;
-                    var remote = baseRemote + "/" + f.Rel;
-                    string local = f.Local;
-                    string? temp = null;
-                    bool merged = false;
-                    try
-                    {
-                        if (merge && f.Rel.Equals("converter.yml", StringComparison.OrdinalIgnoreCase))
-                        {
-                            var dl = Path.Combine(Path.GetTempPath(), "nexoconv-remote-" + Guid.NewGuid().ToString("N")[..8] + ".yml");
-                            var get = await client.GetAsync(site, remote, dl, cts.Token);
-                            if (get.Ok && File.Exists(dl))
-                            {
-                                var remoteText = FileUtil.ReadText(dl);
-                                var (text, changed) = await Task.Run(() => ConverterYmlMerger.Merge(remoteText, f.Local));
-                                temp = dl;
-                                File.WriteAllText(temp, text, FileUtil.Utf8NoBom);
-                                local = temp;
-                                merged = true;
-                                f.Message = $"+{changed} changedItemIds";
-                            }
-                            else try { File.Delete(dl); } catch { }
-                        }
-                        var r = await client.PutAsync(site, local, remote, cts.Token);
-                        if (r.Ok) f.Status = merged ? PushStatus.Merged : PushStatus.Done;
-                        else { f.Status = PushStatus.Failed; f.Message = r.Message; }
-                    }
-                    finally { if (temp != null) try { File.Delete(temp); } catch { } }
+                    var r = await Task.Run(() => ServerUpload.UploadFileAsync(client, site, f.Local, f.Rel, baseRemote, merge, cts.Token));
+                    f.Message = r.Message;
+                    f.Status = !r.Ok ? PushStatus.Failed : r.Merged ? PushStatus.Merged : PushStatus.Done;
                 }
                 catch (OperationCanceledException) { f.Status = PushStatus.Pending; }
                 catch (Exception e) { f.Status = PushStatus.Failed; f.Message = e.Message; }
