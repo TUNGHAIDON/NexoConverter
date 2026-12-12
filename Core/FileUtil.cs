@@ -146,13 +146,18 @@ public static class FileUtil
     }
 
     /// <summary>Zips the contents of dir into zipFile (entries relative to dir, forward slashes).</summary>
-    public static void Zip(string dir, string zipFile)
+    /// <param name="include">Optional filter on the forward-slash relative path; null = every file.</param>
+    public static void Zip(string dir, string zipFile, Func<string, bool>? include = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(zipFile))!);
         if (File.Exists(zipFile)) File.Delete(zipFile);
         using var archive = ZipFile.Open(zipFile, ZipArchiveMode.Create);
         foreach (var f in WalkFiles(dir))
-            archive.CreateEntryFromFile(f, Rel(dir, f), CompressionLevel.Optimal);
+        {
+            var rel = Rel(dir, f);
+            if (include != null && !include(rel)) continue;
+            archive.CreateEntryFromFile(f, rel, CompressionLevel.Optimal);
+        }
     }
 
     /// <summary>True if both files exist and have identical bytes.</summary>

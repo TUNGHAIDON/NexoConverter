@@ -50,14 +50,15 @@ public static class Convert
 
 public static class Tree
 {
-    /// <summary>Relative path (forward slashes) → SHA-256 of every file under dir.</summary>
-    public static SortedDictionary<string, string> Hashes(string dir)
+    /// <summary>Relative path (forward slashes) → SHA-256 of every file under dir, without the app's .nexoconverter/ metadata.</summary>
+    public static SortedDictionary<string, string> Hashes(string dir, bool includeAppMetadata = false)
     {
         var map = new SortedDictionary<string, string>(StringComparer.Ordinal);
         if (!Directory.Exists(dir)) return map;
         foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
         {
             var rel = Path.GetRelativePath(dir, f).Replace('\\', '/');
+            if (!includeAppMetadata && OutputManifest.IsAppMetadata(rel)) continue;
             map[rel] = System.Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f)));
         }
         return map;
@@ -81,6 +82,7 @@ public static class Tree
         if (Directory.Exists(target)) Directory.Delete(target, true);
         foreach (var f in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
+            if (OutputManifest.IsAppMetadata(Path.GetRelativePath(source, f))) continue;
             var dest = Path.Combine(target, Path.GetRelativePath(source, f));
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
             File.Copy(f, dest);

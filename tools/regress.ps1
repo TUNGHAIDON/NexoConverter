@@ -43,6 +43,7 @@ function Get-TreeList([string]$dir) {
     $root = (Resolve-Path $dir).Path.TrimEnd('\') + '\'
     Get-ChildItem $dir -Recurse -File | ForEach-Object {
         $rel = $_.FullName.Substring($root.Length).Replace('\', '/')
+        if ($rel.StartsWith('.nexoconverter/')) { return }  # app metadata (manifest), compared separately
         $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
         $lines.Add("$h  $rel")
     }

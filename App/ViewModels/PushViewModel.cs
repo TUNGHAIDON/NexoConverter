@@ -151,7 +151,9 @@ public sealed class PushViewModel : ObservableObject
         if (d.ShowDialog() != true) return;
         var dir = d.FolderName;
         LocalFolder = dir;
-        var files = await Task.Run(() => FileUtil.WalkFiles(dir).Select(f => (FileUtil.Rel(dir, f), f)).ToList());
+        // .nexoconverter/ is the app's own metadata (manifest), never uploaded to the server
+        var files = await Task.Run(() => FileUtil.WalkFiles(dir).Select(f => (Rel: FileUtil.Rel(dir, f), f))
+            .Where(x => !OutputManifest.IsAppMetadata(x.Rel)).ToList());
         SetFiles(files);
     }
 
