@@ -161,6 +161,27 @@ public class DiagnosticsTests : IDisposable
     }
 
     [Fact]
+    public void Log_starts_at_the_first_line_of_a_reload_all_burst()
+    {
+        var lines = new[]
+        {
+            "[00:38:58] [Worker/INFO]: Nexo | Model demo_set:sword is trying to use texture demo_set:old.png, but it does not exist within Nexo's ResourcePacks",
+            "[00:39:09] [Worker/INFO]: Nexo | ResourcePack uploaded: https://example.invalid/x.zip",
+            "[00:40:34] [Server thread/INFO]: Someone left the game",
+            "[21:12:02] [Server thread/INFO]: Nexo | Successfully reloaded dialogs",
+            "[21:12:03] [Server thread/INFO]: Nexo | Item demo_boots does not have an equippable-component configured properly.",
+            "[21:12:03] [Server thread/INFO]: Nexo | Successfully reloaded items",
+            "[21:12:04] [Server thread/INFO]: Nexo | Successfully reloaded recipes",
+            "[21:12:06] [Worker/INFO]: Nexo | Atlas minecraft:blocks is trying to use texture minecraft:block/missingno.png, but it does not exist within Nexo's ResourcePacks",
+        };
+        var rep = LogAnalyzer.Analyze(lines, new LogAnalyzer.Options { NexoDir = MakeOutput() });
+        Assert.Equal(4, rep.StartLine);
+        Assert.Equal("Successfully reloaded dialogs", rep.StartText);
+        Assert.Contains(rep.Entries, e => e.PatternId == "item-equippable-invalid");
+        Assert.DoesNotContain(rep.Entries, e => e.Args.Contains("demo_set:old"));
+    }
+
+    [Fact]
     public void Log_without_manifest_or_anchor_reads_everything_as_not_from_the_app()
     {
         var lines = SampleLog.Skip(3).ToArray(); // no enable / reload line

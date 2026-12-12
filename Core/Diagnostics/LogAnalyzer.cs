@@ -126,8 +126,15 @@ public static class LogAnalyzer
         if (!opts.WholeLog)
         {
             var anchors = opts.Profile.Log.Anchors.Select(a => new Regex(a, RegexOptions.IgnoreCase)).ToList();
+            bool found = false;
             for (int i = raws.Count - 1; i >= 0; i--)
-                if (anchors.Any(a => a.IsMatch(raws[i].Message))) { start = i; report.StartText = raws[i].Message; break; }
+                if (anchors.Any(a => a.IsMatch(raws[i].Message))) { start = i; found = true; break; }
+            // "/nexo reload all" logs one "Successfully reloaded <part>" line per part (dialogs, configs, items,
+            // recipes…): go back to the earliest anchor of that burst, over the Nexo lines right before it (no pause > 10 s)
+            for (int j = start; found && j > 0 && IsNexo(raws[j - 1].Message) && Seconds(raws[j].Time) is int t1
+                     && Seconds(raws[j - 1].Time) is int t0 && t1 - t0 is >= 0 and <= 10; j--)
+                if (anchors.Any(a => a.IsMatch(raws[j - 1].Message))) start = j - 1;
+            if (found) report.StartText = StripNexoTag(raws[start].Message);
         }
         if (start < raws.Count) report.StartLine = raws[start].Line;
 
@@ -198,6 +205,13 @@ public static class LogAnalyzer
     private static bool IsNexo(string msg) =>
         msg.StartsWith("Nexo |", StringComparison.Ordinal) || msg.StartsWith("[Nexo]", StringComparison.Ordinal)
         || msg.StartsWith("Nexo:", StringComparison.Ordinal);
+
+    private static int? Seconds(string time)
+    {
+        var p = time.Split(':');
+        return p.Length == 3 && int.TryParse(p[0], out var h) && int.TryParse(p[1], out var m) && int.TryParse(p[2], out var s)
+            ? h * 3600 + m * 60 + s : null;
+    }
 
     private static string StripNexoTag(string msg)
     {
