@@ -46,6 +46,10 @@ public sealed class AppSettings
     public string? LastOutputDir { get; set; }
     public string NixScpPath { get; set; } = @"D:\NixSCP\nixscp.exe";
     public string RemoteBasePath { get; set; } = "/plugins/Nexo";
+    /// <summary>Pack checks › Server log: server log path for nixscp --get.</summary>
+    public string ServerLogPath { get; set; } = NexoConverter.Core.NixScpClient.DefaultLogPath;
+    /// <summary>Pack checks › Server log: last analysed log file.</summary>
+    public string? LastServerLog { get; set; }
     public string? LastSite { get; set; }
     public bool MergeConverterYml { get; set; } = true;
     /// <summary>Imported Nexo plugin jar (copied into the settings folder); null = built-in Nexo 1.19.1 profile.</summary>

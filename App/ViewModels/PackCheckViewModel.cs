@@ -35,6 +35,7 @@ public sealed class PackCheckViewModel : ObservableObject
     {
         var last = SettingsService.Current.History.FirstOrDefault(h => Directory.Exists(h.OutputNexo));
         _folder = last?.OutputNexo ?? "";
+        Log = new ServerLogViewModel(() => Folder);
         BrowseCommand = new RelayCommand(Browse, () => !IsBusy);
         ValidateCommand = new AsyncCommand(ValidateAsync, () => !IsBusy && Directory.Exists(Folder));
         FixCommand = new AsyncCommand(p => FixAsync(p as IssueRow), _ => !IsBusy);
@@ -50,6 +51,13 @@ public sealed class PackCheckViewModel : ObservableObject
 
     private bool _busy;
     public bool IsBusy { get => _busy; private set { if (Set(ref _busy, value)) CommandManager.InvalidateRequerySuggested(); } }
+
+    /// <summary>Server log tab (folder tab = this view model).</summary>
+    public ServerLogViewModel Log { get; }
+
+    private string _tab = "folder";
+    /// <summary>"folder" | "log".</summary>
+    public string Tab { get => _tab; set => Set(ref _tab, value); }
 
     private string _filter = "all";
     public string Filter { get => _filter; set { if (Set(ref _filter, value)) Rebuild(); } }

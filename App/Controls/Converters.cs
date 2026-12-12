@@ -21,6 +21,14 @@ public sealed class EqConverter : IValueConverter
     }
 }
 
+/// <summary>value == parameter → Visible (string compare, ignore case).</summary>
+public sealed class EqVis : IValueConverter
+{
+    public object Convert(object? v, Type t, object? p, CultureInfo c) =>
+        string.Equals(v?.ToString(), p?.ToString(), StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+    public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
+}
+
 public sealed class BoolVis : IValueConverter
 {
     public bool Invert { get; set; }
@@ -52,6 +60,9 @@ public sealed class LevelBrush : IValueConverter
             IssueSeverity.Error => "B.Error",
             IssueSeverity.Warning => "B.Warn",
             IssueSeverity.Info => "B.Info",
+            LogOrigin.App => "B.Error",
+            LogOrigin.Stale => "B.Warn",
+            LogOrigin.Other => "B.Info",
             _ => "B.Text2",
         };
         if (p is string s && s == "soft") key += "Soft";

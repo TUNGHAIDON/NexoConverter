@@ -11,6 +11,7 @@
             </ResourceDictionary.MergedDictionaries>
             <c:EqConverter x:Key="Eq"/>
             <c:BoolVis x:Key="Vis"/>
+            <c:EqVis x:Key="EqVis"/>
             <c:BoolVis x:Key="NotVis" Invert="True"/>
             <c:LevelBrush x:Key="LevelBrush"/>
         </ResourceDictionary>

@@ -14,6 +14,24 @@
     <Grid Margin="10,22,22,16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+
+        <!-- tabs -->
+        <Border Style="{StaticResource Seg.Host}" HorizontalAlignment="Left" Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Seg.Item}" GroupName="CTab" IsChecked="{Binding Tab, Converter={StaticResource Eq}, ConverterParameter=folder}">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE838;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{s:T C.TabFolder}" Margin="7,0,0,0"/></StackPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource Seg.Item}" GroupName="CTab" IsChecked="{Binding Tab, Converter={StaticResource Eq}, ConverterParameter=log}">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9F9;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{s:T C.TabLog}" Margin="7,0,0,0"/></StackPanel>
+                </RadioButton>
+            </StackPanel>
+        </Border>
+
+    <Grid Grid.Row="1" Visibility="{Binding Tab, Converter={StaticResource EqVis}, ConverterParameter=folder}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition/>
         </Grid.RowDefinitions>
@@ -122,5 +140,136 @@
                 </ListBox.Resources>
             </ListBox>
         </Grid>
+    </Grid>
+
+    <!-- ======================================================== server log tab -->
+    <Grid Grid.Row="1" Visibility="{Binding Tab, Converter={StaticResource EqVis}, ConverterParameter=log}">
+    <Grid DataContext="{Binding Log}" AllowDrop="True" Drop="OnLogDrop" DragOver="OnLogDragOver" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+
+        <Border Style="{StaticResource HeroCard}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{s:T L.Title}" FontSize="13" Foreground="{DynamicResource B.Text2}"/>
+                        <StackPanel Orientation="Horizontal" Margin="-2,0,0,0">
+                            <TextBlock Text="{Binding ProblemCount}" FontFamily="{StaticResource F.Display}" FontSize="54" FontWeight="Bold"/>
+                            <TextBlock Text="{s:T L.Problems}" FontFamily="{StaticResource F.Display}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Bottom" Margin="10,0,0,13"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding SummaryText}" FontSize="13" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="16,0,0,2">
+                        <Button Style="{StaticResource Btn.Secondary}" Command="{Binding BrowseCommand}" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{s:T L.OpenLog}" Margin="9,0,0,1"/></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Btn.Primary}" Command="{Binding FetchCommand}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE896;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{s:T L.Fetch}" Margin="9,0,0,1"/></StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+                <Grid Margin="0,18,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="170"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <ComboBox Style="{StaticResource Combo}" ItemsSource="{Binding Sites}" SelectedItem="{Binding SelectedSite}" DisplayMemberPath="Display" ToolTip="{s:T L.Site}"/>
+                    <TextBox Grid.Column="1" Style="{StaticResource Input}" Margin="8,0,0,0" FontFamily="{StaticResource F.Mono}" Text="{Binding RemotePath, UpdateSourceTrigger=LostFocus}" ToolTip="{s:T L.RemotePath}"/>
+                    <Button Grid.Column="2" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding LoadSitesCommand}" ToolTip="{s:T L.LoadSites}">
+                        <TextBlock Text="&#xE72C;" FontFamily="{StaticResource F.Icons}" FontSize="13" VerticalAlignment="Center"/>
+                    </Button>
+                </Grid>
+                <TextBlock Text="{Binding Status}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="2,8,0,0" Visibility="{Binding Status, Converter={StaticResource Vis}}">
+                    <TextBlock.Foreground><Binding Path="StatusLevel" Converter="{StaticResource LevelBrush}"/></TextBlock.Foreground>
+                </TextBlock>
+                <TextBlock Text="{s:T L.Hint}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="2,6,0,0"/>
+                <ProgressBar Style="{StaticResource Progress.Thin}" IsIndeterminate="True" Height="3" Margin="0,14,0,0" Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- summary row -->
+        <DockPanel Grid.Row="1" Margin="0,18,0,12" Visibility="{Binding HasReport, Converter={StaticResource Vis}}">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse Width="7" Height="7" Fill="{DynamicResource B.Error}" VerticalAlignment="Center"/>
+                <TextBlock Margin="7,0,18,0"><Run Text="{s:T L.App}"/><Run Text="  "/><Run Text="{Binding AppCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock>
+                <Ellipse Width="7" Height="7" Fill="{DynamicResource B.Warn}" VerticalAlignment="Center"/>
+                <TextBlock Margin="7,0,18,0"><Run Text="{s:T L.Stale}"/><Run Text="  "/><Run Text="{Binding StaleCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock>
+                <Ellipse Width="7" Height="7" Fill="{DynamicResource B.Info}" VerticalAlignment="Center"/>
+                <TextBlock Margin="7,0,18,0"><Run Text="{s:T L.Ignored}"/><Run Text="  "/><Run Text="{Binding IgnoredCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock>
+                <CheckBox Style="{StaticResource Check.RoundSmall}" IsChecked="{Binding WholeLog}" VerticalAlignment="Center" Margin="6,0,0,0">
+                    <TextBlock Text="{s:T L.WholeLog}" Margin="6,0,0,0"/>
+                </CheckBox>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource Btn.Link}" Command="{Binding CopyStaleCommand}" Margin="0,0,14,0" Visibility="{Binding StaleCount, Converter={StaticResource Vis}}">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C8;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{s:T L.CopyStale}" Margin="7,0,0,1"/></StackPanel>
+                </Button>
+                <Button Style="{StaticResource Btn.Link}" Command="{Binding OpenLogCommand}">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8A5;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{s:T L.ViewLog}" Margin="7,0,0,1"/></StackPanel>
+                </Button>
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="2">
+            <StackPanel VerticalAlignment="Top">
+                <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,8" Visibility="{Binding NoManifest, Converter={StaticResource Vis}}">
+                    <TextBlock Text="{s:T L.NoManifest}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource B.Warn}"/>
+                </Border>
+                <Border Style="{StaticResource Card}" Padding="20,18" Visibility="{Binding IsClean, Converter={StaticResource Vis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource B.Success}">
+                            <TextBlock Text="&#xE73E;" Style="{StaticResource T.Icon}" Foreground="White" FontSize="15"/>
+                        </Border>
+                        <TextBlock Text="{s:T L.Clean}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <ListBox Style="{StaticResource List.Plain}" ItemsSource="{Binding Rows}" VirtualizingPanel.ScrollUnit="Pixel" Margin="0,0,-12,0" Padding="0,0,12,0">
+                <ListBox.Resources>
+                    <DataTemplate DataType="{x:Type vm:LogHeaderRow}">
+                        <StackPanel Orientation="Horizontal" Margin="4,10,0,8">
+                            <Ellipse Width="8" Height="8" Fill="{Binding Origin, Converter={StaticResource LevelBrush}}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" Margin="9,0,0,0"/>
+                            <TextBlock Text="{Binding Count}" Style="{StaticResource T.Caption}" Margin="8,1,0,0"/>
+                            <Button Style="{StaticResource Btn.Link}" Margin="12,0,0,0" Visibility="{Binding CanFold, Converter={StaticResource Vis}}"
+                                    Command="{Binding DataContext.ToggleIgnoredCommand, RelativeSource={RelativeSource AncestorType=ListBox}}">
+                                <Grid>
+                                    <TextBlock Text="{s:T L.Show}" Visibility="{Binding Folded, Converter={StaticResource Vis}}"/>
+                                    <TextBlock Text="{s:T L.Hide}" Visibility="{Binding Folded, Converter={StaticResource NotVis}}"/>
+                                </Grid>
+                            </Button>
+                        </StackPanel>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type vm:LogRow}">
+                        <Border Background="{DynamicResource B.Card}" CornerRadius="12" Padding="14,10" Margin="0,0,0,6" ToolTip="{Binding Raw}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Border Width="28" Height="28" CornerRadius="8" VerticalAlignment="Top" Background="{Binding Severity, Converter={StaticResource LevelBrush}, ConverterParameter=soft}">
+                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icon}" FontSize="13" Foreground="{Binding Severity, Converter={StaticResource LevelBrush}}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="13"/>
+                                    <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource B.AccentText}" Margin="0,3,0,0" Visibility="{Binding HasHint, Converter={StaticResource Vis}}"/>
+                                    <TextBlock Text="{Binding Location}" Style="{StaticResource T.Caption}" FontFamily="{StaticResource F.Mono}" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource Btn.Small}" Margin="0,0,4,0" Visibility="{Binding CanOpen, Converter={StaticResource Vis}}"
+                                            Command="{Binding DataContext.OpenFileCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{s:T C.OpenFile}" Margin="6,0,0,1"/></StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource Btn.Icon}" Content="&#xED25;" Width="28" Height="28" FontSize="12" ToolTip="{s:T Q.OpenFolder}" Visibility="{Binding CanOpen, Converter={StaticResource Vis}}"
+                                            Command="{Binding DataContext.RevealCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>
+                                    <Button Style="{StaticResource Btn.Icon}" Content="&#xE8C8;" Width="28" Height="28" FontSize="12" ToolTip="{s:T L.CopyLine}"
+                                            Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.Resources>
+            </ListBox>
+        </Grid>
+    </Grid>
+    </Grid>
     </Grid>
 </UserControl>

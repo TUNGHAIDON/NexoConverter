@@ -193,6 +193,35 @@ public sealed class Loc : INotifyPropertyChanged
         ["C.Clean"] = ("Không phát hiện vấn đề nào", "No issues found"),
         ["C.Fixed"] = ("Đã sửa {0} file model", "Fixed {0} model file(s)"),
         ["C.NoFolder"] = ("Thư mục không tồn tại", "Folder does not exist"),
+        ["C.TabFolder"] = ("Thư mục", "Folder"),
+        ["C.TabLog"] = ("Log server", "Server log"),
+
+        // ---- pack checks › server log
+        ["L.Title"] = ("Log server (Nexo)", "Server log (Nexo)"),
+        ["L.Problems"] = ("lỗi do app", "app problems"),
+        ["L.NotRun"] = ("Chạy /nexo reload all trên server rồi bấm Lấy log từ server, hoặc mở / kéo thả file log vào đây", "Run /nexo reload all on the server, then press Fetch server log, or open / drop a log file here"),
+        ["L.Summary"] = ("Dòng {0}–{1} · từ: {2}", "Lines {0}–{1} · from: {2}"),
+        ["L.FromStart"] = ("đầu file (không thấy lần bật/reload Nexo)", "start of file (no Nexo enable/reload found)"),
+        ["L.Fetch"] = ("Lấy log từ server", "Fetch server log"),
+        ["L.OpenLog"] = ("Mở file log", "Open log file"),
+        ["L.Site"] = ("Site NixSCP", "NixSCP site"),
+        ["L.RemotePath"] = ("Đường dẫn log trên server", "Log path on the server"),
+        ["L.LoadSites"] = ("Tải lại danh sách site", "Reload sites"),
+        ["L.Hint"] = ("Chỉ đọc phần log từ lần bật Nexo hoặc /nexo reload gần nhất. Lỗi được đối chiếu với manifest của thư mục Nexo ở tab Thư mục.", "Only the part since the last Nexo enable or /nexo reload is read. Problems are matched against the manifest of the Nexo folder in the Folder tab."),
+        ["L.Fetching"] = ("Đang tải {0}…", "Downloading {0}…"),
+        ["L.Fetched"] = ("Đã tải {0} lúc {1}", "Downloaded {0} at {1}"),
+        ["L.App"] = ("Do app tạo", "Made by the app"),
+        ["L.Stale"] = ("File cũ cần xoá", "Old files to delete"),
+        ["L.Ignored"] = ("Bỏ qua", "Ignored"),
+        ["L.WholeLog"] = ("Đọc cả file", "Whole file"),
+        ["L.CopyStale"] = ("Chép đường dẫn file cũ", "Copy old file paths"),
+        ["L.Copied"] = ("Đã chép {0} đường dẫn: xoá các file này trên panel", "Copied {0} path(s): delete these files on the panel"),
+        ["L.ViewLog"] = ("Xem file log", "View log file"),
+        ["L.CopyLine"] = ("Chép dòng log", "Copy log line"),
+        ["L.Show"] = ("Hiện", "Show"),
+        ["L.Hide"] = ("Ẩn", "Hide"),
+        ["L.Clean"] = ("Không còn lỗi nào do app tạo", "No problems from files the app made"),
+        ["L.NoManifest"] = ("Thư mục Nexo ở tab Thư mục không có manifest (.nexoconverter/manifest.json): không phân biệt được lỗi do app. Chọn thư mục đầu ra của lần chuyển đổi.", "The Nexo folder in the Folder tab has no manifest (.nexoconverter/manifest.json), so app problems cannot be told apart. Choose the output folder of a conversion."),
 
         // ---- push
         ["P.Title"] = ("Đẩy lên server", "Push to server"),
@@ -339,10 +368,12 @@ public sealed class Loc : INotifyPropertyChanged
         ["Help.Check.B"] = (
             "• Chọn thư mục Nexo (tự điền sau mỗi lần chuyển đổi) rồi bấm Kiểm tra.\n" +
             "• App tìm JSON hỏng, key Minecraft sai, texture/model bị thiếu và item config trỏ tới model không tồn tại. Lọc theo Lỗi / Cảnh báo / Thông tin.\n" +
-            "• Bấm Tự sửa ở từng dòng hoặc Tự sửa tất cả; Mở file để xem chỗ lỗi.",
+            "• Bấm Tự sửa ở từng dòng hoặc Tự sửa tất cả; Mở file để xem chỗ lỗi.\n" +
+            "• Tab Log server: chạy /nexo reload all trên server, bấm Lấy log từ server (qua NixSCP) hoặc kéo thả file log. Lỗi được chia thành Do app tạo / File cũ cần xoá (xoá trên panel) / Bỏ qua (pack khác, lỗi riêng của Nexo).",
             "• Choose a Nexo folder (filled in after each conversion) and press Check.\n" +
             "• Finds broken JSON, invalid Minecraft keys, missing textures/models and item configs pointing at missing models. Filter by Errors / Warnings / Info.\n" +
-            "• Press Auto-fix on a row or Auto-fix all; Open file to see the problem."),
+            "• Press Auto-fix on a row or Auto-fix all; Open file to see the problem.\n" +
+            "• Server log tab: run /nexo reload all on the server, press Fetch server log (through NixSCP) or drop a log file. Problems are split into Made by the app / Old files to delete (delete them on the panel) / Ignored (other packs, Nexo's own issues)."),
         ["Help.Push.T"] = ("Đẩy lên server", "Push to server"),
         ["Help.Push.B"] = (
             "• Cần mở NixSCP (bật Agent Access) và đặt đường dẫn nixscp.exe trong Cài đặt. App không đọc mật khẩu hay cấu hình NixSCP.\n" +
