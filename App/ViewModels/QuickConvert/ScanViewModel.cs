@@ -25,10 +25,10 @@ public sealed class ScanViewModel : ObservableObject
     {
         _options = options;
         _isRunning = isRunning;
-        options.FeaturesBulkChanged += SelectionChanged;
+        options.FeaturesBulkChanged += RebuildVisible;
+        options.FeatureToggled += RebuildVisible;
 
-        PickFolderCommand = new AsyncCommand(PickFolder, () => !IsBusy);
-        PickZipCommand = new AsyncCommand(PickZip, () => !IsBusy);
+        PickInputCommand = new AsyncCommand(PickInput, () => !IsBusy);
         RescanCommand = new AsyncCommand(Rescan, () => !IsBusy && !string.IsNullOrEmpty(InputPath));
         CancelScanCommand = new RelayCommand(CancelScan, () => IsScanning);
         OpenPathCommand = new RelayCommand(p => { if (p is PathRef r) AppServices.OpenFolder(r.Target); });
@@ -42,8 +42,8 @@ public sealed class ScanViewModel : ObservableObject
         };
     }
 
-    public ICommand PickFolderCommand { get; }
-    public ICommand PickZipCommand { get; }
+    /// <summary>One button for both kinds of input: a Windows file dialog that takes a .zip or the current folder.</summary>
+    public ICommand PickInputCommand { get; }
     public ICommand RescanCommand { get; }
     public ICommand CancelScanCommand { get; }
     public ICommand OpenPathCommand { get; }
@@ -52,7 +52,9 @@ public sealed class ScanViewModel : ObservableObject
     public ICommand CollapseAllCommand { get; }
 
     public ObservableCollection<CategoryVm> Categories { get; } = new();
-    public ObservableCollection<PluginChipVm> Plugins { get; } = new();
+    /// <summary>Detected roots grouped by kind (one chip per kind, expandable).</summary>
+    public ObservableCollection<PluginGroupVm> PluginGroups { get; } = new();
+    private List<CategoryVm> _allCategories = new();
     /// <summary>Duplicate roots left out (shown on demand so they don't flood the hero card).</summary>
     public ObservableCollection<PluginChipVm> SkippedPlugins { get; } = new();
     public bool HasSkipped => SkippedPlugins.Count > 0;
@@ -76,7 +78,10 @@ public sealed class ScanViewModel : ObservableObject
     }
     public bool ScanExpanded { get => !ScanCollapsed; set => ScanCollapsed = !value; }
     public bool ShowCategories => HasCategories && !ScanCollapsed;
-    public string ScanSummary => Loc.F("Q.ScanSummary", Categories.Count, Categories.Sum(c => c.Entries.Count));
+    public string ScanSummary => Loc.F("Q.ScanSummary", Categories.Count, Categories.Sum(c => c.Entries.Count))
+        + (HiddenCount > 0 ? " · " + Loc.F("Q.HiddenGroups", HiddenCount) : "");
+    /// <summary>Scanned categories not shown because their feature is off in "Content to convert".</summary>
+    public int HiddenCount => _allCategories.Count(c => !IsVisible(c));
 
     private void OnGroupExpanded(CategoryVm c)
     {
@@ -130,7 +135,7 @@ public sealed class ScanViewModel : ObservableObject
     public bool HasCategories => Categories.Count > 0;
     public bool ShowDropZone => !HasCategories && !IsScanning;
 
-    public int SelectedCount => Categories.Where(c => c.HasFlag && c.IsChecked).Sum(c => c.SelectedCount);
+    public int SelectedCount => Categories.Where(c => c.CountsInTotal && c.IsChecked).Sum(c => c.SelectedCount);
     public string SelectedText => SelectedCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
     public string FoundText => _scan == null
         ? (IsScanning ? Loc.T("Q.Scanning") : HasInput ? Loc.T("Q.NotScanned") : Loc.T("Q.NoInput"))
@@ -140,7 +145,7 @@ public sealed class ScanViewModel : ObservableObject
     {
         get
         {
-            var all = Categories.Where(c => c.HasFlag).SelectMany(c => c.Entries.Select(e => e.IsChecked).Prepend(c.IsChecked)).ToList();
+            var all = Categories.SelectMany(c => c.Entries.Select(e => e.IsChecked).Prepend(c.IsChecked)).ToList();
             if (all.Count == 0) return false;
             if (all.All(x => x)) return true;
             if (all.All(x => !x)) return false;
@@ -157,7 +162,7 @@ public sealed class ScanViewModel : ObservableObject
     private void SetAllChecked(bool v)
     {
         _suspend = true;
-        foreach (var c in Categories) { if (c.HasFlag) c.IsChecked = v; }
+        foreach (var c in Categories) c.IsChecked = v;
         foreach (var n in _nodes.Values) n.IsChecked = v;
         _suspend = false;
         SelectionChanged();
@@ -173,17 +178,12 @@ public sealed class ScanViewModel : ObservableObject
     }
 
     // ------------------------------------------------------------------ pickers
-    private Task PickFolder()
+    private Task PickInput()
     {
-        var d = new OpenFolderDialog { Title = Loc.T("Q.PickFolder") };
-        if (Directory.Exists(SettingsService.Current.LastInput)) d.InitialDirectory = SettingsService.Current.LastInput;
-        return d.ShowDialog() == true ? OpenInputAsync(d.FolderName) : Task.CompletedTask;
-    }
-
-    private Task PickZip()
-    {
-        var d = new OpenFileDialog { Filter = "Zip (*.zip)|*.zip", Title = Loc.T("Q.PickZip") };
-        return d.ShowDialog() == true ? OpenInputAsync(d.FileName) : Task.CompletedTask;
+        var start = SettingsService.Current.LastInput;
+        var path = Controls.SourcePicker.Show(System.Windows.Application.Current?.MainWindow, Loc.T("Q.PickSource"),
+            Loc.T("Q.PickThisFolder"), Loc.T("Q.ZipFilter"), Directory.Exists(start) ? start : null);
+        return path != null ? OpenInputAsync(path) : Task.CompletedTask;
     }
 
     private Task Rescan() => OpenInputAsync(InputPath);
@@ -213,7 +213,13 @@ public sealed class ScanViewModel : ObservableObject
             session = await Task.Run(() => InputSession.Open(input, AppServices.CreateConverters(), ct: cts.Token), cts.Token);
             cts.Token.ThrowIfCancellationRequested();
             _session = session;
-            foreach (var r in session.Roots) Plugins.Add(new PluginChipVm { Label = PluginLabel(r), Path = MakeRef(r.Path) });
+            foreach (var r in session.Roots)
+            {
+                var g = PluginGroups.FirstOrDefault(x => x.Kind.Equals(r.Name, StringComparison.OrdinalIgnoreCase));
+                if (g == null) PluginGroups.Add(g = new PluginGroupVm { Kind = r.Name });
+                g.Members.Add(new PluginChipVm { Label = PluginLabel(r), Path = MakeRef(r.Path) });
+                g.RaiseCount();
+            }
             foreach (var s in session.SkippedRoots)
                 SkippedPlugins.Add(new PluginChipVm { Label = Loc.F("Q.SkippedRoot", s.Root.Name, s.KeptInstead.Name), Path = MakeRef(s.Root.Path), Skipped = true });
             OnPropertyChanged(nameof(SkippedText)); OnPropertyChanged(nameof(HasSkipped));
@@ -254,8 +260,9 @@ public sealed class ScanViewModel : ObservableObject
 
     private void ClearScan()
     {
-        Plugins.Clear();
+        PluginGroups.Clear();
         SkippedPlugins.Clear();
+        _allCategories = new List<CategoryVm>();
         OnPropertyChanged(nameof(SkippedText)); OnPropertyChanged(nameof(HasSkipped));
         Categories.Clear();
         _nodes.Clear();
@@ -264,23 +271,34 @@ public sealed class ScanViewModel : ObservableObject
         NotifyHero();
     }
 
+    /// <summary>Short name of a detected root: the pack folder or zip it came from (not the generic "ItemsAdder").</summary>
     private string PluginLabel(PluginRoot r)
     {
-        var name = Path.GetFileName(r.Path.TrimEnd('\\', '/'));
-        if (_session != null && string.Equals(Path.GetFullPath(r.Path).TrimEnd('\\'), Path.GetFullPath(_session.SourceDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-            name = Path.GetFileNameWithoutExtension(InputPath);
+        var full = Path.GetFullPath(r.Path).TrimEnd('\\', '/');
+        if (_session != null && string.Equals(full, Path.GetFullPath(_session.SourceDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            return Path.GetFileNameWithoutExtension(InputPath);
+        var real = MakeRef(r.Path);
+        if (real is { InZip: true }) return Path.GetFileNameWithoutExtension(real.Target);
+        // walk up past generic folder names (ItemsAdder, Oraxen, plugins, Nexo, Configs, numbered temp folders …)
+        // to the pack's own folder
+        var generic = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "ItemsAdder", "Oraxen", "Nexo", "plugins", "data", "contents", "resourcepack", "assets", "configs", "Nexo Configs", "ItemsAdder Configs", "Oraxen Configs" };
+        var d = new DirectoryInfo(real?.Target ?? full);
+        while (d.Parent != null && (generic.Contains(d.Name) || d.Name.All(char.IsDigit))) d = d.Parent;
+        string name = d.Name;
         if (r.Name.Equals("ItemsAdder", StringComparison.OrdinalIgnoreCase))
         {
             var ns = FileUtil.List(Path.Combine(r.Path, "contents")).Where(Directory.Exists).Count();
-            return $"{r.Name} · contents ({ns})";
+            if (ns > 1) name += $" ({ns})";
         }
-        return name.Equals(r.Name, StringComparison.OrdinalIgnoreCase) ? r.Name : $"{r.Name} · {name}";
+        return name;
     }
 
     private void ApplyScan(ScanResult scan)
     {
         _scan = scan;
         Categories.Clear();
+        _allCategories = new List<CategoryVm>();
         _nodes.Clear();
         var expanded = SettingsService.Current.ExpandedGroups;
         foreach (var c in scan.Categories)
@@ -289,6 +307,8 @@ public sealed class ScanViewModel : ObservableObject
             vm.Feature = c.Kind switch
             {
                 CategoryKind.Items => _options.FeatureOf(ConvertFeature.Items),
+                CategoryKind.Armor => _options.FeatureOf(ConvertFeature.PlayerArmor),
+                CategoryKind.Furniture => _options.FeatureOf(ConvertFeature.Furniture),
                 CategoryKind.Glyphs => _options.FeatureOf(ConvertFeature.Glyphs),
                 CategoryKind.Recipes => _options.FeatureOf(ConvertFeature.Recipes),
                 CategoryKind.ResourcePack => _options.FeatureOf(ConvertFeature.ResourcePack),
@@ -308,15 +328,41 @@ public sealed class ScanViewModel : ObservableObject
                 var path = e.RelPath == ResourcePackConverter.ItemsMarker ? e.Root.Path : Path.Combine(e.Root.Path, e.RelPath.Replace('/', Path.DirectorySeparatorChar));
                 var evm = new EntryVm { Entry = e, Node = node, Kind = c.Kind, Path = MakeRef(path) };
                 evm.Hook();
-                vm.Entries.Add(evm);
+                vm.AllEntries.Add(evm);
             }
             vm.IsExpanded = expanded.Contains(c.Kind.ToString());
             vm.Changed += SelectionChanged;
             vm.ExpandedChanged += OnGroupExpanded;
-            Categories.Add(vm);
+            _allCategories.Add(vm);
         }
         _options.ApplyPresence(scan.Present);
+        RebuildVisible();
+    }
+
+    /// <summary>
+    /// "Content to convert" decides what the scan shows: a category whose feature is off is hidden (and not
+    /// converted); entries of plain resource packs are hidden while "Resource pack" is off.
+    /// </summary>
+    private bool IsVisible(CategoryVm c) => (c.Feature is not { } f || f.IsOn && f.IsAvailable) && VisibleEntries(c).Any();
+    private IEnumerable<EntryVm> VisibleEntries(CategoryVm c)
+    {
+        bool plain = _options.FeatureOf(ConvertFeature.ResourcePack).IsOn;
+        return c.AllEntries.Where(e => plain || !e.IsPlainPack);
+    }
+
+    private void RebuildVisible()
+    {
+        Categories.Clear();
+        foreach (var c in _allCategories)
+        {
+            c.Entries.Clear();
+            if (!IsVisible(c)) continue;
+            foreach (var e in VisibleEntries(c)) c.Entries.Add(e);
+            c.RaiseAll();
+            Categories.Add(c);
+        }
         OnPropertyChanged(nameof(ScanSummary));
+        OnPropertyChanged(nameof(HiddenCount));
         SelectionChanged();
     }
 

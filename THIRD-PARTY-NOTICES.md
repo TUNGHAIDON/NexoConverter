@@ -38,6 +38,12 @@ No part of the Nexo plugin (jar, classes or resources) is distributed in this re
 "ItemsAdder" and "Oraxen" are names and trademarks of their respective owners. They are referenced
 only to describe file-format compatibility; Nexo Converter is not affiliated with or endorsed by them.
 
+## Item icons
+
+The 16×16 item icons in `App/Assets/Icons` (sword, chestplate, saddle, elytra, blocks, book, disc …) are
+redrawn item textures taken from the AnimalsRPG resource pack, included by the project owner. They are not
+covered by the MIT license of the code and keep the terms of their author.
+
 ## Segoe Fluent Icons / Segoe UI
 
 Icons and text are drawn with fonts that ship with Microsoft Windows. The fonts are used from the

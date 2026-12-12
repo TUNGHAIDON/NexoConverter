@@ -26,6 +26,14 @@ public static class AppServices
 
     public static void Notify(string message) => Toast?.Invoke(message, false);
 
+    /// <summary>Opens an http(s) link in the default browser.</summary>
+    public static void OpenUrl(string? url)
+    {
+        if (string.IsNullOrEmpty(url) || !(url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception e) { ReportError(e); }
+    }
+
     public static void OpenFolder(string? path)
     {
         if (string.IsNullOrEmpty(path)) return;

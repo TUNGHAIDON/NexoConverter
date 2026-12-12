@@ -50,11 +50,13 @@ public sealed class AppSettings
     public string ServerLogPath { get; set; } = NexoConverter.Core.NixScpClient.DefaultLogPath;
     /// <summary>Pack checks › Server log: last analysed log file.</summary>
     public string? LastServerLog { get; set; }
-    /// <summary>Show item icons from the Minecraft client installed on this computer (never shipped with the app).</summary>
-    public bool UseGameIcons { get; set; } = true;
-    /// <summary>Client jar or Prism/MultiMC instance folder for the icons; null = newest one found.</summary>
-    public string? MinecraftJarPath { get; set; }
     public string? LastSite { get; set; }
+    /// <summary>Utilities: install into the server (NixSCP) instead of a local Nexo folder.</summary>
+    public bool UtilityOnServer { get; set; } = true;
+    /// <summary>Utilities: local Nexo folder (null = last output\Nexo).</summary>
+    public string? UtilityNexoFolder { get; set; }
+    /// <summary>Utilities: which PackSquash build the server needs.</summary>
+    public NexoConverter.Core.NexoUtilities.PackSquashPlatform PackSquashPlatform { get; set; }
     public bool MergeConverterYml { get; set; } = true;
     /// <summary>Imported Nexo plugin jar (copied into the settings folder); null = built-in Nexo 1.19.1 profile.</summary>
     public string? NexoJarPath { get; set; }

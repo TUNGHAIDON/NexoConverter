@@ -61,7 +61,7 @@ public sealed class QuickConvertViewModel : ObservableObject
 
     // ------------------------------------------------------------------ Scan
     public ObservableCollection<CategoryVm> Categories => Scan.Categories;
-    public ObservableCollection<PluginChipVm> Plugins => Scan.Plugins;
+    public ObservableCollection<PluginGroupVm> PluginGroups => Scan.PluginGroups;
     public ObservableCollection<PluginChipVm> SkippedPlugins => Scan.SkippedPlugins;
     public bool HasSkipped => Scan.HasSkipped;
     public string SkippedText => Scan.SkippedText;
@@ -80,8 +80,7 @@ public sealed class QuickConvertViewModel : ObservableObject
     public string SelectedText => Scan.SelectedText;
     public string FoundText => Scan.FoundText;
     public bool? AllSelected { get => Scan.AllSelected; set => Scan.AllSelected = value; }
-    public ICommand PickFolderCommand => Scan.PickFolderCommand;
-    public ICommand PickZipCommand => Scan.PickZipCommand;
+    public ICommand PickInputCommand => Scan.PickInputCommand;
     public ICommand RescanCommand => Scan.RescanCommand;
     public ICommand CancelScanCommand => Scan.CancelScanCommand;
     public ICommand OpenPathCommand => Scan.OpenPathCommand;

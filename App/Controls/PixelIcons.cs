@@ -16,13 +16,14 @@ public static class PixelIcons
 
     private static readonly Dictionary<string, ImageSource> Cache = new();
 
-    /// <summary>The Minecraft texture when <see cref="GameIcons"/> has one, else the app's own pixel icon.</summary>
+    /// <summary>The bundled item texture (<see cref="GameIcons"/>) when there is one, else the app's own pixel icon.</summary>
     public static ImageSource? Pick(string name) => GameIcons.Get(name) ?? Get(name);
 
     public static ImageSource? ForFeature(ConvertFeature f) => Pick(f switch
     {
         ConvertFeature.Settings => "settings",
-        ConvertFeature.ResourcePack => "block",
+        ConvertFeature.ResourcePack => "bundle",
+        ConvertFeature.Furniture => "furniture",
         ConvertFeature.Items => "sword",
         ConvertFeature.Recipes => "crafting",
         ConvertFeature.PlayerArmor => "chestplate",
@@ -41,9 +42,11 @@ public static class PixelIcons
         CategoryKind.Items => "sword",
         CategoryKind.Glyphs => "glyph",
         CategoryKind.Recipes => "crafting",
-        CategoryKind.ResourcePack => "block",
+        CategoryKind.ResourcePack => "bundle",
+        CategoryKind.Assets => "block",
         CategoryKind.Settings => "settings",
         CategoryKind.Armor => "chestplate",
+        CategoryKind.Furniture => "furniture",
         _ => "chest",
     });
 
@@ -345,4 +348,12 @@ public static class PixelIcons
             "................",
         }, P(('c', "#5C3A1E"), ('C', "#B07A3E"), ('i', "#C8CDD2"))),
     };
+}
+
+/// <summary>Icons of the Utilities page cards (x:Static).</summary>
+public static class UtilityIcons
+{
+    public static ImageSource? Bundle => PixelIcons.Pick("bundle");
+    public static ImageSource? Link => PixelIcons.Pick("disc");
+    public static ImageSource? Glyph => PixelIcons.Pick("glyph");
 }

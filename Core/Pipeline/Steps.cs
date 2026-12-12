@@ -30,6 +30,11 @@ public sealed class ConvertRootsStep : IPipelineStep
             ctx.Ct.ThrowIfCancellationRequested();
             var root = roots[i];
             var c = root.Converter;
+            if (c is ResourcePackConverter && !ctx.Options.ConvertPlainPacks)
+            {
+                ctx.Counting.Info($"Feature filter: left out plain resource pack {root.Path}");
+                continue;
+            }
             ctx.Counting.Info($"== {c.Name} detected at: {root.Path}");
             string work = Path.Combine(ctx.Session.NewTempDir("work" + i), c.Name);
             ctx.Options.Excluded.TryGetValue(Path.GetFullPath(root.Path), out var excluded);

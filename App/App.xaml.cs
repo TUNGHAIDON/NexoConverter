@@ -41,8 +41,6 @@ public partial class App : Application
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
         }
         SettingsService.Load();
-        // snapshot runs: pick the Minecraft jar / instance for the icons (NEXOCONV_SNAPSHOT_MCPATH)
-        if (snap >= 0 && Environment.GetEnvironmentVariable("NEXOCONV_SNAPSHOT_MCPATH") is { Length: > 0 } mc) SettingsService.Current.MinecraftJarPath = mc;
         NexoConverter.App.ViewModels.SettingsViewModel.LoadSavedJar();
         Loc.I.Language = SettingsService.Current.Language;
         if (SettingsService.Current.Theme == "dark") AppServices.ApplyTheme("dark");
@@ -156,11 +154,18 @@ public partial class App : Application
                 vm.Quick.CancelScan();
                 await scanTask;
                 await Shot("25-scan-cancelled");
-                report.AppendLine($"after cancel: scanning={vm.Quick.IsScanning} categories={vm.Quick.Categories.Count} plugins={vm.Quick.Plugins.Count} status={vm.Quick.Status ?? "-"}");
+                report.AppendLine($"after cancel: scanning={vm.Quick.IsScanning} categories={vm.Quick.Categories.Count} plugins={vm.Quick.PluginGroups.Sum(g => g.Members.Count)} status={vm.Quick.Status ?? "-"}");
                 await vm.Quick.OpenInputAsync(sample);
                 await vm.Quick.RunConversionAsync();
                 await Shot("04-quick-result");
+                vm.Quick.IsLogOpen = true;
+                await Task.Delay(500);
+                await Shot("04b-quick-log-open");
                 vm.Quick.IsLogOpen = false;
+                await Task.Delay(400);
+                foreach (var g in vm.Quick.PluginGroups) g.IsExpanded = true;
+                await Shot("04c-quick-groups-open");
+                foreach (var g in vm.Quick.PluginGroups) g.IsExpanded = false;
             }
             vm.Navigate("check");
             if (Directory.Exists(vm.Check.Folder)) await vm.Check.ValidateAsync();
@@ -184,6 +189,12 @@ public partial class App : Application
             await Shot("07-history");
             vm.Navigate("settings");
             await Shot("08-settings");
+            vm.Navigate("utils");
+            await Shot("08b-utils");
+            if (FindScroll(w) is { } su) { su.ScrollToVerticalOffset(700); await Shot("08c-utils-mid"); su.ScrollToBottom(); await Shot("08d-utils-bottom"); su.ScrollToTop(); }
+            vm.Updates.FakeAvailable("3.0.0", body: "## Tiếng Việt\n### Tính năng mới\n- Trang **Tiện ích**: PackSquash, LobFile, Text Effects\n- Chọn nguồn bằng một nút\n### Sửa lỗi\n- Chữ không còn mờ khi phóng to\n\n## English\n- Utilities page\n", progress: 0.19);
+            await Shot("08e-update-dialog");
+            vm.Updates.IsDialogOpen = false;
             vm.Updates.FakeAvailable("1.3.0");
             vm.Navigate("quick");
             await Shot("12-update-card");
@@ -342,7 +353,7 @@ public partial class App : Application
             var vm = new MainViewModel();
             await vm.Quick.OpenInputAsync(input);
             sb.AppendLine("Status: " + (vm.Quick.Status ?? "ok"));
-            sb.AppendLine("Plugins: " + string.Join(", ", vm.Quick.Plugins.Select(p => p.Label + " [" + p.Path?.Tip + "]")));
+            sb.AppendLine("Plugins: " + string.Join(", ", vm.Quick.PluginGroups.SelectMany(g => g.Members).Select(p => p.Label + " [" + p.Path?.Tip + "]")));
             sb.AppendLine("Features present: " + string.Join(", ", vm.Quick.FeatureGroups.SelectMany(g => g.Features).Where(f => f.Present == true).Select(f => f.Feature)));
             // optional: --e2e <in> <out> <log> --off Elytras,Sounds … switches features off for this run
             var offArg = Arg(Environment.GetCommandLineArgs(), Array.IndexOf(Environment.GetCommandLineArgs(), "--off") + 1);

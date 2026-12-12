@@ -84,6 +84,9 @@ public partial class MainWindow : Window
     {
         double k = Vm?.UiScale ?? 1.0;
         RootScale.ScaleX = RootScale.ScaleY = k;
+        // shadow effects render their element (text included) into a bitmap before this scale: Card styles drop
+        // them while scaled so the text stays sharp
+        Controls.UiScaleState.Instance.IsScaled = Math.Abs(k - 1.0) > 0.001;
         // keep the logical layout at least as large as at 100 %, within the screen
         var wa = SystemParameters.WorkArea;
         MinWidth = Math.Min(BaseMinWidth * Math.Max(1, k), wa.Width);

@@ -17,6 +17,8 @@ public sealed class OptionsViewModel : ObservableObject
 
     /// <summary>Raised after every feature was switched at once (select all / defaults); the scan list refreshes its counts.</summary>
     public event Action? FeaturesBulkChanged;
+    /// <summary>Raised after one feature was switched (the scan list shows only switched-on content).</summary>
+    public event Action? FeatureToggled;
 
     public OptionsViewModel(Func<bool> isRunning)
     {
@@ -60,7 +62,11 @@ public sealed class OptionsViewModel : ObservableObject
         var groups = new List<FeatureGroupVm>
         {
             new() { TitleKey = "FG.Core", Features = { F(ConvertFeature.Settings, "", "plugin-settings"), F(ConvertFeature.ResourcePack, "", "resourcepack") } },
-            new() { TitleKey = "FG.Items", Features = { F(ConvertFeature.Items, "", "items"), F(ConvertFeature.Recipes, "", null, "F.NeedsItems") } },
+            new() { TitleKey = "FG.Items", Features =
+            {
+                F(ConvertFeature.Items, "", "items"), F(ConvertFeature.Recipes, "", null, "F.NeedsItems"),
+                F(ConvertFeature.Furniture, "", "mechanics/furniture-mechanics", "F.NeedsItems"),
+            } },
             new() { TitleKey = "FG.Armor", Features =
             {
                 F(ConvertFeature.PlayerArmor, "", "custom-armors", "F.NeedsItems"),
@@ -91,6 +97,7 @@ public sealed class OptionsViewModel : ObservableObject
         OnPropertyChanged(nameof(AllFeaturesOn));
         OnPropertyChanged(nameof(AllFeaturesLabel));
         OnPropertyChanged(nameof(FeaturesSummary));
+        FeatureToggled?.Invoke();
     }
 
     private void SaveFeatures()
@@ -106,7 +113,8 @@ public sealed class OptionsViewModel : ObservableObject
         foreach (var f in _features.Values)
             f.IsAvailable = f.Feature switch
             {
-                ConvertFeature.Recipes or ConvertFeature.PlayerArmor or ConvertFeature.MobArmor or ConvertFeature.Elytras or ConvertFeature.Paintings => items,
+                ConvertFeature.Recipes or ConvertFeature.PlayerArmor or ConvertFeature.MobArmor or ConvertFeature.Elytras or ConvertFeature.Paintings
+                    or ConvertFeature.Furniture => items,
                 ConvertFeature.MusicDiscs => items && sounds,
                 _ => true,
             };
@@ -141,10 +149,19 @@ public sealed class OptionsViewModel : ObservableObject
 
     // ------------------------------------------------------------------ fixes, cleanup and output
     private bool _fix, _sanitize, _zip; private ConflictMode _conflict;
-    public bool FixKnownBugs { get => _fix; set => Set(ref _fix, value); }
-    public bool SanitizePack { get => _sanitize; set => Set(ref _sanitize, value); }
-    public bool ZipOutput { get => _zip; set => Set(ref _zip, value); }
-    public ConflictMode Conflict { get => _conflict; set => Set(ref _conflict, value); }
+    // remembered for the next start (the Settings page no longer has its own copy of these options)
+    public bool FixKnownBugs { get => _fix; set { if (Set(ref _fix, value)) SaveDefaults(); } }
+    public bool SanitizePack { get => _sanitize; set { if (Set(ref _sanitize, value)) SaveDefaults(); } }
+    public bool ZipOutput { get => _zip; set { if (Set(ref _zip, value)) SaveDefaults(); } }
+    public ConflictMode Conflict { get => _conflict; set { if (Set(ref _conflict, value)) SaveDefaults(); } }
+    private bool _loadingDefaults;
+    private void SaveDefaults()
+    {
+        if (_loadingDefaults) return;
+        var d = SettingsService.Current.Defaults;
+        d.FixKnownBugs = _fix; d.SanitizePack = _sanitize; d.ZipOutput = _zip; d.Conflict = _conflict;
+        SettingsService.Save();
+    }
     private bool _optionsOpen;
     public bool OptionsOpen { get => _optionsOpen; set => Set(ref _optionsOpen, value); }
 
@@ -165,13 +182,15 @@ public sealed class OptionsViewModel : ObservableObject
     private void LoadDefaults()
     {
         var d = SettingsService.Current.Defaults;
+        _loadingDefaults = true;
         FixKnownBugs = d.FixKnownBugs; SanitizePack = d.SanitizePack; ZipOutput = d.ZipOutput; Conflict = d.Conflict;
+        _loadingDefaults = false;
     }
 
-    /// <summary>Back to the saved defaults; every content feature on (factory default).</summary>
+    /// <summary>Factory defaults: fixes and cleanup on, no zip, skip existing files, every content feature on.</summary>
     public void RestoreDefaults()
     {
-        LoadDefaults();
+        FixKnownBugs = true; SanitizePack = true; ZipOutput = false; Conflict = ConflictMode.Skip;
         SetAllFeatures(true);
     }
 
@@ -188,9 +207,10 @@ public sealed class OptionsViewModel : ObservableObject
         };
         // the scan categories' checkboxes are the same switches as the options panel
         foreach (var f in _features.Values) o[f.Feature] = f.IsOn;
-        // only exclude unchecked sub-entries of categories that are themselves enabled
-        foreach (var c in scan.Categories.Where(c => c.IsActive))
-            foreach (var e in c.Entries.Where(e => !e.IsChecked))
+        // only exclude unchecked sub-entries of shown categories that are themselves enabled; a switched-off
+        // category without its own feature (model & texture folders) leaves out all of its entries
+        foreach (var c in scan.Categories)
+            foreach (var e in c.Entries.Where(e => !e.IsChecked || c.Feature == null && !c.IsChecked))
             {
                 var root = Path.GetFullPath(e.Node.Root.Path);
                 if (!o.Excluded.TryGetValue(root, out var set)) o.Excluded[root] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

@@ -20,6 +20,7 @@
         <DataTemplate DataType="{x:Type vm:PushViewModel}"><v:PushView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:UtilitiesViewModel}"><v:UtilitiesView/></DataTemplate>
     </Window.Resources>
 
     <Grid x:Name="RootGrid" Background="{DynamicResource B.WindowBg}">
@@ -51,6 +52,8 @@
             <StackPanel Grid.Row="1">
                 <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE945;" Content="{s:T Nav.Quick}"
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=quick}"/>
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE74C;" Content="{s:T Nav.Utils}"
+                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=utils}"/>
                 <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE9D5;" Content="{s:T Nav.Check}"
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=check}"/>
                 <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE898;" Content="{s:T Nav.Push}"
@@ -63,7 +66,7 @@
             <StackPanel Grid.Row="3">
                 <!-- update available -->
                 <Border DataContext="{Binding Updates}" Visibility="{Binding IsAvailable, Converter={StaticResource Vis}}"
-                        Background="{DynamicResource B.Card}" CornerRadius="14" Padding="12,12,12,12" Margin="2,0,0,12" Effect="{StaticResource E.CardSoft}">
+                        Background="{DynamicResource B.Card}" CornerRadius="14" Padding="12,12,12,12" Margin="2,0,0,12" Effect="{DynamicResource E.CardSoft}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                             <Grid Width="30" Height="30">
@@ -73,7 +76,7 @@
                             </Grid>
                             <TextBlock Text="{Binding CardTitle}" FontWeight="SemiBold" FontSize="13.5" Margin="10,0,0,1" VerticalAlignment="Center" Foreground="{DynamicResource B.Text}"/>
                         </StackPanel>
-                        <Button Style="{StaticResource Btn.Primary}" Height="34" HorizontalAlignment="Stretch" Padding="10,0" Command="{Binding UpdateCommand}" Content="{Binding ButtonText}" FontSize="13"/>
+                        <Button Style="{StaticResource Btn.Primary}" Height="34" HorizontalAlignment="Stretch" Padding="10,0" Command="{Binding ShowDialogCommand}" Content="{Binding ButtonText}" FontSize="13"/>
                     </StackPanel>
                 </Border>
                 <Button Style="{StaticResource Btn.Link}" Command="{Binding DonateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" Foreground="{DynamicResource B.Text}" FontSize="13.5">
@@ -348,6 +351,84 @@
             </Border>
         </Border>
 
+        <!-- ============================== update dialog: what's new + download progress -->
+        <Border Grid.ColumnSpan="2" Background="#55000000" Visibility="{Binding Updates.IsDialogOpen, Converter={StaticResource Vis}}" MouseDown="OnOverlayBackdrop">
+            <Border Style="{StaticResource HeroCard}" Width="440" Margin="0,24" Padding="24,22,24,20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    MouseDown="OnSwallow" DataContext="{Binding Updates}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,16">
+                        <Grid Width="36" Height="36" VerticalAlignment="Top">
+                            <Ellipse Fill="{DynamicResource B.Accent}"/>
+                            <Path Data="M18,24 L18,12 M13.5,16.2 L18,11.8 L22.5,16.2" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </Grid>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding DialogTitle}" FontWeight="Bold" FontSize="17" Foreground="{DynamicResource B.Text}"/>
+                            <TextBlock Text="{Binding CurrentLine}" Style="{StaticResource T.Caption}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Background="{DynamicResource B.SubCard}" CornerRadius="12" Padding="16,12,16,12" Visibility="{Binding HasNotes, Converter={StaticResource Vis}}">
+                        <StackPanel>
+                            <TextBlock Text="{s:T Upd.WhatsNew}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource B.Muted}" Margin="0,0,0,6"/>
+                            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <ItemsControl ItemsSource="{Binding Notes}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,3">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                <Ellipse Width="5" Height="5" Fill="{DynamicResource B.Accent}" VerticalAlignment="Top" Margin="2,7,10,0"
+                                                         Visibility="{Binding IsBullet, Converter={StaticResource Vis}}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" FontSize="13">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource B.Text2}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
+                                                                    <Setter Property="Margin" Value="0,4,0,0"/>
+                                                                    <Setter Property="Grid.Column" Value="0"/>
+                                                                    <Setter Property="Grid.ColumnSpan" Value="2"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+                    <Button Style="{StaticResource Btn.Link}" Content="{s:T Upd.Details}" Command="{Binding OpenNotesCommand}" HorizontalAlignment="Left" FontSize="12.5"
+                            Margin="-8,10,0,0" Foreground="{DynamicResource B.Muted}"/>
+                    <DockPanel Margin="0,8,0,0" Visibility="{Binding IsDownloading, Converter={StaticResource Vis}}">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" Style="{StaticResource T.Caption}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                        <ProgressBar Style="{StaticResource Progress.Thin}" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                        <Button Style="{StaticResource Btn.Link}" Content="{s:T Upd.Later}" Command="{Binding LaterCommand}" Margin="0,0,14,0"/>
+                        <Button Style="{StaticResource Btn.Primary}" Command="{Binding UpdateCommand}" MinWidth="130">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE895;" FontFamily="{StaticResource F.Icons}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0" RenderTransformOrigin="0.5,0.5"
+                                           Visibility="{Binding IsDownloading, Converter={StaticResource Vis}}">
+                                    <TextBlock.RenderTransform><RotateTransform x:Name="UpdSpin"/></TextBlock.RenderTransform>
+                                    <TextBlock.Triggers>
+                                        <EventTrigger RoutedEvent="Loaded">
+                                            <BeginStoryboard><Storyboard RepeatBehavior="Forever">
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:1"/>
+                                            </Storyboard></BeginStoryboard>
+                                        </EventTrigger>
+                                    </TextBlock.Triggers>
+                                </TextBlock>
+                                <TextBlock Text="{Binding DialogButtonText}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+
         <!-- ============================== drop overlay -->
         <Border x:Name="DropOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" Background="#55ECEDF3" IsHitTestVisible="False">
             <Border Margin="24" CornerRadius="20" BorderThickness="2" BorderBrush="{DynamicResource B.Accent}" Background="#227B6CF6">
@@ -360,7 +441,15 @@
 
         <!-- ============================== toast -->
         <Border x:Name="Toast" Grid.ColumnSpan="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" CornerRadius="12" Padding="16,10"
-                Background="{DynamicResource B.Toast}" Effect="{StaticResource E.Card}" MaxWidth="620" IsHitTestVisible="False" Opacity="0">
+                Background="{DynamicResource B.Toast}" MaxWidth="620" IsHitTestVisible="False" Opacity="0">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Effect" Value="{DynamicResource E.Card}"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsScaled, Source={x:Static c:UiScaleState.Instance}}" Value="True"><Setter Property="Effect" Value="{x:Null}"/></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="ToastIcon" Text="&#xE946;" FontFamily="{StaticResource F.Icons}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource B.OnToast}"/>
                 <TextBlock Text="{Binding ToastText}" Margin="10,0,0,0" Foreground="{DynamicResource B.OnToast}" TextWrapping="Wrap" VerticalAlignment="Center"/>

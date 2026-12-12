@@ -23,7 +23,32 @@ public sealed class UpdateViewModel : ObservableObject
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ReleaseUrl!) { UseShellExecute = true }); } catch { }
         }, () => ReleaseUrl != null);
-        Loc.LanguageChanged += () => { OnPropertyChanged(nameof(CardTitle)); OnPropertyChanged(nameof(ButtonText)); RefreshStatus(); };
+        ShowDialogCommand = new RelayCommand(() => IsDialogOpen = true, () => IsAvailable);
+        LaterCommand = new RelayCommand(() => IsDialogOpen = false, () => !IsDownloading);
+        Loc.LanguageChanged += () =>
+        {
+            OnPropertyChanged(nameof(CardTitle)); OnPropertyChanged(nameof(ButtonText)); OnPropertyChanged(nameof(CurrentLine));
+            BuildNotes(); RefreshStatus();
+        };
+    }
+
+    // ------------------------------------------------------------------ in-app "new version" dialog
+    private bool _dialog;
+    /// <summary>The update dialog (summary of the release notes + download progress).</summary>
+    public bool IsDialogOpen { get => _dialog; set { if (Set(ref _dialog, value)) CommandManager.InvalidateRequerySuggested(); } }
+    public ICommand ShowDialogCommand { get; }
+    public ICommand LaterCommand { get; }
+    public string CurrentLine => Loc.F("Upd.YouHave", CurrentVersion);
+    public System.Collections.ObjectModel.ObservableCollection<ReleaseNoteLine> Notes { get; } = new();
+    public bool HasNotes => Notes.Count > 0;
+    public string ProgressText => $"{(int)Math.Round(Progress * 100)}%";
+
+    private string? _body;
+    private void BuildNotes()
+    {
+        Notes.Clear();
+        foreach (var l in ReleaseNotes.Summarize(_body, Loc.I.Language)) Notes.Add(l);
+        OnPropertyChanged(nameof(HasNotes));
     }
 
     public string CurrentVersion => MainViewModel.AppVersion;
@@ -47,14 +72,15 @@ public sealed class UpdateViewModel : ObservableObject
     public bool IsAvailable { get => _available; private set => Set(ref _available, value); }
 
     private string _newVersion = "";
-    public string NewVersion { get => _newVersion; private set { if (Set(ref _newVersion, value)) OnPropertyChanged(nameof(CardTitle)); } }
+    public string NewVersion { get => _newVersion; private set { if (Set(ref _newVersion, value)) { OnPropertyChanged(nameof(CardTitle)); OnPropertyChanged(nameof(DialogTitle)); } } }
     public string CardTitle => Loc.F("Upd.NewVersion", NewVersion);
+    public string DialogTitle => Loc.F("Upd.Available", NewVersion);
 
     private bool _downloading;
-    public bool IsDownloading { get => _downloading; private set { if (Set(ref _downloading, value)) { OnPropertyChanged(nameof(ButtonText)); CommandManager.InvalidateRequerySuggested(); } } }
+    public bool IsDownloading { get => _downloading; private set { if (Set(ref _downloading, value)) { OnPropertyChanged(nameof(ButtonText)); OnPropertyChanged(nameof(DialogButtonText)); CommandManager.InvalidateRequerySuggested(); } } }
 
     private double _progress;
-    public double Progress { get => _progress; private set { if (Set(ref _progress, value)) OnPropertyChanged(nameof(ButtonText)); } }
+    public double Progress { get => _progress; private set { if (Set(ref _progress, value)) { OnPropertyChanged(nameof(ButtonText)); OnPropertyChanged(nameof(ProgressText)); } } }
 
     private string? _downloaded;
     public bool IsReady => _downloaded != null;
@@ -62,6 +88,9 @@ public sealed class UpdateViewModel : ObservableObject
     public string ButtonText =>
         IsDownloading ? Loc.F("Upd.Downloading", (int)Math.Round(Progress * 100)) :
         IsReady ? Loc.T("Upd.Restart") : Loc.T("Upd.Update");
+
+    public string DialogButtonText =>
+        IsDownloading ? Loc.T("Upd.DownloadingShort") : IsReady ? Loc.T("Upd.Restart") : Loc.T("Upd.Now");
 
     private string? _releaseUrl;
     public string? ReleaseUrl { get => _releaseUrl; private set { if (Set(ref _releaseUrl, value)) CommandManager.InvalidateRequerySuggested(); } }
@@ -105,7 +134,11 @@ public sealed class UpdateViewModel : ObservableObject
             if (!UpdateService.IsNewer(info, CurrentVersion)) { SetStatus("Upd.UpToDate", CurrentVersion); return; }
             _info = info;
             NewVersion = info.VersionText;
+            _body = info.Body;
+            BuildNotes();
             IsAvailable = true;
+            // show the summary once per start (unless an update is installed silently)
+            if (!S.AutoInstallUpdates && !Busy) IsDialogOpen = true;
             SetStatus("Upd.Available", NewVersion);
             UpdateService.Log($"update available: {info.Tag} (asset {info.AssetName ?? "none"})");
             if (S.AutoInstallUpdates && !IsReady) _ = DownloadAsync(silent: true);
@@ -126,7 +159,7 @@ public sealed class UpdateViewModel : ObservableObject
         {
             var p = new Progress<double>(f => Progress = f);
             _downloaded = await UpdateService.DownloadAsync(_info, p);
-            OnPropertyChanged(nameof(IsReady)); OnPropertyChanged(nameof(ButtonText));
+            OnPropertyChanged(nameof(IsReady)); OnPropertyChanged(nameof(ButtonText)); OnPropertyChanged(nameof(DialogButtonText));
             if (silent) SetStatus("Upd.Ready", NewVersion);
             return true;
         }
@@ -156,9 +189,12 @@ public sealed class UpdateViewModel : ObservableObject
     }
 
     /// <summary>Snapshot mode only: pretend a newer release exists.</summary>
-    internal void FakeAvailable(string version, bool ready = false)
+    internal void FakeAvailable(string version, bool ready = false, string? body = null, double progress = -1)
     {
         NewVersion = version; IsAvailable = true; ReleaseUrl = $"https://github.com/{UpdateService.Repo}/releases";
+        _body = body; BuildNotes();
+        if (body != null) IsDialogOpen = true;
+        IsDownloading = progress >= 0; Progress = Math.Max(0, progress);
         SetStatus("Upd.Available", version);
         _downloaded = ready ? "fake" : null;
         OnPropertyChanged(nameof(IsReady)); OnPropertyChanged(nameof(ButtonText));

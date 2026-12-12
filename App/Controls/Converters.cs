@@ -133,6 +133,19 @@ public sealed class AnyTrueVis : IMultiValueConverter
 {
     public static AnyTrueVis Instance { get; } = new();
     public object Convert(object[] values, Type t, object? p, CultureInfo c) =>
-        values.Any(v => v is true || (v is int i && i != 0)) ? Visibility.Visible : Visibility.Collapsed;
+        values.Any(v => v is true || (v is int i && i != 0) || (v is string s && s.Length > 0)) ? Visibility.Visible : Visibility.Collapsed;
     public object[] ConvertBack(object v, Type[] t, object? p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>True while the UI scale is not 100 % (styles drop their shadow effects then, see Styles.xaml "Card").</summary>
+public sealed class UiScaleState : System.ComponentModel.INotifyPropertyChanged
+{
+    public static UiScaleState Instance { get; } = new();
+    private bool _scaled;
+    public bool IsScaled
+    {
+        get => _scaled;
+        set { if (_scaled == value) return; _scaled = value; PropertyChanged?.Invoke(this, new(nameof(IsScaled))); }
+    }
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 }

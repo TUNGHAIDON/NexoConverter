@@ -13,50 +13,9 @@ public sealed class SettingsViewModel : ObservableObject
     private readonly MainViewModel _main;
     private AppSettings S => SettingsService.Current;
 
-    // ---- Minecraft icons (read from the user's own client jar)
-    public bool UseGameIcons
-    {
-        get => S.UseGameIcons;
-        set { if (S.UseGameIcons == value) return; S.UseGameIcons = value; SettingsService.Save(); GameIcons.Reload(); RaiseIcons(); }
-    }
-    public string GameIconsStatus => !S.UseGameIcons ? Loc.T("Ic.Off")
-        : GameIcons.ActiveJar is { } j ? Loc.F("Ic.Using", j)
-        : !string.IsNullOrEmpty(S.MinecraftJarPath) ? Loc.F("Ic.BadPath", S.MinecraftJarPath)
-        : Loc.T("Ic.NotFound");
-    public bool HasCustomMcPath => !string.IsNullOrEmpty(S.MinecraftJarPath);
-    public ICommand PickMcInstanceCommand { get; private set; } = null!;
-    public ICommand PickMcJarCommand { get; private set; } = null!;
-    public ICommand ResetMcCommand { get; private set; } = null!;
-
-    private void SetMcPath(string? p)
-    {
-        S.MinecraftJarPath = p; SettingsService.Save();
-        GameIcons.Reload(); RaiseIcons();
-        if (p != null && GameIcons.ResolveJar(p) == null) AppServices.Toast?.Invoke(Loc.F("Ic.BadPath", p), true);
-    }
-    private void RaiseIcons()
-    {
-        OnPropertyChanged(nameof(UseGameIcons)); OnPropertyChanged(nameof(GameIconsStatus)); OnPropertyChanged(nameof(HasCustomMcPath));
-        CommandManager.InvalidateRequerySuggested();
-    }
-
     public SettingsViewModel(MainViewModel main)
     {
         _main = main;
-        PickMcInstanceCommand = new RelayCommand(() =>
-        {
-            var d = new OpenFolderDialog { Title = Loc.T("Ic.PickInstance") };
-            var inst = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PrismLauncher", "instances");
-            if (Directory.Exists(inst)) d.InitialDirectory = inst;
-            if (d.ShowDialog() == true) SetMcPath(d.FolderName);
-        });
-        PickMcJarCommand = new RelayCommand(() =>
-        {
-            var d = new OpenFileDialog { Filter = "Minecraft client (*.jar)|*.jar" };
-            if (d.ShowDialog() == true) SetMcPath(d.FileName);
-        });
-        ResetMcCommand = new RelayCommand(() => SetMcPath(null), () => HasCustomMcPath);
-        Loc.LanguageChanged += () => OnPropertyChanged(nameof(GameIconsStatus));
         BrowseNixCommand = new RelayCommand(() =>
         {
             var d = new OpenFileDialog { Filter = "nixscp.exe|nixscp.exe|*.exe|*.exe" };
@@ -175,10 +134,6 @@ public sealed class SettingsViewModel : ObservableObject
         get => S.Theme;
         set { if (S.Theme == value) return; S.Theme = value; AppServices.ApplyTheme(value); SettingsService.Save(); OnPropertyChanged(); }
     }
-    public bool FixKnownBugs { get => S.Defaults.FixKnownBugs; set { S.Defaults.FixKnownBugs = value; Save(); } }
-    public bool SanitizePack { get => S.Defaults.SanitizePack; set { S.Defaults.SanitizePack = value; Save(); } }
-    public bool ZipOutput { get => S.Defaults.ZipOutput; set { S.Defaults.ZipOutput = value; Save(); } }
-    public ConflictMode Conflict { get => S.Defaults.Conflict; set { S.Defaults.Conflict = value; Save(); } }
     public string NixPath { get => S.NixScpPath; set { S.NixScpPath = value; Save(); _main.Push.RefreshNix(); } }
     public string RemotePath { get => S.RemoteBasePath; set { S.RemoteBasePath = value; Save(); } }
     public string SettingsFile => SettingsService.FilePath;

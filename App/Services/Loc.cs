@@ -50,6 +50,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Nav.Push"] = ("Đẩy lên server", "Push to server"),
         ["Nav.History"] = ("Lịch sử", "History"),
         ["Nav.Settings"] = ("Cài đặt", "Settings"),
+        ["Nav.Utils"] = ("Tiện ích", "Utilities"),
         ["Nav.Help"] = ("Hướng dẫn", "Guide"),
         ["Nav.Version"] = ("Phiên bản {0}", "Version {0}"),
         ["Caption.Min"] = ("Thu nhỏ", "Minimize"),
@@ -72,6 +73,52 @@ public sealed class Loc : INotifyPropertyChanged
         ["Q.Output"] = ("Đầu ra", "Output"),
         ["Q.PickFolder"] = ("Chọn thư mục", "Choose folder"),
         ["Q.PickZip"] = ("Chọn .zip", "Choose .zip"),
+        ["Q.PickSourceBtn"] = ("Chọn nguồn…", "Choose source…"),
+        ["Q.PickSourceTip"] = ("Chọn file .zip, hoặc mở một thư mục rồi bấm \"Dùng thư mục này\"", "Pick a .zip, or open a folder and press \"Use this folder\""),
+        ["Q.PickSource"] = ("Chọn nguồn: file .zip hoặc thư mục", "Choose the source: a .zip file or a folder"),
+        ["Q.PickThisFolder"] = ("Dùng thư mục này", "Use this folder"),
+        ["Q.ZipFilter"] = ("File nén", "Zip archive"),
+        ["Q.GroupTip"] = ("Bấm để xem từng nguồn", "Click to list each source"),
+        ["Q.HiddenGroups"] = ("ẩn {0} nhóm đang tắt trong Nội dung chuyển đổi", "{0} hidden (off in Content to convert)"),
+        ["Cat.Assets"] = ("Model & texture", "Models & textures"),
+        ["F.Furniture"] = ("Nội thất / block", "Furniture / blocks"),
+        ["F.Furniture.Sub"] = ("Item furniture, custom_block (Nexo/Oraxen) hoặc behaviours furniture/block (ItemsAdder)", "Furniture and custom_block items (Nexo/Oraxen), ItemsAdder furniture/block behaviours"),
+
+        // ---- utilities
+        ["U.Title"] = ("Tiện ích", "Utilities"),
+        ["U.Sub"] = ("Cài thêm tiện ích cho Nexo và các công cụ của app. Mỗi tiện ích chỉ sửa đúng khoá cần thiết trong settings.yml, bản cũ được lưu lại trong thư mục dữ liệu app trước khi sửa.", "Extras for Nexo and the app's tools. Each one edits only the keys it needs in settings.yml; the old file is saved in the app data folder first."),
+        ["U.Target"] = ("Cài vào", "Install into"),
+        ["U.TargetServer"] = ("Server (NixSCP)", "Server (NixSCP)"),
+        ["U.TargetLocal"] = ("Thư mục Nexo", "Nexo folder"),
+        ["U.ReadState"] = ("Đọc settings.yml", "Read settings.yml"),
+        ["U.TargetNote"] = ("Server: file được đẩy qua NixSCP vào thư mục Nexo trên server (đường dẫn trong thẻ Server (NixSCP) bên dưới). Thư mục Nexo: sửa trên máy, sau đó tự đẩy lên. Cài xong chạy /nexo reload all.", "Server: files are uploaded with NixSCP into the server's Nexo folder (path in the Server (NixSCP) card below). Nexo folder: changes a local copy that you upload yourself. Run /nexo reload all afterwards."),
+        ["U.NoSite"] = ("Chưa chọn site", "No site selected"),
+        ["U.NoFolder"] = ("Chưa chọn thư mục Nexo", "No Nexo folder selected"),
+        ["U.PickNexo"] = ("Chọn thư mục Nexo (có settings.yml)", "Choose the Nexo folder (with settings.yml)"),
+        ["U.NoSettings"] = ("Không tìm thấy settings.yml", "settings.yml not found"),
+        ["U.StateLine"] = ("PackSquash: {0} · Pack.server.type: {1}", "PackSquash: {0} · Pack.server.type: {1}"),
+        ["U.On"] = ("bật", "on"),
+        ["U.Off"] = ("tắt", "off"),
+        ["U.Docs"] = ("Tài liệu", "Docs"),
+        ["U.Working"] = ("đang chạy…", "working…"),
+        ["U.DoneServer"] = ("xong. Chạy /nexo reload all để áp dụng.", "done. Run /nexo reload all to apply it."),
+        ["U.DoneLocal"] = ("xong. Đẩy settings.yml và file mới lên server rồi chạy /nexo reload all.", "done. Upload settings.yml and the new files, then run /nexo reload all."),
+        ["U.Cancelled"] = ("Đã huỷ", "Cancelled"),
+        ["U.Copied"] = ("Đã chép {0}", "Copied {0}"),
+        ["U.Tools"] = ("Công cụ", "Tools"),
+        ["U.PS.Title"] = ("PackSquash", "PackSquash"),
+        ["U.PS.What"] = ("Tác dụng: nén resource pack do Nexo tạo (PNG, JSON, âm thanh) để pack nhỏ hơn, người chơi tải nhanh hơn. App tải PackSquash mới nhất từ GitHub (kiểm tra SHA-256), đặt vào pack/packsquash kèm packsquash.toml, rồi bật Pack.generation.packsquash. Chọn đúng hệ điều hành của server (thường là Linux x64). Nếu Nexo báo không chạy được packsquash trên Linux, cấp quyền chạy (chmod 755) cho file trên panel.", "What it does: compresses the pack Nexo generates (PNG, JSON, sounds) so players download less. The app downloads the latest PackSquash from GitHub (SHA-256 checked), puts it in pack/packsquash with a packsquash.toml and turns on Pack.generation.packsquash. Pick the server's OS (usually Linux x64). If Nexo cannot run packsquash on Linux, make the file executable (chmod 755) in your panel."),
+        ["U.PS.Install"] = ("Cài & bật", "Install & enable"),
+        ["U.PS.Disable"] = ("Tắt", "Turn off"),
+        ["U.Lob.Title"] = ("LobFile (link tải pack)", "LobFile (pack download link)"),
+        ["U.Lob.What"] = ("Tác dụng: Nexo tải resource pack lên LobFile và gửi link đó cho người chơi, không cần mở cổng hay tự host. Cần API key từ tài khoản LobFile (lobfile.com). App ghi Pack.server.type: LOBFILE và Pack.server.lobfile.api_key vào settings.yml; app không lưu key.", "What it does: Nexo uploads the resource pack to LobFile and sends players that link: no open port or self-hosting needed. Needs an API key from your LobFile account (lobfile.com). The app writes Pack.server.type: LOBFILE and Pack.server.lobfile.api_key into settings.yml and does not keep the key."),
+        ["U.Lob.Key"] = ("API key của LobFile", "LobFile API key"),
+        ["U.Lob.Apply"] = ("Áp dụng", "Apply"),
+        ["U.TE.Title"] = ("Text Effects by Akis", "Text Effects by Akis"),
+        ["U.TE.What"] = ("Tác dụng: thêm hiệu ứng chữ động (cầu vồng, gợn sóng, phát sáng, rung, nảy) bằng core shader. App tải bản mới nhất từ Modrinth (kiểm tra SHA-512) vào pack/external_packs. Dùng bằng mã màu MiniMessage, ví dụ <#E6FFFE>Chữ cầu vồng. Pack khác cũng thay shader chữ (như MythicHud) phải gộp tay.", "What it does: animated text effects (rainbow, wave, glow, shake, bounce) through core shaders. The app downloads the latest version from Modrinth (SHA-512 checked) into pack/external_packs. Use it with a MiniMessage colour, e.g. <#E6FFFE>Rainbow text. Other packs that replace the text shaders (such as MythicHud) must be merged by hand."),
+        ["U.TE.Install"] = ("Tải & cài", "Download & install"),
+        ["U.TE.Codes"] = ("Mã hiệu ứng (bấm để chép)", "Effect codes (click to copy)"),
+        ["U.TE.CopyTip"] = ("Chép thẻ MiniMessage", "Copy the MiniMessage tag"),
         ["Q.Browse"] = ("Duyệt…", "Browse…"),
         ["Q.OutputHint"] = ("Thư mục Nexo sẽ được tạo bên trong", "A Nexo folder is created inside it"),
         ["Q.DropTitle"] = ("Kéo thả thư mục plugin hoặc file .zip vào đây", "Drag a plugin folder or .zip here"),
@@ -137,7 +184,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["F.Settings"] = ("Cài đặt plugin", "Plugin settings"),
         ["F.Settings.Sub"] = ("settings.yml, mechanics.yml, messages/ đã chuyển từ Oraxen", "settings.yml, mechanics.yml, messages/ converted from Oraxen"),
         ["F.ResourcePack"] = ("Resource pack", "ResourcePack"),
-        ["F.ResourcePack.Sub"] = ("Thư mục pack/: model, texture, font… của mọi pack", "The pack/ folder: models, textures, fonts… of every pack"),
+        ["F.ResourcePack.Sub"] = ("Resource pack thuần (không kèm plugin): CMD, item model… Model/texture của item ItemsAdder/Oraxen luôn đi kèm item", "Plain resource packs (no plugin): CMD, item models… Models/textures of ItemsAdder/Oraxen items always come with the items"),
         ["F.Items"] = ("Item", "Items"),
         ["F.Items.Sub"] = ("Cấu hình item trong items/", "Item configs in items/"),
         ["F.Recipes"] = ("Công thức chế tạo", "Recipes"),
@@ -269,7 +316,7 @@ public sealed class Loc : INotifyPropertyChanged
 
         // ---- settings
         ["S.Title"] = ("Cài đặt", "Settings"),
-        ["S.Sub"] = ("Ngôn ngữ, giao diện và tuỳ chọn mặc định", "Language, appearance and defaults"),
+        ["S.Sub"] = ("Ngôn ngữ, giao diện, cập nhật và giấy phép", "Language, appearance, updates and licenses"),
         ["S.Appearance"] = ("Giao diện", "Appearance"),
         ["S.Language"] = ("Ngôn ngữ", "Language"),
         ["S.Theme"] = ("Chủ đề", "Theme"),
@@ -332,14 +379,14 @@ public sealed class Loc : INotifyPropertyChanged
         ["Help.Title"] = ("Hướng dẫn sử dụng", "User guide"),
         ["Help.Quick.T"] = ("Chuyển đổi nhanh", "Quick convert"),
         ["Help.Quick.B"] = (
-            "• Kéo thả thư mục hoặc file .zip vào cửa sổ, hoặc bấm Chọn thư mục / Chọn .zip. Có thể chọn cả thư mục chứa nhiều pack, app tự mở các file .zip bên trong.\n" +
-            "• App quét và chia theo nhóm: Item, Glyph, Công thức, Resource pack, Cài đặt… Bỏ tích nhóm hoặc từng file không muốn chuyển.\n" +
+            "• Kéo thả thư mục hoặc file .zip vào cửa sổ, hoặc bấm Chọn nguồn… (chọn file .zip, hoặc mở thư mục rồi bấm Dùng thư mục này). Có thể chọn cả thư mục chứa nhiều pack, app tự mở các file .zip bên trong.\n" +
+            "• App quét và chia theo nhóm: Item, Giáp, Nội thất, Glyph, Công thức, Model & texture… Nội dung chuyển đổi (trong Tuỳ chọn) quyết định nhóm nào được quét: nhóm tắt sẽ ẩn và không được chuyển. Bỏ tích nhóm hoặc từng file không muốn chuyển.\n" +
             "• Chọn thư mục Đầu ra (không được nằm trong thư mục nguồn). App tạo thư mục Nexo bên trong, cấu trúc giống plugins/Nexo trên server.\n" +
-            "• Bấm Chuyển đổi, theo dõi tiến trình và Nhật ký; có thể Huỷ giữa chừng. Quét lại khi bạn sửa file nguồn.",
-            "• Drop a folder or .zip onto the window, or press Choose folder / Choose .zip. A folder holding many packs works too, .zip files inside are opened automatically.\n" +
-            "• The scan groups everything into Items, Glyphs, Recipes, Resource pack, Settings… Untick groups or single files you don't want.\n" +
+            "• Bấm Chuyển đổi, theo dõi tiến trình; có thể Huỷ giữa chừng. Xong thì bấm Nhật ký trong thẻ kết quả để xem chi tiết. Quét lại khi bạn sửa file nguồn.",
+            "• Drop a folder or .zip onto the window, or press Choose source… (pick a .zip, or open a folder and press Use this folder). A folder holding many packs works too, .zip files inside are opened automatically.\n" +
+            "• The scan groups everything into Items, Armor, Furniture, Glyphs, Recipes, Models & textures… Content to convert (in Options) decides which groups are scanned: a switched-off group is hidden and not converted. Untick groups or single files you don't want.\n" +
             "• Choose an Output folder (not inside the input). A Nexo folder is created in it with the same layout as plugins/Nexo on the server.\n" +
-            "• Press Convert and follow the progress and Log; you can Cancel. Use Rescan after editing the source."),
+            "• Press Convert and follow the progress; you can Cancel. When it is done, press Log in the result card for the details. Use Rescan after editing the source."),
         ["Help.Formats.T"] = ("Định dạng được nhận diện", "Supported inputs"),
         ["Help.Formats.B"] = (
             "• ItemsAdder: thư mục ItemsAdder (contents/), hoặc thư mục namespace có configs/ + resourcepack/.\n" +
@@ -390,15 +437,15 @@ public sealed class Loc : INotifyPropertyChanged
             "• Mở đầu ra để mở thư mục kết quả, Quét lại nguồn để chạy lại, Xoá để bỏ một mục.",
             "• Every conversion is saved: input, output, file count, warnings, errors, duration.\n" +
             "• Open output opens the result folder, Rescan input runs it again, Delete removes an entry."),
-        ["Help.Settings.T"] = ("Cài đặt", "Settings"),
+        ["Help.Settings.T"] = ("Tiện ích & Cài đặt", "Utilities & Settings"),
         ["Help.Settings.B"] = (
-            "• Ngôn ngữ (Tiếng Việt / English) và giao diện Sáng / Tối.\n" +
-            "• Tuỳ chọn chuyển đổi mặc định cho mỗi lần mở app.\n" +
+            "• Tiện ích: cài PackSquash, LobFile, Text Effects by Akis vào server (NixSCP) hoặc thư mục Nexo; mỗi thẻ có ghi chú tác dụng.\n" +
+            "• Cài đặt: ngôn ngữ (Tiếng Việt / English), giao diện Sáng / Tối, cỡ chữ, cập nhật. Các mục dưới đây nằm trong Tiện ích.\n" +
             "• Server (NixSCP): đường dẫn nixscp.exe và thư mục mặc định trên server.\n" +
             "• Plugin Nexo (.jar): khi Nexo ra bản mới, chọn file nexo-x.y.z.jar (hoặc kéo thả .jar vào cửa sổ). App đọc phiên bản, converter.yml mặc định và báo converter của Nexo có thay đổi so với bản app đang dùng không. Dùng bản tích hợp để quay lại.\n" +
             "• Dữ liệu: mở thư mục cài đặt, xoá lịch sử.",
-            "• Language (Tiếng Việt / English) and Light / Dark theme.\n" +
-            "• Default conversion options used each time the app starts.\n" +
+            "• Utilities: install PackSquash, LobFile and Text Effects by Akis on the server (NixSCP) or into a Nexo folder; each card says what it does.\n" +
+            "• Settings: language (Tiếng Việt / English), Light / Dark theme, UI size, updates. The items below are on the Utilities page.\n" +
             "• Server (NixSCP): nixscp.exe path and default remote folder.\n" +
             "• Nexo plugin (.jar): when Nexo releases a new version, choose its nexo-x.y.z.jar (or drop the .jar on the window). The app reads its version and default converter.yml and reports whether Nexo's converter changed. Use built-in to go back.\n" +
             "• Data: open the settings folder, clear history."),
@@ -435,14 +482,6 @@ public sealed class Loc : INotifyPropertyChanged
         // ---- ui scale
         ["S.UiScale"] = ("Kích cỡ giao diện", "Interface size"),
         ["S.UiScaleSub"] = ("Phím tắt: Ctrl + =  /  Ctrl + -  /  Ctrl + 0", "Shortcuts: Ctrl + =  /  Ctrl + -  /  Ctrl + 0"),
-        ["Ic.Title"] = ("Icon item của Minecraft", "Minecraft item icons"),
-        ["Ic.Using"] = ("Lấy từ {0} (chỉ đọc trên máy, không kèm trong app)", "Read from {0} (on this computer only, not shipped with the app)"),
-        ["Ic.NotFound"] = ("Không tìm thấy Minecraft (Prism Launcher, MultiMC hoặc .minecraft): đang dùng icon tự vẽ", "No Minecraft found (Prism Launcher, MultiMC or .minecraft): using the app's own icons"),
-        ["Ic.BadPath"] = ("Không đọc được Minecraft ở {0}: đang dùng icon tự vẽ", "Cannot read Minecraft at {0}: using the app's own icons"),
-        ["Ic.Off"] = ("Đang dùng icon tự vẽ của app", "Using the app's own icons"),
-        ["Ic.PickInstance"] = ("Chọn instance…", "Choose instance…"),
-        ["Ic.PickJar"] = ("Chọn file .jar…", "Choose .jar…"),
-        ["Ic.Auto"] = ("Tự dò", "Auto-detect"),
 
         // ---- updates
         ["Upd.Section"] = ("Cập nhật", "Updates"),
@@ -454,6 +493,12 @@ public sealed class Loc : INotifyPropertyChanged
         ["Upd.Error"] = ("Không kiểm tra được cập nhật: {0}", "Couldn't check for updates: {0}"),
         ["Upd.NewVersion"] = ("Bản mới {0}", "New version {0}"),
         ["Upd.Update"] = ("Cập nhật", "Update"),
+        ["Upd.YouHave"] = ("Bạn đang dùng bản {0}", "You have version {0}"),
+        ["Upd.WhatsNew"] = ("CÓ GÌ MỚI", "WHAT'S NEW"),
+        ["Upd.Details"] = ("Xem chi tiết trên GitHub", "See details on GitHub"),
+        ["Upd.Later"] = ("Để sau", "Later"),
+        ["Upd.Now"] = ("Cập nhật ngay", "Update now"),
+        ["Upd.DownloadingShort"] = ("Đang tải…", "Downloading…"),
         ["Upd.Downloading"] = ("Đang tải {0}%", "Downloading {0}%"),
         ["Upd.Restart"] = ("Khởi động lại để cập nhật", "Restart to update"),
         ["Upd.Notes"] = ("Xem ghi chú phát hành", "View release notes"),

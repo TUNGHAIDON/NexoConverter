@@ -24,6 +24,7 @@ public sealed class MainViewModel : ObservableObject
     public PushViewModel Push { get; }
     public HistoryViewModel History { get; }
     public SettingsViewModel Settings { get; }
+    public UtilitiesViewModel Utilities { get; }
 
     public MainViewModel()
     {
@@ -32,6 +33,7 @@ public sealed class MainViewModel : ObservableObject
         Push = new PushViewModel();
         History = new HistoryViewModel(this);
         Settings = new SettingsViewModel(this);
+        Utilities = new UtilitiesViewModel(this);
         _current = Quick;
         NavigateCommand = new RelayCommand(p => Navigate(p?.ToString() ?? "quick"));
         HelpCommand = new RelayCommand(() => IsHelpOpen = !IsHelpOpen);
@@ -99,6 +101,7 @@ public sealed class MainViewModel : ObservableObject
     public bool CloseTopOverlay()
     {
         if (IsTextOpen) { IsTextOpen = false; return true; }
+        if (Updates.IsDialogOpen && !Updates.IsDownloading) { Updates.IsDialogOpen = false; return true; }
         if (IsDonateOpen) { IsDonateOpen = false; return true; }
         if (IsHelpOpen) { IsHelpOpen = false; return true; }
         return false;
@@ -142,8 +145,10 @@ public sealed class MainViewModel : ObservableObject
             "push" => Push,
             "history" => History,
             "settings" => Settings,
+            "utils" => Utilities,
             _ => Quick,
         };
+        if (Current == Utilities) Utilities.OnShown();
     }
 
     public void OpenCheck(string? folder)

@@ -8,7 +8,7 @@ namespace NexoConverter.Core;
 /// </summary>
 public enum ConvertFeature
 {
-    Settings, ResourcePack, Items, MobArmor, Elytras, PlayerArmor, Glyphs, Sounds, Paintings, MusicDiscs, Dialogs, Recipes,
+    Settings, ResourcePack, Items, MobArmor, Elytras, PlayerArmor, Glyphs, Sounds, Paintings, MusicDiscs, Dialogs, Recipes, Furniture,
 }
 
 /// <summary>What kind of special item a config entry is (several may apply).</summary>
@@ -21,6 +21,7 @@ public enum ItemTraits
     MobArmor = 4,
     MusicDisc = 8,
     Painting = 16,
+    Furniture = 32,
 }
 
 /// <summary>
@@ -93,7 +94,22 @@ public static class FeatureFilter
         // paintings
         if (Nodes.Has(comps, "painting_variant") || material == "PAINTING")
             t |= ItemTraits.Painting;
+
+        // furniture / custom blocks
+        if (IsFurniture(item)) t |= ItemTraits.Furniture;
         return t;
+    }
+
+    private static readonly string[] BlockMechanics = { "furniture", "custom_block", "noteblock", "stringblock", "chorusblock" };
+
+    /// <summary>Furniture or a custom block: Mechanics.furniture/custom_block/noteblock/stringblock (Nexo, Oraxen),
+    /// behaviours.furniture/block or specific_properties.block (ItemsAdder).</summary>
+    public static bool IsFurniture(YMap item)
+    {
+        foreach (var m in BlockMechanics)
+            if (Nodes.Has(item, "Mechanics", m)) return true;
+        return Nodes.Has(item, "behaviours", "furniture") || Nodes.Has(item, "behaviours", "block")
+            || Nodes.Has(item, "specific_properties", "block");
     }
 
     /// <summary>Item traits that are switched off by the options.</summary>
@@ -106,6 +122,7 @@ public static class FeatureFilter
         // a disc plays a sound from sounds.yml: without sounds it cannot work either
         if (!o.ConvertMusicDiscs || !o.ConvertSounds) t |= ItemTraits.MusicDisc;
         if (!o.ConvertPaintings) t |= ItemTraits.Painting;
+        if (!o.ConvertFurniture) t |= ItemTraits.Furniture;
         return t;
     }
 

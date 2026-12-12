@@ -26,7 +26,7 @@ public sealed class RunViewModel : ObservableObject
 
         ConvertCommand = new AsyncCommand(ConvertOrCancel, () => IsRunning || (!_scan.IsScanning && _scan.Session != null && _scan.Session.Roots.Count > 0));
         ToggleLogCommand = new RelayCommand(() => IsLogOpen = !IsLogOpen);
-        ClearLogCommand = new RelayCommand(() => { Log.ReplaceAll(Array.Empty<LogLine>()); OnPropertyChanged(nameof(HasLog)); });
+        ClearLogCommand = new RelayCommand(() => { Log.ReplaceAll(Array.Empty<LogLine>()); IsLogOpen = false; OnPropertyChanged(nameof(HasLog)); });
         CopyLogCommand = new RelayCommand(() => { try { Clipboard.SetText(string.Join(Environment.NewLine, Log.Select(l => $"{l.Time} [{l.Level}] {l.Text}"))); } catch { } });
         Loc.LanguageChanged += RaiseAll;
     }
@@ -74,7 +74,8 @@ public sealed class RunViewModel : ObservableObject
         Progress = 0; Stage = "";
         LogWarnings = 0; LogErrors = 0;
         Log.ReplaceAll(Array.Empty<LogLine>());
-        IsLogOpen = true;
+        // the log is opened from the result card when the run is done (progress is shown in the hero card)
+        IsLogOpen = false;
         var history = new HistoryEntry
         {
             Input = _scan.InputPath, OutputDir = output, OutputNexo = Path.Combine(output, "Nexo"),

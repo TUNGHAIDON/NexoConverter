@@ -1,0 +1,341 @@
+<UserControl x:Class="NexoConverter.App.Views.UtilitiesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:NexoConverter.App.Services"
+             xmlns:c="clr-namespace:NexoConverter.App.Controls">
+    <UserControl.Resources>
+        <Style x:Key="Row" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,7"/>
+            <Setter Property="MinHeight" Value="36"/>
+        </Style>
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
+        </Style>
+        <Style x:Key="SectionHeader" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <!-- "what it does" note under each tool -->
+        <Style x:Key="Note" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource B.SubCard}"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="NoteText" TargetType="TextBlock" BasedOn="{StaticResource T.Caption}">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="LineHeight" Value="18"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="10,22,22,24">
+            <StackPanel Margin="4,4,0,18">
+                <TextBlock Text="{s:T U.Title}" Style="{StaticResource T.Title}" FontSize="26" FontWeight="Bold"/>
+                <TextBlock Text="{s:T U.Sub}" Foreground="{DynamicResource B.Text2}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <!-- ======================================== where to install -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="UTarget" Content="{s:T U.TargetServer}" IsChecked="{Binding OnServer}"/>
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="UTarget" Content="{s:T U.TargetLocal}" IsChecked="{Binding OnLocal}"/>
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE8B7;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
+                            <TextBlock Text="{s:T U.Target}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid Visibility="{Binding OnServer, Converter={StaticResource Vis}}" DataContext="{Binding Push}">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <ComboBox Style="{StaticResource Combo}" ItemsSource="{Binding Sites}" SelectedItem="{Binding SelectedSite}" DisplayMemberPath="Display"/>
+                        <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Width="36" Padding="0" Margin="8,0,0,0" Command="{Binding LoadSitesCommand}" ToolTip="{s:T P.LoadSites}">
+                            <TextBlock Text="&#xE72C;" FontFamily="{StaticResource F.Icons}" FontSize="13"/>
+                        </Button>
+                    </Grid>
+                    <Grid Visibility="{Binding OnLocal, Converter={StaticResource Vis}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBox Style="{StaticResource Input}" Text="{Binding LocalFolder, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource F.Mono}"/>
+                        <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding BrowseLocalCommand}" Content="{s:T Q.Browse}"/>
+                    </Grid>
+                    <DockPanel Margin="0,10,0,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Small}" Command="{Binding RefreshCommand}" Content="{s:T U.ReadState}"/>
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Margin="2,0,12,0" Style="{StaticResource T.Caption}">
+                            <Run Text="{Binding TargetText, Mode=OneWay}" FontFamily="{StaticResource F.Mono}"/>
+                            <Run Text="  "/>
+                            <Run Text="{Binding StateText, Mode=OneWay}" Foreground="{DynamicResource B.AccentText}"/>
+                        </TextBlock>
+                    </DockPanel>
+                    <TextBlock Text="{s:T U.TargetNote}" Style="{StaticResource NoteText}" Margin="2,8,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ======================================== PackSquash -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Link}" Content="{s:T U.Docs}" FontSize="12.5"
+                                Command="{Binding OpenUrlCommand}" CommandParameter="https://docs.nexomc.com/configuration/resourcepack#packsquash-integration"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Image Source="{x:Static c:UtilityIcons.Bundle}" Width="20" Height="20" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                            <TextBlock Text="{s:T U.PS.Title}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource Note}"><TextBlock Text="{s:T U.PS.What}" Style="{StaticResource NoteText}"/></Border>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource Btn.Small}" Margin="0,0,8,0" Command="{Binding DisablePackSquashCommand}" Content="{s:T U.PS.Disable}"/>
+                            <Button Style="{StaticResource Btn.Primary}" Command="{Binding InstallPackSquashCommand}" Content="{s:T U.PS.Install}"/>
+                        </StackPanel>
+                        <Border Style="{StaticResource Seg.Host}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="PsPlat" Content="Linux x64" IsChecked="{Binding Platform, Converter={StaticResource Eq}, ConverterParameter=LinuxX64}"/>
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="PsPlat" Content="Linux ARM64" IsChecked="{Binding Platform, Converter={StaticResource Eq}, ConverterParameter=LinuxArm64}"/>
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="PsPlat" Content="Windows" IsChecked="{Binding Platform, Converter={StaticResource Eq}, ConverterParameter=Windows}"/>
+                            </StackPanel>
+                        </Border>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ======================================== LobFile -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource Btn.Link}" Content="lobfile.com" FontSize="12.5" Command="{Binding OpenUrlCommand}" CommandParameter="https://lobfile.com/"/>
+                            <Button Style="{StaticResource Btn.Link}" Content="{s:T U.Docs}" FontSize="12.5"
+                                    Command="{Binding OpenUrlCommand}" CommandParameter="https://docs.nexomc.com/configuration/resourcepack"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Image Source="{x:Static c:UtilityIcons.Link}" Width="20" Height="20" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                            <TextBlock Text="{s:T U.Lob.Title}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource Note}"><TextBlock Text="{s:T U.Lob.What}" Style="{StaticResource NoteText}"/></Border>
+                    <TextBlock Text="{s:T U.Lob.Key}" Style="{StaticResource T.Caption}" Margin="2,0,0,5"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBox Style="{StaticResource Input}" Text="{Binding LobKey, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource F.Mono}"/>
+                        <Button Grid.Column="1" Style="{StaticResource Btn.Primary}" Margin="8,0,0,0" Command="{Binding ApplyLobFileCommand}" Content="{s:T U.Lob.Apply}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ======================================== Text Effects by Akis -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource Btn.Link}" Content="Modrinth" FontSize="12.5" Command="{Binding OpenUrlCommand}" CommandParameter="https://modrinth.com/resourcepack/text-effects-by-akis"/>
+                            <Button Style="{StaticResource Btn.Link}" Content="{s:T U.Docs}" FontSize="12.5"
+                                    Command="{Binding OpenUrlCommand}" CommandParameter="https://docs.nexomc.com/addons/core-shaders/text-effects-by-akis"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Image Source="{x:Static c:UtilityIcons.Glyph}" Width="20" Height="20" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                            <TextBlock Text="{s:T U.TE.Title}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource Note}"><TextBlock Text="{s:T U.TE.What}" Style="{StaticResource NoteText}"/></Border>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Primary}" VerticalAlignment="Top" Command="{Binding InstallTextEffectsCommand}" Content="{s:T U.TE.Install}"/>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{s:T U.TE.Codes}" Style="{StaticResource T.Caption}" Margin="2,0,0,6"/>
+                            <ItemsControl ItemsSource="{Binding Effects}" Focusable="False">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource Btn.Small}" Margin="0,0,6,6" ToolTip="{s:T U.TE.CopyTip}"
+                                                Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Tag}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="10" Height="10" CornerRadius="3" Background="{Binding Swatch}" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Name}" Margin="7,0,0,1" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Tag}" Margin="6,0,0,1" FontFamily="{StaticResource F.Mono}" FontSize="11.5" Foreground="{DynamicResource B.Muted}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ======================================== progress + log of the last action -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,14">
+                <Border.Visibility>
+                    <MultiBinding Converter="{x:Static c:AnyTrueVis.Instance}">
+                        <Binding Path="IsBusy"/>
+                        <Binding Path="Status"/>
+                    </MultiBinding>
+                </Border.Visibility>
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Small}" Command="{Binding CancelCommand}" Content="{s:T Q.Cancel}"
+                                Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
+                        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
+                                    <Style.Triggers><DataTrigger Binding="{Binding StatusIsError}" Value="True"><Setter Property="Foreground" Value="{DynamicResource B.Error}"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+                    <ProgressBar Style="{StaticResource Progress.Thin}" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Margin="0,10,0,0"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
+                    <ItemsControl ItemsSource="{Binding Log}" Margin="0,8,0,0" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type s:LogLine}">
+                                <TextBlock Text="{Binding Text}" FontFamily="{StaticResource F.Mono}" FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{Binding Level, Converter={StaticResource LevelBrush}}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- ======================================== tools moved from Settings -->
+            <TextBlock Text="{s:T U.Tools}" Style="{StaticResource T.Section}" Margin="4,12,0,10"/>
+            <StackPanel DataContext="{Binding Settings}">
+            <!-- server -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16">
+                <StackPanel>
+                    <StackPanel Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="&#xE898;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
+                        <TextBlock Text="{s:T S.Server}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="{s:T P.Exe}" Style="{StaticResource T.Caption}" Margin="2,4,0,5"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBox Style="{StaticResource Input}" Text="{Binding NixPath, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource F.Mono}"/>
+                        <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding BrowseNixCommand}" Content="{s:T Q.Browse}"/>
+                    </Grid>
+                    <TextBlock Text="{s:T P.Remote}" Style="{StaticResource T.Caption}" Margin="2,12,0,5"/>
+                    <TextBox Style="{StaticResource Input}" Text="{Binding RemotePath, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource F.Mono}"/>
+                    <TextBlock Text="{s:T P.Security}" Style="{StaticResource T.Caption}" Margin="2,10,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- nexo plugin jar -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16">
+                <StackPanel>
+                    <StackPanel Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="&#xE7B8;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
+                        <TextBlock Text="{s:T J.Section}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <DockPanel Style="{StaticResource Row}">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource Btn.Secondary}" Height="36" Command="{Binding BrowseJarCommand}" Content="{s:T J.Pick}"/>
+                            <Button Style="{StaticResource Btn.Small}" Margin="8,0,0,0" Command="{Binding ResetJarCommand}" Content="{s:T J.ResetBtn}"
+                                    Visibility="{Binding HasJar, Converter={StaticResource Vis}}"/>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding JarTitle}" Style="{StaticResource RowLabel}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding JarStatus}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="0,2,12,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBox Text="{Binding JarDetails, Mode=OneWay}" IsReadOnly="True" Style="{StaticResource Input}" FontFamily="{StaticResource F.Mono}" FontSize="11.5"
+                             Height="150" VerticalContentAlignment="Top" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="0,8,0,0"
+                             Visibility="{Binding JarChanged, Converter={StaticResource Vis}}"/>
+                    <TextBlock Text="{s:T J.Help}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="2,10,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- reference check: Nexo's own converter on a local test server -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16" DataContext="{Binding Reference}">
+                <StackPanel>
+                    <StackPanel Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="&#xE9D5;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
+                        <TextBlock Text="{s:T R.Section}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="{s:T R.Sub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="2,0,0,8"/>
+                    <TextBlock Text="{Binding JarText}" Style="{StaticResource RowLabel}" FontWeight="SemiBold" Margin="2,0,0,8"/>
+                    <TextBlock Text="{s:T R.Input}" Style="{StaticResource T.Caption}" Margin="2,4,0,5"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBox Style="{StaticResource Input}" Text="{Binding Input, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource F.Mono}"/>
+                        <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding BrowseInputCommand}" Content="{s:T Q.Browse}"/>
+                    </Grid>
+                    <DockPanel Style="{StaticResource Row}">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Small}" Command="{Binding OpenEulaCommand}" Content="{s:T R.EulaLink}"/>
+                        <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding EulaAccepted}" VerticalAlignment="Center">
+                            <TextBlock Text="{s:T R.Eula}" TextWrapping="Wrap"/>
+                        </CheckBox>
+                    </DockPanel>
+                    <DockPanel Margin="0,4,0,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource Btn.Small}" Margin="0,0,8,0" Command="{Binding OpenResultCommand}" Content="{s:T R.OpenResult}"/>
+                            <Button Style="{StaticResource Btn.Secondary}" Height="36" MinWidth="110" Command="{Binding RunCommand}" Content="{Binding RunLabel}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="2,0,12,0"/>
+                    </DockPanel>
+                    <ProgressBar Style="{StaticResource Progress.Thin}" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Margin="0,10,0,0"
+                                 Visibility="{Binding IsRunning, Converter={StaticResource Vis}}"/>
+                    <ItemsControl ItemsSource="{Binding Log}" Margin="0,8,0,0" MaxHeight="140"
+                                  Visibility="{Binding IsRunning, Converter={StaticResource Vis}}">
+                        <ItemsControl.Template>
+                            <ControlTemplate><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Text}" Style="{StaticResource T.Caption}" FontFamily="{StaticResource F.Mono}" FontSize="11.5" TextWrapping="Wrap"/></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Rows}" Margin="0,10,0,0" MaxHeight="260"
+                                  Visibility="{Binding HasResult, Converter={StaticResource Vis}}">
+                        <ItemsControl.Template>
+                            <ControlTemplate><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                    <TextBlock x:Name="Mark" Text="{Binding Mark}" Width="18" FontWeight="Bold" Foreground="{DynamicResource B.Success}"/>
+                                    <TextBlock x:Name="Line" Text="{Binding Text}" Style="{StaticResource T.Caption}" FontFamily="{StaticResource F.Mono}" FontSize="11.5" TextWrapping="Wrap"/>
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsProblem}" Value="True">
+                                        <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource B.Error}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                        <Setter TargetName="Line" Property="FontWeight" Value="SemiBold"/>
+                                        <Setter TargetName="Line" Property="Margin" Value="0,6,0,0"/>
+                                        <Setter TargetName="Mark" Property="Margin" Value="0,6,0,0"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- data -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16">
+                <StackPanel>
+                    <StackPanel Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="&#xE8B7;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
+                        <TextBlock Text="{s:T S.Data}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <DockPanel Style="{StaticResource Row}">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource Btn.Small}" Command="{Binding OpenSettingsFolderCommand}" Margin="0,0,8,0" Content="{s:T Q.OpenFolder}"/>
+                            <Button Style="{StaticResource Btn.Small}" Command="{Binding ClearHistoryCommand}">
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource B.Error}"/><TextBlock Text="{s:T S.ClearHistory}" Margin="6,0,0,1"/></StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{s:T S.SettingsFile}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{Binding SettingsFile}" Style="{StaticResource T.Caption}" FontFamily="{StaticResource F.Mono}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

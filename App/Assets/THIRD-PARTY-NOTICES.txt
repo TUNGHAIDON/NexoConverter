@@ -50,3 +50,9 @@ is not affiliated with or endorsed by them.
 Segoe Fluent Icons / Segoe UI
 Icons and text are drawn with fonts that ship with Microsoft Windows. The fonts
 are used from the operating system and are not redistributed with this app.
+
+Item icons
+The 16x16 item icons (sword, chestplate, saddle, elytra, blocks, book, disc ...)
+are redrawn item textures taken from the AnimalsRPG resource pack, included by
+the project owner. They are not covered by the MIT license of the code and keep
+the terms of their author.

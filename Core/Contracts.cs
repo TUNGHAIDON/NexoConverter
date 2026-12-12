@@ -66,6 +66,13 @@ public sealed class ConvertOptions
     public bool ConvertMusicDiscs { get; set; } = true;
     /// <summary>dialogs/ folder.</summary>
     public bool ConvertDialogs { get; set; } = true;
+    /// <summary>Furniture and custom blocks (Mechanics.furniture/custom_block, IA behaviours.furniture/block).</summary>
+    public bool ConvertFurniture { get; set; } = true;
+    /// <summary>
+    /// Plain resource packs (folders/zips without a plugin: CMD overrides, item definitions). Off: those roots are not
+    /// converted. The pack assets of ItemsAdder/Oraxen items are not affected (see <see cref="ConvertResourcePack"/>).
+    /// </summary>
+    public bool ConvertPlainPacks { get; set; } = true;
 
     /// <summary>Reads / writes the flag of one content feature.</summary>
     public bool this[ConvertFeature f]
@@ -73,7 +80,8 @@ public sealed class ConvertOptions
         get => f switch
         {
             ConvertFeature.Settings => ConvertSettings,
-            ConvertFeature.ResourcePack => ConvertResourcePack,
+            ConvertFeature.ResourcePack => ConvertPlainPacks,
+            ConvertFeature.Furniture => ConvertFurniture,
             ConvertFeature.Items => ConvertItems,
             ConvertFeature.MobArmor => ConvertMobArmor,
             ConvertFeature.Elytras => ConvertElytras,
@@ -91,7 +99,8 @@ public sealed class ConvertOptions
             switch (f)
             {
                 case ConvertFeature.Settings: ConvertSettings = value; break;
-                case ConvertFeature.ResourcePack: ConvertResourcePack = value; break;
+                case ConvertFeature.ResourcePack: ConvertPlainPacks = value; break;
+                case ConvertFeature.Furniture: ConvertFurniture = value; break;
                 case ConvertFeature.Items: ConvertItems = value; break;
                 case ConvertFeature.MobArmor: ConvertMobArmor = value; break;
                 case ConvertFeature.Elytras: ConvertElytras = value; break;

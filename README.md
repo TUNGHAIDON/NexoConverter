@@ -16,6 +16,7 @@ Tác giả / Author: **Tùng Hài Dón** — [youtube.com/@TungHaiDon](https://w
 - Đọc thư mục hoặc file .zip chứa cấu hình ItemsAdder, Oraxen hoặc resource pack và xuất ra thư mục Nexo: item, glyph, công thức chế tạo, resource pack, cài đặt.
 - Dọn resource pack (bỏ file không dùng, sửa lỗi đã biết), kiểm tra pack Nexo sau khi chuyển, lưu lịch sử chuyển đổi.
 - Đẩy kết quả lên server qua NixSCP, rồi đọc log server (`/logs/latest.log`) sau `/nexo reload all`: lỗi được chia thành do app tạo / file cũ cần xoá / không liên quan.
+- Trang **Tiện ích**: cài PackSquash (nén pack), LobFile (link tải pack) và Text Effects by Akis (hiệu ứng chữ) vào server qua NixSCP hoặc vào thư mục Nexo; chỉ sửa đúng khoá cần thiết trong `settings.yml` và lưu bản cũ trước khi sửa.
 - Tuỳ chọn: đối chiếu với bộ chuyển đổi gốc của Nexo bằng một server Paper thử trên máy (cần đồng ý EULA Minecraft).
 - Logic chuyển đổi được chuyển thể từ bộ chuyển đổi tích hợp của Nexo 1.19.1.
 
@@ -51,6 +52,7 @@ Xem phần [CLI usage](#cli-usage) bên dưới (giống nhau cho cả hai ngôn
 - Reads a folder or .zip with ItemsAdder, Oraxen or resource-pack content and writes a Nexo folder: items, glyphs, recipes, resource pack and settings.
 - Cleans the resource pack (drops unused files, fixes known bugs), validates the converted Nexo pack and keeps a conversion history.
 - Uploads the result through NixSCP, then reads the server log (`/logs/latest.log`) after `/nexo reload all` and sorts problems into made by the app / old files to delete / unrelated.
+- **Utilities** page: installs PackSquash (smaller pack), LobFile (pack download link) and Text Effects by Akis (animated text) on the server through NixSCP or into a Nexo folder; only the needed `settings.yml` keys are changed and the old file is saved first.
 - Optional: compares with Nexo's own converter on a local Paper test server (requires accepting the Minecraft EULA).
 - The conversion logic is adapted from the built-in converter of Nexo 1.19.1.
 
@@ -116,6 +118,6 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 ### Privacy statement
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-The only network requests Nexo Converter makes go to `api.github.com` / `github.com` (release download hosts) to check for and download updates of Nexo Converter itself, and only when automatic update checking is enabled (on by default, at most every few hours; it can be turned off in Settings) or when the user starts a check. No telemetry, analytics or personal data is collected or sent. (GitHub may redirect release downloads to its own download host, e.g. `objects.githubusercontent.com`.)
+Nexo Converter makes network requests only for these purposes: `api.github.com` / `github.com` (release download hosts) to check for and download updates of Nexo Converter itself, when automatic update checking is enabled (on by default, at most every few hours; it can be turned off in Settings) or when the user starts a check; and, only when the user presses the matching button on the Utilities page or in the reference check, the download of PackSquash (GitHub), Text Effects by Akis (`api.modrinth.com` / `cdn.modrinth.com`), a Java runtime (Adoptium) or Paper (`fill.papermc.io`). No telemetry, analytics or personal data is collected or sent. (GitHub may redirect release downloads to its own download host, e.g. `objects.githubusercontent.com`.)
 The optional "Push to server" feature does not connect anywhere by itself: when the user starts it, it hands files to the separately installed NixSCP program, which uses the server connections the user configured there.
-Chương trình chỉ gửi yêu cầu mạng tới `api.github.com` / `github.com` để kiểm tra và tải bản cập nhật, và chỉ khi tính năng tự kiểm tra cập nhật đang bật (mặc định bật, có thể tắt trong Cài đặt) hoặc khi người dùng bấm kiểm tra. Không có telemetry, không thu thập dữ liệu cá nhân.
+Chương trình chỉ gửi yêu cầu mạng tới `api.github.com` / `github.com` để kiểm tra và tải bản cập nhật (khi tính năng tự kiểm tra cập nhật đang bật, mặc định bật, có thể tắt trong Cài đặt, hoặc khi người dùng bấm kiểm tra), và chỉ khi người dùng bấm nút tương ứng ở trang Tiện ích hoặc phần đối chiếu: tải PackSquash (GitHub), Text Effects by Akis (Modrinth), Java (Adoptium) hoặc Paper (papermc.io). Không có telemetry, không thu thập dữ liệu cá nhân.

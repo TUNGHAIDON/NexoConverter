@@ -3,7 +3,7 @@ using NexoConverter.Core;
 
 namespace NexoConverter.App.Services;
 
-public enum CategoryKind { Items, Glyphs, Recipes, ResourcePack, Settings, Armor, Furniture }
+public enum CategoryKind { Items, Armor, Furniture, Glyphs, Recipes, Assets, ResourcePack, Settings }
 
 /// <summary>A selectable piece of input: a file or folder relative to a plugin root.</summary>
 public sealed class ScanEntry
@@ -74,6 +74,7 @@ public static class Scanner
                 case CategoryKind.Recipes: result.Present.Add(ConvertFeature.Recipes); break;
                 case CategoryKind.ResourcePack: result.Present.Add(ConvertFeature.ResourcePack); break;
                 case CategoryKind.Armor: result.Present.Add(ConvertFeature.PlayerArmor); break;
+                case CategoryKind.Furniture: result.Present.Add(ConvertFeature.Furniture); break;
             }
         return result;
     }
@@ -98,6 +99,7 @@ public static class Scanner
         if (t.HasFlag(ItemTraits.MobArmor)) present.Add(ConvertFeature.MobArmor);
         if (t.HasFlag(ItemTraits.MusicDisc)) present.Add(ConvertFeature.MusicDiscs);
         if (t.HasFlag(ItemTraits.Painting)) present.Add(ConvertFeature.Paintings);
+        if (t.HasFlag(ItemTraits.Furniture)) present.Add(ConvertFeature.Furniture);
     }
 
     // ------------------------------------------------------------------ plain resource pack
@@ -146,7 +148,16 @@ public static class Scanner
                     var children = Nodes.ChildMaps(y).ToList();
                     e.Count = children.Count;
                     if (kind == CategoryKind.Items)
-                        foreach (var kv in children) AddTraits(present, FeatureFilter.Classify(kv.Key, kv.Value));
+                    {
+                        int furniture = 0;
+                        foreach (var kv in children)
+                        {
+                            AddTraits(present, FeatureFilter.Classify(kv.Key, kv.Value));
+                            if (FeatureFilter.IsFurniture(kv.Value)) furniture++;
+                        }
+                        if (furniture > 0)
+                            cat(CategoryKind.Furniture).Entries.Add(new ScanEntry { Root = root, RelPath = rel, Label = e.Label, Count = furniture, Files = 1, Bytes = e.Bytes });
+                    }
                 }
                 catch (Exception ex) { e.Error = ex.Message; }
                 cat(kind).Entries.Add(e);
@@ -174,7 +185,7 @@ public static class Scanner
                 ct.ThrowIfCancellationRequested();
                 var rel = FileUtil.Rel(root.Path, child);
                 var fs = Directory.Exists(child) ? SafeWalk(child, ct) : new List<FileInfo> { new(child) };
-                cat(CategoryKind.ResourcePack).Entries.Add(new ScanEntry
+                cat(CategoryKind.Assets).Entries.Add(new ScanEntry
                 {
                     Root = root, RelPath = rel, Label = $"{prefix} · {rel}", CountIsFiles = true,
                     Count = fs.Count, Files = fs.Count, Bytes = fs.Sum(x => x.Length),
@@ -232,9 +243,7 @@ public static class Scanner
                         {
                             items++;
                             AddTraits(present, FeatureFilter.Classify(kv.Key, kv.Value));
-                            if (Nodes.Has(kv.Value, "behaviours", "furniture") || Nodes.Has(kv.Value, "specific_properties", "block")
-                                || Nodes.Has(kv.Value, "behaviours", "block"))
-                                furniture++;
+                            if (FeatureFilter.IsFurniture(kv.Value)) furniture++;
                         }
                         glyphs = Nodes.ChildMaps(Nodes.Map(y, "font_images")).Count();
                         foreach (var kv in Nodes.ChildMaps(Nodes.Map(y, "recipes")))
@@ -262,7 +271,7 @@ public static class Scanner
                 if (!Directory.Exists(d)) continue;
                 var fs = SafeWalk(d, ct);
                 if (fs.Count == 0) continue;
-                cat(CategoryKind.ResourcePack).Entries.Add(new ScanEntry
+                cat(CategoryKind.Assets).Entries.Add(new ScanEntry
                 {
                     Root = root, RelPath = FileUtil.Rel(root.Path, d), Label = $"{prefix} · {ns}/{sub}", CountIsFiles = true,
                     Count = fs.Count, Files = fs.Count, Bytes = fs.Sum(x => x.Length),
@@ -274,7 +283,7 @@ public static class Scanner
         if (Directory.Exists(rp))
         {
             var fs = SafeWalk(rp, ct);
-            cat(CategoryKind.ResourcePack).Entries.Add(new ScanEntry
+            cat(CategoryKind.Assets).Entries.Add(new ScanEntry
             {
                 Root = root, RelPath = "data/resource_pack", Label = $"{prefix} · data/resource_pack", CountIsFiles = true,
                 Count = fs.Count, Files = fs.Count, Bytes = fs.Sum(x => x.Length),

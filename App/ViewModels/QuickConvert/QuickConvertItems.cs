@@ -39,6 +39,18 @@ public sealed class PluginChipVm
     public bool Skipped { get; init; }
 }
 
+/// <summary>Detected roots of one kind (ItemsAdder, Oraxen, Nexo, resource pack) as one chip; expands to the members.</summary>
+public sealed class PluginGroupVm : ObservableObject
+{
+    public required string Kind { get; init; }
+    public string Label => Kind == "ResourcePack" ? "Resource pack" : Kind;
+    public ObservableCollection<PluginChipVm> Members { get; } = new();
+    public string CountText => Members.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private bool _expanded;
+    public bool IsExpanded { get => _expanded; set => Set(ref _expanded, value); }
+    internal void RaiseCount() => OnPropertyChanged(nameof(CountText));
+}
+
 /// <summary>One converter feature switch of the options panel (grouped like docs.nexomc.com/configuration).</summary>
 public sealed class FeatureVm : ObservableObject
 {
@@ -50,7 +62,6 @@ public sealed class FeatureVm : ObservableObject
     public FeatureVm(ConvertFeature f, string icon, string doc)
     {
         Feature = f; Icon = icon; DocUrl = doc;
-        GameIcons.Changed += () => OnPropertyChanged(nameof(Pixel));
     }
     /// <summary>16×16 pixel icon (see <see cref="Controls.PixelIcons"/>).</summary>
     public System.Windows.Media.ImageSource? Pixel => Controls.PixelIcons.ForFeature(Feature);
@@ -92,6 +103,8 @@ public sealed class EntryVm : ObservableObject
     public required CategoryKind Kind { get; init; }
     public PathRef? Path { get; init; }
     public string? PathTip => Path?.Tip;
+    /// <summary>Comes from a plain resource pack (hidden while the "Resource pack" feature is off).</summary>
+    public bool IsPlainPack => Entry.Root.Name.Equals("ResourcePack", StringComparison.OrdinalIgnoreCase);
     public EntryVm() { }
     public void Hook() => Node.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsChecked));
     public bool IsChecked { get => Node.IsChecked; set => Node.IsChecked = value; }
@@ -104,18 +117,22 @@ public sealed class EntryVm : ObservableObject
 public sealed class CategoryVm : ObservableObject, ISegment
 {
     public CategoryKind Kind { get; }
+    /// <summary>Entries shown (plain-pack entries are hidden while that feature is off, see ScanViewModel).</summary>
     public ObservableCollection<EntryVm> Entries { get; } = new();
+    /// <summary>Every entry the scan found for this category.</summary>
+    public List<EntryVm> AllEntries { get; } = new();
     public Brush Color { get; }
     public string Icon { get; }
-    /// <summary>Has its own ConvertOptions flag (otherwise informational, part of Items).</summary>
-    public bool HasFlag => Kind is not (CategoryKind.Armor or CategoryKind.Furniture);
+    /// <summary>Every category can be switched on/off (header checkbox). Armor and furniture are subsets of Items.</summary>
+    public bool HasFlag => true;
+    /// <summary>Counted in the hero number (armor/furniture are already counted as items).</summary>
+    public bool CountsInTotal => Kind is not (CategoryKind.Armor or CategoryKind.Furniture or CategoryKind.Assets or CategoryKind.ResourcePack);
     public ImageSource? Pixel => Controls.PixelIcons.ForCategory(Kind);
     public event Action? Changed;
 
     public CategoryVm(CategoryKind kind)
     {
         Kind = kind;
-        GameIcons.Changed += () => OnPropertyChanged(nameof(Pixel));
         (Icon, var c) = kind switch
         {
             CategoryKind.Items => ("", "#F59E0B"),
@@ -124,6 +141,7 @@ public sealed class CategoryVm : ObservableObject, ISegment
             CategoryKind.ResourcePack => ("", "#EC4899"),
             CategoryKind.Settings => ("", "#3B82F6"),
             CategoryKind.Armor => ("", "#10B981"),
+            CategoryKind.Assets => ("", "#14B8A6"),
             _ => ("", "#F97316"),
         };
         var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(c));
@@ -177,14 +195,14 @@ public sealed class CategoryVm : ObservableObject, ISegment
     {
         get
         {
-            bool files = Kind == CategoryKind.ResourcePack;
+            bool files = Kind is CategoryKind.ResourcePack or CategoryKind.Assets;
             int n = Entries.Where(e => e.IsChecked).Sum(e => e.Entry.Count);
             var s = FormatCount(Kind, n, files);
             if (files) s = AppServices.FormatBytes(Entries.Where(e => e.IsChecked).Sum(e => e.Entry.Bytes)) + " · " + s;
             return s;
         }
     }
-    public string SubText => (HasFlag ? "" : Loc.T("Q.PartOfItems") + " · ") + Loc.F("Q.CountFiles", Entries.Count);
+    public string SubText => (Kind is CategoryKind.Armor or CategoryKind.Furniture ? Loc.T("Q.PartOfItems") + " · " : "") + Loc.F("Q.CountFiles", Entries.Count);
     public string BrokenText => Loc.F("Q.Broken", Broken);
 
     public static string FormatCount(CategoryKind k, int n, bool files) =>
