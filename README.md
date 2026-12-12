@@ -15,6 +15,8 @@ Tác giả / Author: **Tùng Hài Dón** — [youtube.com/@TungHaiDon](https://w
 ### Ứng dụng làm gì
 - Đọc thư mục hoặc file .zip chứa cấu hình ItemsAdder, Oraxen hoặc resource pack và xuất ra thư mục Nexo: item, glyph, công thức chế tạo, resource pack, cài đặt.
 - Dọn resource pack (bỏ file không dùng, sửa lỗi đã biết), kiểm tra pack Nexo sau khi chuyển, lưu lịch sử chuyển đổi.
+- Đẩy kết quả lên server qua NixSCP, rồi đọc log server (`/logs/latest.log`) sau `/nexo reload all`: lỗi được chia thành do app tạo / file cũ cần xoá / không liên quan.
+- Tuỳ chọn: đối chiếu với bộ chuyển đổi gốc của Nexo bằng một server Paper thử trên máy (cần đồng ý EULA Minecraft).
 - Logic chuyển đổi được chuyển thể từ bộ chuyển đổi tích hợp của Nexo 1.19.1.
 
 ### Tải về
@@ -36,7 +38,7 @@ dotnet build NexoConverter.sln -c Release   # build tất cả
 ```
 Bộ cài được biên dịch bằng `csc.exe` của .NET Framework 4.x có sẵn trong Windows, không cần công cụ bên thứ ba.
 
-Bản phát hành chính thức có thể kèm một "dấu vân tay" tương thích được tạo cục bộ từ file jar Nexo (`Core/nexo-1.19.1-converter.txt`, không có trong repo). Bản build từ mã nguồn công khai không có file này nên sẽ bỏ qua bước kiểm tra "logic chuyển đổi của Nexo đã thay đổi"; mọi chức năng chuyển đổi khác vẫn hoạt động như nhau.
+Mỗi phiên bản Nexo có một hồ sơ (`Core/Profiles/nexo-<phiên bản>.json`): mã băm dấu vân tay bộ chuyển đổi, các bản sửa áp dụng và mẫu nhận diện lỗi trong log. Khi nạp nexo.jar, app so mã băm để biết bộ chuyển đổi của Nexo có thay đổi không. Danh sách chi tiết các chuỗi thay đổi chỉ có khi build cục bộ kèm `Core/nexo-1.19.1-converter.txt` (không có trong repo).
 
 ### Dòng lệnh (CLI)
 Xem phần [CLI usage](#cli-usage) bên dưới (giống nhau cho cả hai ngôn ngữ).
@@ -48,6 +50,8 @@ Xem phần [CLI usage](#cli-usage) bên dưới (giống nhau cho cả hai ngôn
 ### What it does
 - Reads a folder or .zip with ItemsAdder, Oraxen or resource-pack content and writes a Nexo folder: items, glyphs, recipes, resource pack and settings.
 - Cleans the resource pack (drops unused files, fixes known bugs), validates the converted Nexo pack and keeps a conversion history.
+- Uploads the result through NixSCP, then reads the server log (`/logs/latest.log`) after `/nexo reload all` and sorts problems into made by the app / old files to delete / unrelated.
+- Optional: compares with Nexo's own converter on a local Paper test server (requires accepting the Minecraft EULA).
 - The conversion logic is adapted from the built-in converter of Nexo 1.19.1.
 
 ### Download
@@ -66,7 +70,7 @@ dotnet build NexoConverter.sln -c Release   # build everything
 ```
 The installer is compiled with the .NET Framework 4.x `csc.exe` that ships with Windows; no third-party tool is needed.
 
-Official release builds may include a locally generated compatibility fingerprint of the Nexo jar (`Core/nexo-1.19.1-converter.txt`, not part of this repository). Public builds without it skip the "Nexo converter logic changed" check; all other conversion features work the same.
+Each Nexo version has a profile (`Core/Profiles/nexo-<version>.json`): the hash of its converter fingerprint, the fixes that apply and the log message patterns. When a nexo.jar is loaded the app compares the hash to tell whether Nexo's converter changed. The detailed list of changed strings is only available in local builds that include `Core/nexo-1.19.1-converter.txt` (not part of this repository).
 
 ### CLI usage
 ```text
@@ -83,9 +87,16 @@ nexoconv <input folder|zip> <output folder> [options]
 
 nexoconv --jar-info <nexo.jar>              Nexo version and converter changes compared with 1.19.1
 nexoconv --jar-baseline <nexo.jar> <out>    write the converter fingerprint file
+nexoconv --list-fixes                       fix ids for --skip-fix <id>
+nexoconv check <Nexo folder>                pack checker
+nexoconv log <latest.log> --nexo <Nexo>     server log: problems from files the app made
+nexoconv log --site <NixSCP site> --nexo <Nexo>   same, fetching /logs/latest.log first
+nexoconv push <Nexo folder> --site <NixSCP site> [--remote /plugins/Nexo]   upload, converter.yml merged
+nexoconv --reference <input> --jar <nexo.jar> --accept-eula   compare with Nexo's own converter
 ```
 Run it from source with `dotnet run --project Cli -- <input> <output> [options]`.
-Exit codes: 0 ok, 1 error, 2 unknown option, 3 conversion finished with errors.
+Exit codes: 0 ok, 1 error, 2 unknown option, 3 conversion finished with errors, 4 reference differences, 5 check/log problems, 6 upload failures.
+From Git Bash set `MSYS_NO_PATHCONV=1`, otherwise `/plugins/Nexo` is rewritten to a Windows path (the CLI refuses such server paths).
 
 ---
 
