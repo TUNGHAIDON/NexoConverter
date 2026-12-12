@@ -69,6 +69,19 @@
                             <TextBlock Text="{s:T S.UiScaleSub}" Style="{StaticResource T.Caption}" Margin="0,2,0,0"/>
                         </StackPanel>
                     </DockPanel>
+                    <DockPanel Style="{StaticResource Row}">
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Toggle.Switch}" IsChecked="{Binding UseGameIcons}" VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{s:T Ic.Title}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{Binding GameIconsStatus}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="0,2,12,0"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding UseGameIcons, Converter={StaticResource Vis}}">
+                                <Button Style="{StaticResource Btn.Small}" Command="{Binding PickMcInstanceCommand}" Content="{s:T Ic.PickInstance}"/>
+                                <Button Style="{StaticResource Btn.Small}" Margin="6,0,0,0" Command="{Binding PickMcJarCommand}" Content="{s:T Ic.PickJar}"/>
+                                <Button Style="{StaticResource Btn.Small}" Margin="6,0,0,0" Command="{Binding ResetMcCommand}" Content="{s:T Ic.Auto}"
+                                        Visibility="{Binding HasCustomMcPath, Converter={StaticResource Vis}}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
                 </StackPanel>
             </Border>
 

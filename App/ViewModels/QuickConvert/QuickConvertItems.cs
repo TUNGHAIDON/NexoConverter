@@ -47,7 +47,11 @@ public sealed class FeatureVm : ObservableObject
     public string DocUrl { get; }
     public event Action<FeatureVm>? Changed;
 
-    public FeatureVm(ConvertFeature f, string icon, string doc) { Feature = f; Icon = icon; DocUrl = doc; }
+    public FeatureVm(ConvertFeature f, string icon, string doc)
+    {
+        Feature = f; Icon = icon; DocUrl = doc;
+        GameIcons.Changed += () => OnPropertyChanged(nameof(Pixel));
+    }
     /// <summary>16×16 pixel icon (see <see cref="Controls.PixelIcons"/>).</summary>
     public System.Windows.Media.ImageSource? Pixel => Controls.PixelIcons.ForFeature(Feature);
 
@@ -111,6 +115,7 @@ public sealed class CategoryVm : ObservableObject, ISegment
     public CategoryVm(CategoryKind kind)
     {
         Kind = kind;
+        GameIcons.Changed += () => OnPropertyChanged(nameof(Pixel));
         (Icon, var c) = kind switch
         {
             CategoryKind.Items => ("", "#F59E0B"),

@@ -435,6 +435,14 @@ public sealed class Loc : INotifyPropertyChanged
         // ---- ui scale
         ["S.UiScale"] = ("Kích cỡ giao diện", "Interface size"),
         ["S.UiScaleSub"] = ("Phím tắt: Ctrl + =  /  Ctrl + -  /  Ctrl + 0", "Shortcuts: Ctrl + =  /  Ctrl + -  /  Ctrl + 0"),
+        ["Ic.Title"] = ("Icon item của Minecraft", "Minecraft item icons"),
+        ["Ic.Using"] = ("Lấy từ {0} (chỉ đọc trên máy, không kèm trong app)", "Read from {0} (on this computer only, not shipped with the app)"),
+        ["Ic.NotFound"] = ("Không tìm thấy Minecraft (Prism Launcher, MultiMC hoặc .minecraft): đang dùng icon tự vẽ", "No Minecraft found (Prism Launcher, MultiMC or .minecraft): using the app's own icons"),
+        ["Ic.BadPath"] = ("Không đọc được Minecraft ở {0}: đang dùng icon tự vẽ", "Cannot read Minecraft at {0}: using the app's own icons"),
+        ["Ic.Off"] = ("Đang dùng icon tự vẽ của app", "Using the app's own icons"),
+        ["Ic.PickInstance"] = ("Chọn instance…", "Choose instance…"),
+        ["Ic.PickJar"] = ("Chọn file .jar…", "Choose .jar…"),
+        ["Ic.Auto"] = ("Tự dò", "Auto-detect"),
 
         // ---- updates
         ["Upd.Section"] = ("Cập nhật", "Updates"),

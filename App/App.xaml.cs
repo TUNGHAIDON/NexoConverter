@@ -41,6 +41,8 @@ public partial class App : Application
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
         }
         SettingsService.Load();
+        // snapshot runs: pick the Minecraft jar / instance for the icons (NEXOCONV_SNAPSHOT_MCPATH)
+        if (snap >= 0 && Environment.GetEnvironmentVariable("NEXOCONV_SNAPSHOT_MCPATH") is { Length: > 0 } mc) SettingsService.Current.MinecraftJarPath = mc;
         NexoConverter.App.ViewModels.SettingsViewModel.LoadSavedJar();
         Loc.I.Language = SettingsService.Current.Language;
         if (SettingsService.Current.Theme == "dark") AppServices.ApplyTheme("dark");

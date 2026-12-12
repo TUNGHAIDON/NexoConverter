@@ -16,7 +16,10 @@ public static class PixelIcons
 
     private static readonly Dictionary<string, ImageSource> Cache = new();
 
-    public static ImageSource? ForFeature(ConvertFeature f) => Get(f switch
+    /// <summary>The Minecraft texture when <see cref="GameIcons"/> has one, else the app's own pixel icon.</summary>
+    public static ImageSource? Pick(string name) => GameIcons.Get(name) ?? Get(name);
+
+    public static ImageSource? ForFeature(ConvertFeature f) => Pick(f switch
     {
         ConvertFeature.Settings => "settings",
         ConvertFeature.ResourcePack => "block",
@@ -33,7 +36,7 @@ public static class PixelIcons
         _ => "block",
     });
 
-    public static ImageSource? ForCategory(CategoryKind k) => Get(k switch
+    public static ImageSource? ForCategory(CategoryKind k) => Pick(k switch
     {
         CategoryKind.Items => "sword",
         CategoryKind.Glyphs => "glyph",
