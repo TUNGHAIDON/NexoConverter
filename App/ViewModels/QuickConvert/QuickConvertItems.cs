@@ -1,0 +1,190 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
+using NexoConverter.App.Controls;
+using NexoConverter.App.Mvvm;
+using NexoConverter.App.Services;
+using NexoConverter.Core;
+
+namespace NexoConverter.App.ViewModels;
+
+/// <summary>Shared selection state of one (root, relative path); categories referencing the same file share it.</summary>
+public sealed class SelectionNode : ObservableObject
+{
+    public required PluginRoot Root { get; init; }
+    public required string RelPath { get; init; }
+    private bool _checked = true;
+    public bool IsChecked { get => _checked; set { if (Set(ref _checked, value)) Changed?.Invoke(); } }
+    public event Action? Changed;
+}
+
+/// <summary>A path shown in the scan result, with where it really is (for the "open in Explorer" buttons).</summary>
+public sealed class PathRef
+{
+    /// <summary>Folder or file to reveal (the .zip when the path is inside one).</summary>
+    public required string Target { get; init; }
+    public bool InZip { get; init; }
+    /// <summary>Full path for the tooltip ("C:\packs\a.zip › inner/folder" for paths inside a zip).</summary>
+    public required string Tip { get; init; }
+}
+
+/// <summary>Detected plugin root (or skipped duplicate) shown as a chip in the hero card.</summary>
+public sealed class PluginChipVm
+{
+    public required string Label { get; init; }
+    public PathRef? Path { get; init; }
+    public bool Skipped { get; init; }
+}
+
+/// <summary>One converter feature switch of the options panel (grouped like docs.nexomc.com/configuration).</summary>
+public sealed class FeatureVm : ObservableObject
+{
+    public ConvertFeature Feature { get; }
+    public string Icon { get; }
+    public string DocUrl { get; }
+    public event Action<FeatureVm>? Changed;
+
+    public FeatureVm(ConvertFeature f, string icon, string doc) { Feature = f; Icon = icon; DocUrl = doc; }
+
+    public string Title => Loc.T("F." + Feature);
+    public string Description => Loc.T("F." + Feature + ".Sub");
+    public string DocTip => Loc.F("F.Docs", DocUrl);
+    public bool HasDoc => DocUrl.Length > 0;
+
+    private bool _on = true;
+    public bool IsOn { get => _on; set { if (Set(ref _on, value)) Changed?.Invoke(this); } }
+    internal void SetSilently(bool on) { _on = on; OnPropertyChanged(nameof(IsOn)); }
+
+    private bool _available = true;
+    /// <summary>False when a feature it depends on is off (e.g. music discs need items and sounds).</summary>
+    public bool IsAvailable { get => _available; set { if (Set(ref _available, value)) OnPropertyChanged(nameof(Note)); } }
+
+    private bool? _present;
+    /// <summary>After a scan: whether the input has this kind of content (null = not scanned / unknown).</summary>
+    public bool? Present { get => _present; set { if (Set(ref _present, value)) { OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(HasNote)); } } }
+
+    public string? DependsKey { get; set; }
+    public string Note => !IsAvailable && DependsKey != null ? Loc.T(DependsKey) : Present == false ? Loc.T("F.NotInSource") : "";
+    public bool HasNote => Note.Length > 0;
+    internal void RaiseTexts() { RaiseAll(); }
+}
+
+public sealed class FeatureGroupVm
+{
+    public required string TitleKey { get; init; }
+    public string Title => Loc.T(TitleKey);
+    public List<FeatureVm> Features { get; } = new();
+}
+
+public sealed class EntryVm : ObservableObject
+{
+    public required ScanEntry Entry { get; init; }
+    public required SelectionNode Node { get; init; }
+    public required CategoryKind Kind { get; init; }
+    public PathRef? Path { get; init; }
+    public string? PathTip => Path?.Tip;
+    public EntryVm() { }
+    public void Hook() => Node.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsChecked));
+    public bool IsChecked { get => Node.IsChecked; set => Node.IsChecked = value; }
+    public string Label => Entry.Label;
+    public string CountText => CategoryVm.FormatCount(Kind, Entry.Count, Entry.CountIsFiles) + (Entry.CountIsFiles ? " · " + AppServices.FormatBytes(Entry.Bytes) : "");
+    public bool HasError => Entry.Error != null;
+    public string? ErrorTip => Entry.Error == null ? null : Loc.F("Q.BrokenTip", Entry.Error);
+}
+
+public sealed class CategoryVm : ObservableObject, ISegment
+{
+    public CategoryKind Kind { get; }
+    public ObservableCollection<EntryVm> Entries { get; } = new();
+    public Brush Color { get; }
+    public string Icon { get; }
+    /// <summary>Has its own ConvertOptions flag (otherwise informational, part of Items).</summary>
+    public bool HasFlag => Kind is not (CategoryKind.Armor or CategoryKind.Furniture);
+    public event Action? Changed;
+
+    public CategoryVm(CategoryKind kind)
+    {
+        Kind = kind;
+        (Icon, var c) = kind switch
+        {
+            CategoryKind.Items => ("", "#F59E0B"),
+            CategoryKind.Glyphs => ("", "#8B5CF6"),
+            CategoryKind.Recipes => ("", "#06B6D4"),
+            CategoryKind.ResourcePack => ("", "#EC4899"),
+            CategoryKind.Settings => ("", "#3B82F6"),
+            CategoryKind.Armor => ("", "#10B981"),
+            _ => ("", "#F97316"),
+        };
+        var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(c));
+        b.Freeze();
+        Color = b;
+    }
+
+    private FeatureVm? _feature;
+    /// <summary>The options-panel switch this category's checkbox mirrors (Items, Glyphs, Recipes, ResourcePack, Settings).</summary>
+    public FeatureVm? Feature
+    {
+        get => _feature;
+        set
+        {
+            if (_feature != null) _feature.PropertyChanged -= OnFeatureChanged;
+            _feature = value;
+            if (_feature != null) _feature.PropertyChanged += OnFeatureChanged;
+        }
+    }
+    private void OnFeatureChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(FeatureVm.IsOn)) return;
+        OnPropertyChanged(nameof(IsChecked)); OnPropertyChanged(nameof(IsActive));
+        Changed?.Invoke();
+    }
+
+    private bool _checked = true;
+    public bool IsChecked
+    {
+        get => _feature?.IsOn ?? _checked;
+        set
+        {
+            if (_feature != null) { _feature.IsOn = value; return; }
+            if (Set(ref _checked, value)) { Changed?.Invoke(); OnPropertyChanged(nameof(IsActive)); }
+        }
+    }
+    public bool IsActive => !HasFlag || IsChecked;
+
+    private bool _expanded;
+    public event Action<CategoryVm>? ExpandedChanged;
+    public bool IsExpanded { get => _expanded; set { if (Set(ref _expanded, value)) ExpandedChanged?.Invoke(this); } }
+
+    public string Title => Loc.T("Cat." + Kind);
+    public int Count => Entries.Sum(e => e.Entry.Count);
+    public int SelectedCount => Entries.Where(e => e.IsChecked).Sum(e => e.Entry.Count);
+    public int Files => Entries.Sum(e => e.Entry.Files);
+    public long Bytes => Entries.Sum(e => e.Entry.Bytes);
+    public int Broken => Entries.Count(e => e.HasError);
+    public double Weight => Math.Max(1, Files);
+    public string CountText
+    {
+        get
+        {
+            bool files = Kind == CategoryKind.ResourcePack;
+            int n = Entries.Where(e => e.IsChecked).Sum(e => e.Entry.Count);
+            var s = FormatCount(Kind, n, files);
+            if (files) s = AppServices.FormatBytes(Entries.Where(e => e.IsChecked).Sum(e => e.Entry.Bytes)) + " · " + s;
+            return s;
+        }
+    }
+    public string SubText => (HasFlag ? "" : Loc.T("Q.PartOfItems") + " · ") + Loc.F("Q.CountFiles", Entries.Count);
+    public string BrokenText => Loc.F("Q.Broken", Broken);
+
+    public static string FormatCount(CategoryKind k, int n, bool files) =>
+        files ? Loc.F("Q.CountFiles", n) : k == CategoryKind.Items || k == CategoryKind.Furniture ? Loc.F("Q.CountItems", n) : Loc.F("Q.CountEntries", n);
+
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(CountText));
+        OnPropertyChanged(nameof(SelectedCount));
+    }
+}

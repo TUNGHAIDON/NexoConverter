@@ -1,0 +1,201 @@
+using System.IO;
+using System.Windows.Input;
+using Microsoft.Win32;
+using NexoConverter.App.Controls;
+using NexoConverter.App.Mvvm;
+using NexoConverter.App.Services;
+using NexoConverter.Core;
+
+namespace NexoConverter.App.ViewModels;
+
+/// <summary>The three option groups (content to convert, fixes &amp; cleanup, output) and the <see cref="ConvertOptions"/> they produce.</summary>
+public sealed class OptionsViewModel : ObservableObject
+{
+    private const string Docs = "https://docs.nexomc.com/configuration/";
+    private readonly Func<bool> _isRunning;
+    private readonly Dictionary<ConvertFeature, FeatureVm> _features = new();
+
+    /// <summary>Raised after every feature was switched at once (select all / defaults); the scan list refreshes its counts.</summary>
+    public event Action? FeaturesBulkChanged;
+
+    public OptionsViewModel(Func<bool> isRunning)
+    {
+        _isRunning = isRunning;
+        _output = SettingsService.Current.LastOutputDir ?? "";
+        FeatureGroups = BuildFeatures();
+        LoadDefaults();
+
+        PickOutputCommand = new RelayCommand(PickOutput, () => !_isRunning());
+        ToggleAllFeaturesCommand = new RelayCommand(() => SetAllFeatures(!AllFeaturesOn), () => !_isRunning());
+        OpenDocsCommand = new RelayCommand(p =>
+        {
+            if (p is FeatureVm { HasDoc: true } f)
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f.DocUrl) { UseShellExecute = true }); }
+                catch (Exception e) { AppServices.ReportError(e); }
+        });
+        Loc.LanguageChanged += () =>
+        {
+            foreach (var f in _features.Values) f.RaiseAll();
+            RaiseAll();
+        };
+    }
+
+    public ICommand PickOutputCommand { get; }
+    public ICommand ToggleAllFeaturesCommand { get; }
+    public ICommand OpenDocsCommand { get; }
+
+    // ------------------------------------------------------------------ content features (options panel)
+    public List<FeatureGroupVm> FeatureGroups { get; }
+    public FeatureVm FeatureOf(ConvertFeature f) => _features[f];
+
+    private List<FeatureGroupVm> BuildFeatures()
+    {
+        FeatureVm F(ConvertFeature f, string icon, string? doc, string? depends = null)
+        {
+            var vm = new FeatureVm(f, icon, doc == null ? "" : Docs + doc) { DependsKey = depends };
+            vm.Changed += OnFeatureChanged;
+            _features[f] = vm;
+            return vm;
+        }
+        var groups = new List<FeatureGroupVm>
+        {
+            new() { TitleKey = "FG.Core", Features = { F(ConvertFeature.Settings, "", "plugin-settings"), F(ConvertFeature.ResourcePack, "", "resourcepack") } },
+            new() { TitleKey = "FG.Items", Features = { F(ConvertFeature.Items, "", "items"), F(ConvertFeature.Recipes, "", null, "F.NeedsItems") } },
+            new() { TitleKey = "FG.Armor", Features =
+            {
+                F(ConvertFeature.PlayerArmor, "", "custom-armors", "F.NeedsItems"),
+                F(ConvertFeature.MobArmor, "", "custom-mob-armor-1.21.2+", "F.NeedsItems"),
+                F(ConvertFeature.Elytras, "", "custom-elytras-1.21.2+", "F.NeedsItems"),
+            } },
+            new() { TitleKey = "FG.Glyphs", Features = { F(ConvertFeature.Glyphs, "", "glyphs") } },
+            new() { TitleKey = "FG.Sounds", Features =
+            {
+                F(ConvertFeature.Sounds, "", "sounds"),
+                F(ConvertFeature.Paintings, "", "custom-paintings", "F.NeedsItems"),
+                F(ConvertFeature.MusicDiscs, "", "custom-music-discs", "F.NeedsItemsSounds"),
+            } },
+            new() { TitleKey = "FG.Dialogs", Features = { F(ConvertFeature.Dialogs, "", "dialogs") } },
+        };
+        var off = SettingsService.Current.Defaults.DisabledFeatures;
+        foreach (var f in _features.Values) f.SetSilently(!off.Contains(f.Feature.ToString()));
+        UpdateAvailability();
+        return groups;
+    }
+
+    private bool _featureSuspend;
+    private void OnFeatureChanged(FeatureVm f)
+    {
+        UpdateAvailability();
+        if (_featureSuspend) return;
+        SaveFeatures();
+        OnPropertyChanged(nameof(AllFeaturesOn));
+        OnPropertyChanged(nameof(AllFeaturesLabel));
+        OnPropertyChanged(nameof(FeaturesSummary));
+    }
+
+    private void SaveFeatures()
+    {
+        SettingsService.Current.Defaults.DisabledFeatures = _features.Values.Where(x => !x.IsOn).Select(x => x.Feature.ToString()).ToList();
+        SettingsService.Save();
+    }
+
+    private void UpdateAvailability()
+    {
+        bool items = _features.TryGetValue(ConvertFeature.Items, out var it) && it.IsOn;
+        bool sounds = _features.TryGetValue(ConvertFeature.Sounds, out var so) && so.IsOn;
+        foreach (var f in _features.Values)
+            f.IsAvailable = f.Feature switch
+            {
+                ConvertFeature.Recipes or ConvertFeature.PlayerArmor or ConvertFeature.MobArmor or ConvertFeature.Elytras or ConvertFeature.Paintings => items,
+                ConvertFeature.MusicDiscs => items && sounds,
+                _ => true,
+            };
+    }
+
+    public bool AllFeaturesOn => _features.Values.All(f => f.IsOn);
+    public string FeaturesSummary => Loc.F("F.Summary", _features.Values.Count(f => f.IsOn), _features.Count);
+    public string AllFeaturesLabel => Loc.T(AllFeaturesOn ? "F.SelectNone" : "F.SelectAll");
+
+    private void SetAllFeatures(bool on)
+    {
+        _featureSuspend = true;
+        foreach (var f in _features.Values) f.IsOn = on;
+        _featureSuspend = false;
+        UpdateAvailability();
+        SaveFeatures();
+        OnPropertyChanged(nameof(AllFeaturesOn)); OnPropertyChanged(nameof(AllFeaturesLabel)); OnPropertyChanged(nameof(FeaturesSummary));
+        FeaturesBulkChanged?.Invoke();
+    }
+
+    /// <summary>Forgets which features were found in the input (scan cleared).</summary>
+    public void ClearPresence()
+    {
+        foreach (var f in _features.Values) f.Present = null;
+    }
+
+    /// <summary>Marks which features were found in the scanned input.</summary>
+    public void ApplyPresence(ISet<ConvertFeature> present)
+    {
+        foreach (var f in _features.Values) f.Present = present.Contains(f.Feature);
+    }
+
+    // ------------------------------------------------------------------ fixes, cleanup and output
+    private bool _fix, _sanitize, _zip; private ConflictMode _conflict;
+    public bool FixKnownBugs { get => _fix; set => Set(ref _fix, value); }
+    public bool SanitizePack { get => _sanitize; set => Set(ref _sanitize, value); }
+    public bool ZipOutput { get => _zip; set => Set(ref _zip, value); }
+    public ConflictMode Conflict { get => _conflict; set => Set(ref _conflict, value); }
+    private bool _optionsOpen;
+    public bool OptionsOpen { get => _optionsOpen; set => Set(ref _optionsOpen, value); }
+
+    private string _output;
+    public string OutputDir
+    {
+        get => _output;
+        set { if (Set(ref _output, value)) { SettingsService.Current.LastOutputDir = value; SettingsService.Save(); } }
+    }
+
+    public void PickOutput()
+    {
+        var d = new OpenFolderDialog { Title = Loc.T("Q.Output") };
+        if (Directory.Exists(OutputDir)) d.InitialDirectory = OutputDir;
+        if (d.ShowDialog() == true) OutputDir = d.FolderName;
+    }
+
+    private void LoadDefaults()
+    {
+        var d = SettingsService.Current.Defaults;
+        FixKnownBugs = d.FixKnownBugs; SanitizePack = d.SanitizePack; ZipOutput = d.ZipOutput; Conflict = d.Conflict;
+    }
+
+    /// <summary>Back to the saved defaults; every content feature on (factory default).</summary>
+    public void RestoreDefaults()
+    {
+        LoadDefaults();
+        SetAllFeatures(true);
+    }
+
+    public ConvertOptions BuildOptions(ScanViewModel scan)
+    {
+        var o = new ConvertOptions
+        {
+            FixKnownBugs = FixKnownBugs,
+            SanitizePack = SanitizePack,
+            ZipOutput = ZipOutput,
+            Conflict = Conflict,
+            // only the fixups the target Nexo version's profile lists
+            Profile = NexoProfile.Active,
+        };
+        // the scan categories' checkboxes are the same switches as the options panel
+        foreach (var f in _features.Values) o[f.Feature] = f.IsOn;
+        // only exclude unchecked sub-entries of categories that are themselves enabled
+        foreach (var c in scan.Categories.Where(c => c.IsActive))
+            foreach (var e in c.Entries.Where(e => !e.IsChecked))
+            {
+                var root = Path.GetFullPath(e.Node.Root.Path);
+                if (!o.Excluded.TryGetValue(root, out var set)) o.Excluded[root] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                set.Add(e.Node.RelPath);
+            }
+        return o;
+    }
+}
