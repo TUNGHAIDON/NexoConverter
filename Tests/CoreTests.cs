@@ -90,4 +90,42 @@ public class DetectionTests
         var root = Assert.Single(s.Roots);
         Assert.Equal(converter, root.Converter.Name);
     }
+
+    [Fact]
+    public void A_contents_folder_picked_on_its_own_is_one_ItemsAdder_root_with_every_namespace()
+    {
+        var tmp = Path.Combine(Path.GetTempPath(), "nexoconv-test-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var contents = Path.Combine(tmp, "contents");
+            FileUtil.CopyRecursively(Path.Combine(TestPaths.Fixture("itemsadder"), "ItemsAdder", "contents"), contents);
+            // layouts real packs use that are not "configs/ + resourcepack/": yaml in an oddly named folder,
+            // assets/ directly in the namespace folder
+            var odd = Path.Combine(contents, "park_plus", "items_packs");
+            Directory.CreateDirectory(odd);
+            File.WriteAllText(Path.Combine(odd, "park.yml"), "info:\n  namespace: park_plus\nitems:\n  bench:\n    resource:\n      material: PAPER\n");
+            Directory.CreateDirectory(Path.Combine(contents, "park_plus", "resource_pack", "assets", "park_plus", "models"));
+            int expected = Directory.GetDirectories(contents).Length;
+
+            using var s = InputSession.Open(contents, Convert.AllConverters());
+            var root = Assert.Single(s.Roots);
+            Assert.Equal("ItemsAdder", root.Converter.Name);
+            Assert.Equal(expected, Directory.GetDirectories(Path.Combine(root.Path, "contents")).Length);
+        }
+        finally { try { Directory.Delete(tmp, true); } catch { } }
+    }
+}
+
+public class PackJsonTests
+{
+    [Fact]
+    public void Duplicate_keys_keep_the_last_value_and_never_throw_later()
+    {
+        // vanilla-style model with a repeated key (seen in a real pack's enchanting_table.json)
+        var node = PackJson.Parse("{ \"gui_light\": \"side\", /* c */ \"parent\": \"block/x\", \"gui_light\": \"front\", }");
+        var o = Assert.IsType<System.Text.Json.Nodes.JsonObject>(node);
+        Assert.Equal("front", (string?)o["gui_light"]);
+        Assert.Equal(2, o.Count);
+        Assert.Equal("{\"gui_light\":\"front\",\"parent\":\"block/x\"}", o.ToJsonString());
+    }
 }

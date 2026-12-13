@@ -288,8 +288,13 @@ public sealed class ScanViewModel : ObservableObject
         string name = d.Name;
         if (r.Name.Equals("ItemsAdder", StringComparison.OrdinalIgnoreCase))
         {
-            var ns = FileUtil.List(Path.Combine(r.Path, "contents")).Where(Directory.Exists).Count();
-            if (ns > 1) name += $" ({ns})";
+            var nsDirs = FileUtil.List(Path.Combine(r.Path, "contents")).Where(Directory.Exists).ToList();
+            // a loose namespace folder (wrapped in temp/loose/N/ItemsAdder): name it after itself, not the folder
+            // that held it, or every namespace of one contents/ folder gets the same label
+            bool loose = full.Contains("nexoconv-", StringComparison.OrdinalIgnoreCase)
+                         && Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(full)) ?? "").Equals("loose", StringComparison.OrdinalIgnoreCase);
+            if (loose && nsDirs.Count == 1) return Path.GetFileName(nsDirs[0]);
+            if (nsDirs.Count > 1) name += $" ({nsDirs.Count})";
         }
         return name;
     }

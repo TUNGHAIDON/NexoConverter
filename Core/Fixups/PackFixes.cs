@@ -31,7 +31,7 @@ public sealed class OverlayNamesFixup : IFixup
             var rel = FileUtil.Rel(packDir, meta);
             try
             {
-                var node = JsonNode.Parse(FileUtil.ReadText(meta), documentOptions: PackSanitizer.ReadOpts);
+                var node = PackJson.Parse(FileUtil.ReadText(meta), PackSanitizer.ReadOpts);
                 var entries = PackSanitizer.OverlayEntries(node).ToList();
                 if (entries.All(e => PackSanitizer.OverlayDirRx.IsMatch(e.Dir))) continue;
                 var used = new HashSet<string>(entries.Where(e => PackSanitizer.OverlayDirRx.IsMatch(e.Dir)).Select(e => e.Dir), StringComparer.OrdinalIgnoreCase);
@@ -143,7 +143,7 @@ public sealed class PackJsonFixup : IFixup
             var file = new PackJsonFile(f, FileUtil.Rel(packDir, f), PackSanitizer.OwnerNs(p), isModel ? PackJsonKind.Model : PackJsonKind.Font);
             try
             {
-                if (JsonNode.Parse(FileUtil.ReadText(f), documentOptions: PackSanitizer.ReadOpts) is not JsonObject o) continue;
+                if (PackJson.Parse(FileUtil.ReadText(f), PackSanitizer.ReadOpts) is not JsonObject o) continue;
                 bool changed = false;
                 foreach (var fix in fixes)
                     if (fix.Kind == file.Kind && fix.Apply(o, file, jctx)) changed = true;
@@ -333,7 +333,7 @@ public sealed class UnusedBrokenModelsFixup : IFixup
         foreach (var f in Directory.EnumerateFiles(packDir, "*.json", SearchOption.AllDirectories))
         {
             JsonNode? node;
-            try { node = JsonNode.Parse(FileUtil.ReadText(f), documentOptions: PackSanitizer.ReadOpts); } catch { continue; }
+            try { node = PackJson.Parse(FileUtil.ReadText(f), PackSanitizer.ReadOpts); } catch { continue; }
             var p = f.Replace('\\', '/');
             int mi = p.IndexOf("/models/", StringComparison.Ordinal);
             if (mi > 0 && node is JsonObject mo)

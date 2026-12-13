@@ -150,6 +150,9 @@ public sealed class InputSession : IDisposable
         ctx.Ct.ThrowIfCancellationRequested();
         foreach (var c in cands)
             if (c.Detect(dir)) { found.Add(new PluginRoot(dir, c) { Origin = ctx.Origin }); return; }
+        // an ItemsAdder contents/ folder picked on its own (its plugin folder was not part of the input): keep it
+        // whole, like ItemsAdder loads it, instead of guessing which subfolders are namespaces
+        if (looseNs != null && IsIaContentsDir(dir)) { looseNs.Add(dir); return; }
         if (looseNs != null && IsIaNamespaceDir(dir)) { looseNs.Add(dir); return; }
         if (depth >= MaxSearchDepth) return;
         foreach (var child in FileUtil.List(dir))
@@ -204,6 +207,14 @@ public sealed class InputSession : IDisposable
         return hasPack && (hasCfgDir || HasIaYaml(dir, SearchOption.TopDirectoryOnly));
     }
 
+    /// <summary>A folder named "contents" holding at least one ItemsAdder namespace (IA config YAML somewhere in a subfolder).</summary>
+    public static bool IsIaContentsDir(string dir)
+    {
+        if (!Directory.Exists(dir) || !System.IO.Path.GetFileName(dir).Equals("contents", StringComparison.OrdinalIgnoreCase)) return false;
+        try { return Directory.EnumerateDirectories(dir).Any(d => IsIaNamespaceDir(d) || HasIaYaml(d)); }
+        catch { return false; }
+    }
+
     private static readonly HashSet<string> KnownSetupDirs = new(StringComparer.OrdinalIgnoreCase)
     { "ItemsAdder", "Oraxen", "Nexo", "contents", "HMCCosmetics", "CosmeticsCore", "MagicCosmetics", "MMOItems", "ModelEngine", "MythicMobs" };
 
@@ -229,10 +240,11 @@ public sealed class InputSession : IDisposable
     }
 
     /// <summary>
-    /// Copies loose namespace folders into temp/loose/ItemsAdder/contents/&lt;name&gt; so the normal ItemsAdder
-    /// converter can handle them. Namespaces already present inside a detected ItemsAdder root are skipped.
+    /// Copies loose namespace folders into temp/loose/N/ItemsAdder/contents/&lt;name&gt; (one synthetic root per
+    /// namespace, so duplicate detection works per pack) and a whole contents/ folder into
+    /// temp/loose/N/ItemsAdder/contents, so the normal ItemsAdder converter can handle them. Namespaces already
+    /// present inside a detected ItemsAdder root (or a whole contents/ folder) are skipped.
     /// </summary>
-    /// <summary>One synthetic root per namespace, so duplicate detection works per pack.</summary>
     private static List<string> WrapLooseNamespaces(List<string> nsDirs, List<PluginRoot> roots, string temp,
         Dictionary<string, (string Real, bool InZip)> map, CancellationToken ct)
     {
@@ -245,16 +257,19 @@ public sealed class InputSession : IDisposable
                 foreach (var d in Directory.EnumerateDirectories(c)) known.Add(System.IO.Path.GetFileName(d));
         }
         int n = 0;
-        foreach (var ns in nsDirs)
+        // whole contents/ folders first, so a loose copy of one of their namespaces is skipped
+        foreach (var ns in nsDirs.OrderBy(d => IsIaContentsDir(d) ? 0 : 1))
         {
             var name = System.IO.Path.GetFileName(ns);
-            if (known.Contains(name)) continue;
+            bool whole = IsIaContentsDir(ns);
+            if (!whole && known.Contains(name)) continue;
             var root = System.IO.Path.Combine(temp, "loose", (++n).ToString(), "ItemsAdder");
-            var copy = System.IO.Path.Combine(root, "contents", name);
+            var copy = whole ? System.IO.Path.Combine(root, "contents") : System.IO.Path.Combine(root, "contents", name);
             FileUtil.CopyRecursively(ns, copy, ct: ct);
             map[copy] = (ns, false);
             map[root] = (System.IO.Path.GetDirectoryName(ns) ?? ns, false);
-            known.Add(name);
+            if (whole) foreach (var d in Directory.EnumerateDirectories(ns)) known.Add(System.IO.Path.GetFileName(d));
+            else known.Add(name);
             result.Add(root);
         }
         return result;

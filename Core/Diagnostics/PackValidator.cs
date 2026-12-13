@@ -124,7 +124,7 @@ public static class PackValidator
                     ct.ThrowIfCancellationRequested();
                     report.ModelsChecked++;
                     JsonNode? node;
-                    try { node = JsonNode.Parse(FileUtil.ReadText(f), documentOptions: JOpts); }
+                    try { node = PackJson.Parse(FileUtil.ReadText(f), JOpts); }
                     catch (Exception e) { Add(ValidationRules.JsonInvalid, f, null, e.Message); continue; }
                     if (node is not JsonObject o) { Add(ValidationRules.JsonNotObject, f, null); continue; }
 
@@ -174,7 +174,7 @@ public static class PackValidator
                 // 1.21.4+ item model definitions reference models via "model" strings
                 foreach (var f in SafeFiles(Path.Combine(nsDir, "items"), "*.json"))
                 {
-                    try { CollectModelStrings(JsonNode.Parse(FileUtil.ReadText(f), documentOptions: JOpts), referencedModels); }
+                    try { CollectModelStrings(PackJson.Parse(FileUtil.ReadText(f), JOpts), referencedModels); }
                     catch (Exception e) { Add(ValidationRules.JsonInvalid, f, null, e.Message); }
                 }
             }
@@ -186,7 +186,7 @@ public static class PackValidator
         {
             try
             {
-                foreach (var (_, dir) in PackSanitizer.OverlayEntries(JsonNode.Parse(FileUtil.ReadText(meta), documentOptions: JOpts)))
+                foreach (var (_, dir) in PackSanitizer.OverlayEntries(PackJson.Parse(FileUtil.ReadText(meta), JOpts)))
                     if (!PackSanitizer.OverlayDirRx.IsMatch(dir))
                         Add(ValidationRules.OverlayName, meta, Path.GetDirectoryName(meta), dir);
             }

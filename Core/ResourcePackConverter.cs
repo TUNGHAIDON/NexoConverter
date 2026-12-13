@@ -312,8 +312,7 @@ public sealed class ResourcePackConverter : IConverter
     {
         try
         {
-            return JsonNode.Parse(File.ReadAllText(f), documentOptions: new JsonDocumentOptions
-            { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            return PackJson.Parse(File.ReadAllText(f));
         }
         catch { return null; }
     }

@@ -29,8 +29,8 @@ public static class PackJsonMerge
         JsonObject? existing, incoming;
         try
         {
-            existing = JsonNode.Parse(File.ReadAllText(existingFile), documentOptions: opts) as JsonObject;
-            incoming = JsonNode.Parse(File.ReadAllText(incomingFile), documentOptions: opts) as JsonObject;
+            existing = PackJson.Parse(File.ReadAllText(existingFile), opts) as JsonObject;
+            incoming = PackJson.Parse(File.ReadAllText(incomingFile), opts) as JsonObject;
         }
         catch (Exception) { return -1; }
         if (existing == null || incoming == null) return -1;
