@@ -112,11 +112,10 @@ public sealed class UpdateViewModel : ObservableObject
 
     private bool Busy => _main.Quick.IsRunning || _main.Push.IsUploading;
 
-    /// <summary>Startup: background check when enabled and the last check is older than 6 hours.</summary>
+    /// <summary>Startup: background check on every launch when enabled; a newer version opens the update dialog.</summary>
     public void StartupCheck()
     {
         if (!S.AutoCheckUpdates) return;
-        if (S.LastUpdateCheck is { } last && DateTime.Now - last < TimeSpan.FromHours(6)) return;
         _ = CheckAsync(silent: true);
     }
 
@@ -137,9 +136,9 @@ public sealed class UpdateViewModel : ObservableObject
             _body = info.Body;
             BuildNotes();
             IsAvailable = true;
-            // show the summary once per start (unless an update is installed silently)
-            if (!S.AutoInstallUpdates && !Busy) IsDialogOpen = true;
-            SetStatus("Upd.Available", NewVersion);
+            // announce the new version once per start; with auto-download on, the dialog shows the download progress
+            // and then "Restart to update"
+            if (!Busy) IsDialogOpen = true;            SetStatus("Upd.Available", NewVersion);
             UpdateService.Log($"update available: {info.Tag} (asset {info.AssetName ?? "none"})");
             if (S.AutoInstallUpdates && !IsReady) _ = DownloadAsync(silent: true);
         }

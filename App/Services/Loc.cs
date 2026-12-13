@@ -509,7 +509,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Upd.Restart"] = ("Khởi động lại để cập nhật", "Restart to update"),
         ["Upd.Notes"] = ("Xem ghi chú phát hành", "View release notes"),
         ["Upd.AutoCheck"] = ("Tự động kiểm tra cập nhật", "Check for updates automatically"),
-        ["Upd.AutoCheckSub"] = ("Kiểm tra GitHub Releases khi mở app (tối đa 6 giờ một lần)", "Checks GitHub Releases at startup (at most every 6 hours)"),
+        ["Upd.AutoCheckSub"] = ("Kiểm tra GitHub Releases mỗi lần mở app, có bản mới thì hiện thông báo", "Checks GitHub Releases every time the app starts and shows a notice when a new version is out"),
         ["Upd.AutoInstall"] = ("Tự động tải bản cập nhật", "Download updates automatically"),
         ["Upd.AutoInstallSub"] = ("Tải sẵn bản mới ở chế độ nền, sau đó chỉ cần bấm \"Khởi động lại để cập nhật\"", "Downloads new versions in the background, then just click \"Restart to update\""),
         ["Upd.Busy"] = ("Đang chuyển đổi hoặc tải lên server — đợi xong rồi hãy cập nhật.", "A conversion or upload is running — wait for it to finish before updating."),
