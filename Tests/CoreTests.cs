@@ -97,7 +97,8 @@ public class DetectionTests
         var tmp = Path.Combine(Path.GetTempPath(), "nexoconv-test-" + Guid.NewGuid().ToString("N")[..8]);
         try
         {
-            var contents = Path.Combine(tmp, "contents");
+            var plugin = Path.Combine(tmp, "ItemsAdder");
+            var contents = Path.Combine(plugin, "contents");
             FileUtil.CopyRecursively(Path.Combine(TestPaths.Fixture("itemsadder"), "ItemsAdder", "contents"), contents);
             // layouts real packs use that are not "configs/ + resourcepack/": yaml in an oddly named folder,
             // assets/ directly in the namespace folder
@@ -111,6 +112,18 @@ public class DetectionTests
             var root = Assert.Single(s.Roots);
             Assert.Equal("ItemsAdder", root.Converter.Name);
             Assert.Equal(expected, Directory.GetDirectories(Path.Combine(root.Path, "contents")).Length);
+
+            // the app's notice: contents/ picked without its ItemsAdder folder (which has no glyph cache yet)
+            var c = Assert.Single(s.ContentsOnly);
+            Assert.Equal(plugin, c.PluginFolder);
+            Assert.False(c.HasGlyphCache);
+            Directory.CreateDirectory(Path.Combine(plugin, "storage"));
+            File.WriteAllText(Path.Combine(plugin, "storage", "font_images_unicode_cache.yml"), "x: 1\n");
+            using var s2 = InputSession.Open(contents, Convert.AllConverters());
+            Assert.True(Assert.Single(s2.ContentsOnly).HasGlyphCache);
+            // the whole ItemsAdder folder: no notice
+            using var whole = InputSession.Open(plugin, Convert.AllConverters());
+            Assert.Empty(whole.ContentsOnly);
         }
         finally { try { Directory.Delete(tmp, true); } catch { } }
     }

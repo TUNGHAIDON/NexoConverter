@@ -217,9 +217,19 @@ public sealed class ScanViewModel : ObservableObject
             {
                 var g = PluginGroups.FirstOrDefault(x => x.Kind.Equals(r.Name, StringComparison.OrdinalIgnoreCase));
                 if (g == null) PluginGroups.Add(g = new PluginGroupVm { Kind = r.Name });
-                g.Members.Add(new PluginChipVm { Label = PluginLabel(r), Path = MakeRef(r.Path) });
+                // an ItemsAdder setup with several packs: one chip per pack folder in contents/, not one chip
+                // with the name of the server folder that holds them all
+                var packs = r.Name.Equals("ItemsAdder", StringComparison.OrdinalIgnoreCase)
+                    ? FileUtil.List(Path.Combine(r.Path, "contents")).Where(Directory.Exists).ToList()
+                    : new List<string>();
+                if (packs.Count > 1)
+                    foreach (var p in packs)
+                        g.Members.Add(new PluginChipVm { Label = Path.GetFileName(p), Path = MakeRef(p) });
+                else
+                    g.Members.Add(new PluginChipVm { Label = PluginLabel(r), Path = MakeRef(r.Path) });
                 g.RaiseCount();
             }
+            SetContentsNotice(session);
             foreach (var s in session.SkippedRoots)
                 SkippedPlugins.Add(new PluginChipVm { Label = Loc.F("Q.SkippedRoot", s.Root.Name, s.KeptInstead.Name), Path = MakeRef(s.Root.Path), Skipped = true });
             OnPropertyChanged(nameof(SkippedText)); OnPropertyChanged(nameof(HasSkipped));
@@ -262,6 +272,7 @@ public sealed class ScanViewModel : ObservableObject
     {
         PluginGroups.Clear();
         SkippedPlugins.Clear();
+        SetContentsNotice(null);
         _allCategories = new List<CategoryVm>();
         OnPropertyChanged(nameof(SkippedText)); OnPropertyChanged(nameof(HasSkipped));
         Categories.Clear();
@@ -294,9 +305,32 @@ public sealed class ScanViewModel : ObservableObject
             bool loose = full.Contains("nexoconv-", StringComparison.OrdinalIgnoreCase)
                          && Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(full)) ?? "").Equals("loose", StringComparison.OrdinalIgnoreCase);
             if (loose && nsDirs.Count == 1) return Path.GetFileName(nsDirs[0]);
-            if (nsDirs.Count > 1) name += $" ({nsDirs.Count})";
         }
         return name;
+    }
+
+    // ------------------------------------------------------------------ "only contents/ was picked" notice
+    private string? _contentsNotice;
+    /// <summary>Shown when an ItemsAdder contents/ folder was scanned without its plugin folder (glyph characters are in storage/).</summary>
+    public string? ContentsNotice { get => _contentsNotice; private set { if (Set(ref _contentsNotice, value)) OnPropertyChanged(nameof(HasContentsNotice)); } }
+    public bool HasContentsNotice => !string.IsNullOrEmpty(ContentsNotice);
+    private string? _pluginFolder;
+    /// <summary>The ItemsAdder folder to scan instead (null: none found, the notice has no button).</summary>
+    public bool CanScanPluginFolder => _pluginFolder != null;
+    public string ScanPluginFolderLabel => Loc.F("Q.ScanPluginFolder", Path.GetFileName(_pluginFolder ?? "ItemsAdder"));
+    public ICommand ScanPluginFolderCommand => _scanPluginFolder ??= new AsyncCommand(
+        () => _pluginFolder != null ? OpenInputAsync(_pluginFolder) : Task.CompletedTask, () => !IsBusy && _pluginFolder != null);
+    private ICommand? _scanPluginFolder;
+
+    private void SetContentsNotice(InputSession? session)
+    {
+        var c = session?.ContentsOnly.FirstOrDefault();
+        _pluginFolder = c?.PluginFolder;
+        OnPropertyChanged(nameof(CanScanPluginFolder)); OnPropertyChanged(nameof(ScanPluginFolderLabel));
+        ContentsNotice = c == null ? null
+            : c.PluginFolder == null ? Loc.T("Q.ContentsOnly.NoPlugin")
+            : c.HasGlyphCache ? Loc.F("Q.ContentsOnly.Cache", Path.GetFileName(c.PluginFolder))
+            : Loc.F("Q.ContentsOnly", Path.GetFileName(c.PluginFolder));
     }
 
     private void ApplyScan(ScanResult scan)

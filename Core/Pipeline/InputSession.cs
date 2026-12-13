@@ -8,6 +8,9 @@ public sealed record PluginRoot(string Path, IConverter Converter)
     public string? Origin { get; init; }
 }
 
+/// <summary>A contents/ folder scanned on its own. <paramref name="PluginFolder"/>: the ItemsAdder folder holding it (null
+/// if none or inside a zip); <paramref name="HasGlyphCache"/>: that folder has storage/font_images_unicode_cache.yml.</summary>
+public sealed record ContentsOnlyInput(string Contents, string? PluginFolder, bool HasGlyphCache);
 
 /// <summary>
 /// An opened input (folder or .zip). Zips are extracted once into a temp folder so the UI can scan and then
@@ -27,6 +30,9 @@ public sealed class InputSession : IDisposable
     public IReadOnlyList<SkippedRoot> SkippedRoots { get; private init; } = Array.Empty<SkippedRoot>();
     /// <summary>When nothing convertible was found: other plugin folders / file kinds seen in the input (MMOItems, ModelEngine, .bbmodel ...).</summary>
     public IReadOnlyList<string> Unsupported { get; private init; } = Array.Empty<string>();
+    /// <summary>ItemsAdder contents/ folders scanned without their plugin folder. The glyph characters ItemsAdder
+    /// assigned are kept in ItemsAdder/storage next to it, so glyphs get new characters unless that folder is picked.</summary>
+    public IReadOnlyList<ContentsOnlyInput> ContentsOnly { get; private set; } = Array.Empty<ContentsOnlyInput>();
 
     private static readonly string[] KnownOtherPlugins =
     { "MMOItems", "ModelEngine", "MythicMobs", "MythicLib", "MMOCore", "MCCosmetics", "HMCCosmetics", "CosmeticsCore",
@@ -84,7 +90,21 @@ public sealed class InputSession : IDisposable
             var skipped = RootDeduper.Deduplicate(roots, preferSource);
             var unsupported = roots.Count == 0 ? FindUnsupported(src) : new List<string>();
             ct.ThrowIfCancellationRequested();
-            return new InputSession(input, src, roots, temp) { SkippedRoots = skipped, Unsupported = unsupported, _realMap = map };
+            var session = new InputSession(input, src, roots, temp) { SkippedRoots = skipped, Unsupported = unsupported, _realMap = map };
+            if (ia != null)
+            {
+                var contentsOnly = new List<ContentsOnlyInput>();
+                foreach (var d in looseNs.Where(IsIaContentsDir))
+                {
+                    var (real, inZip, _) = session.ResolveReal(d);
+                    var parent = inZip ? null : System.IO.Path.GetDirectoryName(real);
+                    if (parent != null && !ia.Detect(parent)) parent = null;
+                    bool cache = parent != null && File.Exists(System.IO.Path.Combine(parent, "storage", "font_images_unicode_cache.yml"));
+                    contentsOnly.Add(new ContentsOnlyInput(real, parent, cache));
+                }
+                session.ContentsOnly = contentsOnly;
+            }
+            return session;
         }
         catch
         {

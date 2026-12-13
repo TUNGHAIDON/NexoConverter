@@ -66,6 +66,11 @@ public sealed class QuickConvertViewModel : ObservableObject
     public bool HasSkipped => Scan.HasSkipped;
     public string SkippedText => Scan.SkippedText;
     public bool ShowSkipped { get => Scan.ShowSkipped; set => Scan.ShowSkipped = value; }
+    public string? ContentsNotice => Scan.ContentsNotice;
+    public bool HasContentsNotice => Scan.HasContentsNotice;
+    public bool CanScanPluginFolder => Scan.CanScanPluginFolder;
+    public string ScanPluginFolderLabel => Scan.ScanPluginFolderLabel;
+    public ICommand ScanPluginFolderCommand => Scan.ScanPluginFolderCommand;
     public bool ScanCollapsed { get => Scan.ScanCollapsed; set => Scan.ScanCollapsed = value; }
     public bool ScanExpanded { get => Scan.ScanExpanded; set => Scan.ScanExpanded = value; }
     public bool ShowCategories => Scan.ShowCategories;
