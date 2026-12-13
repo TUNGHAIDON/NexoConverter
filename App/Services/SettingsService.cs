@@ -11,6 +11,7 @@ public sealed class DefaultOptions
     public bool SanitizePack { get; set; } = true;
     public bool ZipOutput { get; set; }
     public ConflictMode Conflict { get; set; } = ConflictMode.Skip;
+    public PlainPackMode PlainPack { get; set; } = PlainPackMode.ItemsAdder;
     /// <summary>Content features switched off (ConvertFeature names); empty = everything is converted.</summary>
     public List<string> DisabledFeatures { get; set; } = new();
 }

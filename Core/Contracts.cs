@@ -39,6 +39,16 @@ public sealed class ConsoleLog : ILog
 /// <para>Rename: config YAML is saved as name_1.yml, name_2.yml ...; identical files are skipped; pack assets are kept.</para>
 public enum ConflictMode { Skip, Overwrite, Rename }
 
+/// <summary>How a plain resource pack (no plugin configs) is brought into Nexo.</summary>
+public enum PlainPackMode
+{
+    /// <summary>Treated as an ItemsAdder namespace and converted like one: items/itemsadder/&lt;pack&gt;/ (one item per
+    /// custom model, same material + custom_model_data) and pack/external_packs/ItemsAdder/assets.</summary>
+    ItemsAdder,
+    /// <summary>Copied unchanged (CMD overrides included) to pack/external_packs/&lt;pack&gt;; no Nexo items.</summary>
+    External,
+}
+
 /// <summary>User-selectable options (Nexo's converter.yml flags plus app extras).</summary>
 public sealed class ConvertOptions
 {
@@ -73,6 +83,8 @@ public sealed class ConvertOptions
     /// converted. The pack assets of ItemsAdder/Oraxen items are not affected (see <see cref="ConvertResourcePack"/>).
     /// </summary>
     public bool ConvertPlainPacks { get; set; } = true;
+    /// <summary>How plain resource packs are converted (see <see cref="PlainPackMode"/>).</summary>
+    public PlainPackMode PlainPackMode { get; set; } = PlainPackMode.ItemsAdder;
 
     /// <summary>Reads / writes the flag of one content feature.</summary>
     public bool this[ConvertFeature f]

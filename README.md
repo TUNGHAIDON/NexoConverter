@@ -14,6 +14,7 @@ Tác giả / Author: **Tùng Hài Dón** — [youtube.com/@TungHaiDon](https://w
 
 ### Ứng dụng làm gì
 - Đọc thư mục hoặc file .zip chứa cấu hình ItemsAdder, Oraxen hoặc resource pack và xuất ra thư mục Nexo: item, glyph, công thức chế tạo, resource pack, cài đặt.
+- Resource pack thuần (không kèm plugin) chọn được 2 kiểu: **dạng ItemsAdder** (vào `items/itemsadder/<pack>` + `pack/external_packs/ItemsAdder`, giữ custom_model_data) hoặc **gói bên thứ ba** (chép nguyên vào `pack/external_packs/<pack>`, không tạo item).
 - Dọn resource pack (bỏ file không dùng, sửa lỗi đã biết), kiểm tra pack Nexo sau khi chuyển, lưu lịch sử chuyển đổi.
 - Đẩy kết quả lên server qua NixSCP, rồi đọc log server (`/logs/latest.log`) sau `/nexo reload all`: lỗi được chia thành do app tạo / file cũ cần xoá / không liên quan.
 - Trang **Tiện ích**: cài PackSquash (nén pack), LobFile (link tải pack) và Text Effects by Akis (hiệu ứng chữ) vào server qua NixSCP hoặc vào thư mục Nexo; chỉ sửa đúng khoá cần thiết trong `settings.yml` và lưu bản cũ trước khi sửa.
@@ -50,6 +51,7 @@ Xem phần [CLI usage](#cli-usage) bên dưới (giống nhau cho cả hai ngôn
 
 ### What it does
 - Reads a folder or .zip with ItemsAdder, Oraxen or resource-pack content and writes a Nexo folder: items, glyphs, recipes, resource pack and settings.
+- Plain resource packs (no plugin) can be converted **as ItemsAdder** (`items/itemsadder/<pack>` + `pack/external_packs/ItemsAdder`, custom_model_data kept) or as a **third-party pack** (copied unchanged to `pack/external_packs/<pack>`, no items).
 - Cleans the resource pack (drops unused files, fixes known bugs), validates the converted Nexo pack and keeps a conversion history.
 - Uploads the result through NixSCP, then reads the server log (`/logs/latest.log`) after `/nexo reload all` and sorts problems into made by the app / old files to delete / unrelated.
 - **Utilities** page: installs PackSquash (smaller pack), LobFile (pack download link) and Text Effects by Akis (animated text) on the server through NixSCP or into a Nexo folder; only the needed `settings.yml` keys are changed and the old file is saved first.
@@ -81,6 +83,7 @@ nexoconv <input folder|zip> <output folder> [options]
   --mode auto|oraxen|itemsadder   which source format to convert (default: auto)
   --prefer <name>                 preferred source when several are found (default: ItemsAdder)
   --no-items --no-glyphs --no-recipes --no-pack --no-settings
+  --plain-pack ia|external        plain resource packs: as ItemsAdder (default) or third-party pack
                                   skip a part of the conversion
   --literal                       convert literally: no known-bug fixes, no pack sanitizing
   --no-sanitize                   do not clean the resource pack

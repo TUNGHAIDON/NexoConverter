@@ -33,7 +33,7 @@ if (args.Length >= 1 && args[0] == "--reference")
         var rep = await ReferenceCheck.RunAsync(new ReferenceCheck.Options
         {
             Input = input, NexoJar = jarPath, ReferenceDir = work, EulaAccepted = true, AllowJavaDownload = dlJava,
-        }, new IConverter[] { new NexoPassthroughConverter(), new OraxenConverter(), new ItemsAdderConverter(), new ResourcePackConverter() },
+        }, new IConverter[] { new NexoPassthroughConverter(), new OraxenConverter(), new ItemsAdderConverter(), new ResourcePackConverter(new ItemsAdderConverter()) },
            new ConsoleLog(), CancellationToken.None);
         foreach (var s in rep.SkippedRoots) Console.WriteLine("skipped  " + s);
         foreach (var r in rep.Roots)
@@ -192,6 +192,7 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
           --no-music-discs   custom music discs (jukebox_playable items and sounds.yml entries)
           --no-dialogs       dialogs (dialogs/)
           --no-recipes       recipes (recipes/)
+          --plain-pack ia|external   plain resource packs: as an ItemsAdder namespace (default) or a third-party pack
         Fixes & output:
           --literal          reproduce Nexo's converter output exactly (no bug fixes, no sanitize)
           --no-fix           do not fix known Nexo converter bugs
@@ -249,6 +250,7 @@ for (int i = 2; i < args.Length; i++)
         case "--no-paintings": o.ConvertPaintings = false; break;
         case "--no-music-discs": case "--no-discs": o.ConvertMusicDiscs = false; break;
         case "--no-dialogs": o.ConvertDialogs = false; break;
+        case "--plain-pack": o.PlainPackMode = args[++i].ToLowerInvariant() is "external" or "third-party" ? PlainPackMode.External : PlainPackMode.ItemsAdder; break;
         case "--no-fix": o.FixKnownBugs = false; break;
         case "--literal": o.FixKnownBugs = false; o.SanitizePack = false; break;
         case "--no-sanitize": o.SanitizePack = false; break;
@@ -260,7 +262,7 @@ for (int i = 2; i < args.Length; i++)
         default: Console.Error.WriteLine("Unknown option " + args[i]); return 2;
     }
 }
-IConverter[] converters = { new NexoPassthroughConverter(), new OraxenConverter(), new ItemsAdderConverter(), new ResourcePackConverter() };
+IConverter[] converters = { new NexoPassthroughConverter(), new OraxenConverter(), new ItemsAdderConverter(), new ResourcePackConverter(new ItemsAdderConverter()) };
 try
 {
     using var session = InputSession.Open(args[0], converters, only, prefer);

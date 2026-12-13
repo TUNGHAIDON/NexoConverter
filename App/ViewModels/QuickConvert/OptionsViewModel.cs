@@ -148,18 +148,19 @@ public sealed class OptionsViewModel : ObservableObject
     }
 
     // ------------------------------------------------------------------ fixes, cleanup and output
-    private bool _fix, _sanitize, _zip; private ConflictMode _conflict;
+    private bool _fix, _sanitize, _zip; private ConflictMode _conflict; private PlainPackMode _plainPack;
     // remembered for the next start (the Settings page no longer has its own copy of these options)
     public bool FixKnownBugs { get => _fix; set { if (Set(ref _fix, value)) SaveDefaults(); } }
     public bool SanitizePack { get => _sanitize; set { if (Set(ref _sanitize, value)) SaveDefaults(); } }
     public bool ZipOutput { get => _zip; set { if (Set(ref _zip, value)) SaveDefaults(); } }
     public ConflictMode Conflict { get => _conflict; set { if (Set(ref _conflict, value)) SaveDefaults(); } }
+    public PlainPackMode PlainPack { get => _plainPack; set { if (Set(ref _plainPack, value)) SaveDefaults(); } }
     private bool _loadingDefaults;
     private void SaveDefaults()
     {
         if (_loadingDefaults) return;
         var d = SettingsService.Current.Defaults;
-        d.FixKnownBugs = _fix; d.SanitizePack = _sanitize; d.ZipOutput = _zip; d.Conflict = _conflict;
+        d.FixKnownBugs = _fix; d.SanitizePack = _sanitize; d.ZipOutput = _zip; d.Conflict = _conflict; d.PlainPack = _plainPack;
         SettingsService.Save();
     }
     private bool _optionsOpen;
@@ -183,14 +184,14 @@ public sealed class OptionsViewModel : ObservableObject
     {
         var d = SettingsService.Current.Defaults;
         _loadingDefaults = true;
-        FixKnownBugs = d.FixKnownBugs; SanitizePack = d.SanitizePack; ZipOutput = d.ZipOutput; Conflict = d.Conflict;
+        FixKnownBugs = d.FixKnownBugs; SanitizePack = d.SanitizePack; ZipOutput = d.ZipOutput; Conflict = d.Conflict; PlainPack = d.PlainPack;
         _loadingDefaults = false;
     }
 
     /// <summary>Factory defaults: fixes and cleanup on, no zip, skip existing files, every content feature on.</summary>
     public void RestoreDefaults()
     {
-        FixKnownBugs = true; SanitizePack = true; ZipOutput = false; Conflict = ConflictMode.Skip;
+        FixKnownBugs = true; SanitizePack = true; ZipOutput = false; Conflict = ConflictMode.Skip; PlainPack = PlainPackMode.ItemsAdder;
         SetAllFeatures(true);
     }
 
@@ -202,6 +203,7 @@ public sealed class OptionsViewModel : ObservableObject
             SanitizePack = SanitizePack,
             ZipOutput = ZipOutput,
             Conflict = Conflict,
+            PlainPackMode = PlainPack,
             // only the fixups the target Nexo version's profile lists
             Profile = NexoProfile.Active,
         };

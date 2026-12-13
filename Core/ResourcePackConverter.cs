@@ -6,19 +6,29 @@ namespace NexoConverter.Core;
 
 /// <summary>
 /// A plain Minecraft resource pack (assets/&lt;ns&gt;/models, textures ...) without ItemsAdder/Oraxen configs, as
-/// shipped by MMOItems / ModelEngine / cosmetics packs. The pack is copied to pack/external_packs/&lt;Pack&gt; and a
-/// Nexo item is generated for every custom model:
+/// shipped by MMOItems / ModelEngine / cosmetics packs. Two modes (<see cref="ConvertOptions.PlainPackMode"/>):
 /// <list type="bullet">
-/// <item>vanilla override files (assets/minecraft/models/item/&lt;material&gt;.json with custom_model_data predicates):
-///   one item per override, same material and same custom_model_data, so plugins that refer to the CMD
-///   (MMOItems "custom-model-data: 10001") keep working. The override file itself is not copied, Nexo regenerates it.</item>
-/// <item>1.21.4+ item definitions (assets/&lt;ns&gt;/items/&lt;id&gt;.json): one item using the model it points to.</item>
-/// <item>models nothing else uses (not a parent, not in an override) outside minecraft/models/item|block: one PAPER item each.</item>
+/// <item><see cref="PlainPackMode.ItemsAdder"/>: the pack becomes an ItemsAdder namespace (contents/&lt;pack&gt;/configs +
+///   resourcepack) and runs through the ItemsAdder converter, so the output is the same as for an IA pack:
+///   items/itemsadder/&lt;pack&gt;/&lt;pack&gt;.yml and pack/external_packs/ItemsAdder/assets. One item per custom model:
+///   <list type="bullet">
+///   <item>vanilla override files (assets/minecraft/models/item/&lt;material&gt;.json with custom_model_data predicates):
+///     same material and same custom_model_data (resource.model_id), so plugins that refer to the CMD
+///     (MMOItems "custom-model-data: 10001") keep working. The override file itself is not copied, Nexo regenerates it.</item>
+///   <item>1.21.4+ item definitions (assets/&lt;ns&gt;/items/&lt;id&gt;.json): one item using the model it points to.</item>
+///   <item>models nothing else uses (not a parent, not in an override) outside minecraft/models/item|block: one PAPER item each.</item>
+///   </list></item>
+/// <item><see cref="PlainPackMode.External"/>: a third-party pack: copied unchanged to pack/external_packs/&lt;pack&gt;
+///   (like an IA pack's assets, CMD overrides included), no Nexo items.</item>
 /// </list>
-/// Fonts, atlases, sounds, shaders are kept in the external pack unchanged.
 /// </summary>
 public sealed class ResourcePackConverter : IConverter
 {
+    private readonly IConverter? _itemsAdder;
+
+    /// <param name="itemsAdder">The ItemsAdder converter (Core cannot reference it); needed for <see cref="PlainPackMode.ItemsAdder"/>.</param>
+    public ResourcePackConverter(IConverter? itemsAdder = null) => _itemsAdder = itemsAdder;
+
     public string Name => "ResourcePack";
 
     /// <summary>Pseudo path: excluding it (ConvertOptions.Excluded) skips item generation; the runner drops a marker file.</summary>
@@ -57,43 +67,88 @@ public sealed class ResourcePackConverter : IConverter
         var plan = BuildPlan(workDir);
         var nameFile = Path.Combine(workDir, NameFile);
         if (File.Exists(nameFile)) plan.PackName = File.ReadAllText(nameFile).Trim();
-        if (File.Exists(Path.Combine(workDir, NoItemsFile))) plan.Items.Clear();
-        log.Info($"Resource pack <gold>{plan.PackName}</gold>: {plan.Items.Count} item(s) from models");
-        foreach (var w in plan.Warnings) log.Warn(w);
+        if (string.IsNullOrEmpty(plan.PackName)) plan.PackName = PackId(Path.GetFileName(workDir.TrimEnd('\\', '/')));
 
-        if (options.ConvertResourcePack)
+        var mode = options.PlainPackMode;
+        if (mode == PlainPackMode.ItemsAdder && _itemsAdder == null)
         {
-            log.Progress(0.1, "pack copy");
-            var target = Path.Combine(nexoFolder, "pack", "external_packs", plan.PackName);
-            FileUtil.CopyRecursively(workDir, target, include: rel =>
-                !plan.Excluded.Contains(rel) && (rel.StartsWith("assets", StringComparison.OrdinalIgnoreCase)
-                                                 || rel.Equals("pack.mcmeta", StringComparison.OrdinalIgnoreCase)
-                                                 || rel.Equals("pack.png", StringComparison.OrdinalIgnoreCase)));
+            log.Warn("ItemsAdder converter not available: copying the pack as a third-party pack instead");
+            mode = PlainPackMode.External;
         }
-
-        if (options.ConvertItems && plan.Items.Count > 0)
-        {
-            ct.ThrowIfCancellationRequested();
-            log.Progress(0.7, "items");
-            var root = new YMap();
-            foreach (var it in plan.Items)
-            {
-                var item = new YMap();
-                item["itemname"] = "<white>" + Title(it.Id);
-                item["material"] = it.Material;
-                var pack = new YMap();
-                pack["model"] = it.Model;
-                if (it.Cmd != null) pack["custom_model_data"] = it.Cmd.Value;
-                item["Pack"] = pack;
-                root[it.Id] = item;
-            }
-            var file = Path.Combine(nexoFolder, "items", "resourcepack", plan.PackName + ".yml");
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            YamlIO.Save(root, file);
-            log.Success($"Wrote {plan.Items.Count} item(s) to items/resourcepack/{plan.PackName}.yml");
-        }
+        if (mode == PlainPackMode.External) ConvertExternal(workDir, nexoFolder, options, plan, log);
+        else ConvertAsItemsAdder(workDir, nexoFolder, options, plan, log, ct);
         log.Progress(1.0, "done");
     }
+
+    /// <summary>Third-party pack: assets, pack.mcmeta and pack.png copied unchanged; no items.</summary>
+    private static void ConvertExternal(string workDir, string nexoFolder, ConvertOptions options, Plan plan, ILog log)
+    {
+        log.Info($"Resource pack <gold>{plan.PackName}</gold>: third-party pack (pack/external_packs/{plan.PackName}), no items");
+        if (!options.ConvertResourcePack) return;
+        log.Progress(0.1, "pack copy");
+        var target = Path.Combine(nexoFolder, "pack", "external_packs", plan.PackName);
+        FileUtil.CopyRecursively(workDir, target, include: IsPackFile);
+        log.Success($"Copied the pack to pack/external_packs/{plan.PackName}");
+    }
+
+    /// <summary>
+    /// Builds an ItemsAdder folder next to the work dir (contents/&lt;ns&gt;/configs/&lt;ns&gt;.yml + resourcepack/assets)
+    /// and runs the ItemsAdder converter on it, so items and assets land where an IA pack's would.
+    /// </summary>
+    private void ConvertAsItemsAdder(string workDir, string nexoFolder, ConvertOptions options, Plan plan, ILog log, CancellationToken ct)
+    {
+        string ns = plan.PackName;
+        log.Info($"Resource pack <gold>{plan.PackName}</gold>: {plan.Items.Count} item(s) from models, converted as ItemsAdder namespace <gold>{ns}</gold>");
+        foreach (var w in plan.Warnings) log.Warn(w);
+
+        string iaFolder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(workDir).TrimEnd('\\', '/'))!, "ia-" + ns);
+        FileUtil.DeleteRecursively(iaFolder);
+        string nsDir = Path.Combine(iaFolder, "contents", ns);
+        log.Progress(0.05, "prepare");
+        FileUtil.CopyRecursively(workDir, Path.Combine(nsDir, "resourcepack"), include: rel =>
+            !plan.Excluded.Contains(rel) && rel.StartsWith("assets/", StringComparison.OrdinalIgnoreCase));
+        Directory.CreateDirectory(Path.Combine(nsDir, "resourcepack", "assets"));
+
+        var config = new YMap();
+        var info = new YMap();
+        info["namespace"] = ns;
+        config["info"] = info;
+        if (plan.Items.Count > 0)
+        {
+            var items = new YMap();
+            foreach (var it in plan.Items)
+            {
+                var resource = new YMap();
+                resource["material"] = it.Material;
+                resource["generate"] = false;
+                resource["model_path"] = it.Model;
+                if (it.Cmd != null) resource["model_id"] = it.Cmd.Value;
+                var item = new YMap();
+                item["display_name"] = Title(it.Id);
+                item["resource"] = resource;
+                items[it.Id] = item;
+            }
+            config["items"] = items;
+        }
+        string configFile = Path.Combine(nsDir, "configs", ns + ".yml");
+        Directory.CreateDirectory(Path.GetDirectoryName(configFile)!);
+        YamlIO.Save(config, configFile);
+
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            _itemsAdder!.Convert(iaFolder, nexoFolder, options, log, ct);
+        }
+        finally
+        {
+            try { FileUtil.DeleteRecursively(iaFolder); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private static bool IsPackFile(string rel) =>
+        rel.StartsWith("assets", StringComparison.OrdinalIgnoreCase)
+        || rel.Equals("pack.mcmeta", StringComparison.OrdinalIgnoreCase)
+        || rel.Equals("pack.png", StringComparison.OrdinalIgnoreCase);
 
     // ------------------------------------------------------------------ planning (also used by RootDeduper)
 

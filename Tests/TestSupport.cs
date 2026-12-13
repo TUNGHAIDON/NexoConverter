@@ -36,7 +36,7 @@ public static class Convert
 {
     /// <summary>Same converter list and order as the CLI and the app.</summary>
     public static IConverter[] AllConverters() =>
-        new IConverter[] { new NexoPassthroughConverter(), new OraxenConverter(), new ItemsAdderConverter(), new ResourcePackConverter() };
+        new IConverter[] { new NexoPassthroughConverter(), new OraxenConverter(), new ItemsAdderConverter(), new ResourcePackConverter(new ItemsAdderConverter()) };
 
     public static RunResult Run(string input, string output, ConvertOptions? opts = null, ILog? log = null)
     {

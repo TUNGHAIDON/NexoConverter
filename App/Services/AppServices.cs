@@ -12,7 +12,7 @@ namespace NexoConverter.App.Services;
 public static class AppServices
 {
     public static IConverter[] CreateConverters() =>
-        new IConverter[] { new NexoPassthroughConverter(), new NexoConverter.Oraxen.OraxenConverter(), new NexoConverter.ItemsAdder.ItemsAdderConverter(), new ResourcePackConverter() };
+        new IConverter[] { new NexoPassthroughConverter(), new NexoConverter.Oraxen.OraxenConverter(), new NexoConverter.ItemsAdder.ItemsAdderConverter(), new ResourcePackConverter(new NexoConverter.ItemsAdder.ItemsAdderConverter()) };
 
     /// <summary>Set by MainViewModel: shows a transient message in the window.</summary>
     public static Action<string, bool>? Toast { get; set; }

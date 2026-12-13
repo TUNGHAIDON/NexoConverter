@@ -100,6 +100,7 @@ public sealed class QuickConvertViewModel : ObservableObject
     public bool SanitizePack { get => Options.SanitizePack; set => Options.SanitizePack = value; }
     public bool ZipOutput { get => Options.ZipOutput; set => Options.ZipOutput = value; }
     public ConflictMode Conflict { get => Options.Conflict; set => Options.Conflict = value; }
+    public PlainPackMode PlainPack { get => Options.PlainPack; set => Options.PlainPack = value; }
     public bool OptionsOpen { get => Options.OptionsOpen; set => Options.OptionsOpen = value; }
     public string OutputDir { get => Options.OutputDir; set => Options.OutputDir = value; }
     public ICommand PickOutputCommand => Options.PickOutputCommand;

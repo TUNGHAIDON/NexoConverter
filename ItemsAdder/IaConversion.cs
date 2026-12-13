@@ -958,6 +958,11 @@ internal sealed class IaConversion
                     if (skipped.Count > 0)
                         _log.Warn("Skipped " + skipped.Count + " entries already present in existing " + rel + ": [" + string.Join(", ", skipped) + "]");
                 }
+                else if (_fix && PackJsonMerge.CanMerge(rel) && PackJsonMerge.Merge(dst, src) is var added && added >= 0)
+                {
+                    // several packs ship minecraft/font/default.json, atlases/blocks.json ...: keep the entries of both
+                    if (added > 0) _log.Info($"Merged {added} entr{(added == 1 ? "y" : "ies")} into existing " + rel);
+                }
                 else
                 {
                     _log.Warn("Skipped existing file " + rel);
