@@ -6,7 +6,12 @@
              xmlns:core="clr-namespace:NexoConverter.Core;assembly=NexoConverter.Core">
     <UserControl.Resources>
                                     <DataTemplate x:Key="PluginChip">
-                                        <Border Style="{StaticResource Chip}" Margin="0,0,6,4" Padding="9,1,3,1" ToolTip="{Binding Path.Tip}">
+                                        <Border Margin="0,0,6,4" Padding="9,1,3,1" ToolTip="{Binding Path.Tip}">
+                                            <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource Chip}">
+                                                    <Style.Triggers><DataTrigger Binding="{Binding IsExcluded}" Value="True"><Setter Property="Opacity" Value="0.5"/></DataTrigger></Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" VerticalAlignment="Center">
                                                     <Ellipse.Style>
@@ -16,10 +21,27 @@
                                                         </Style>
                                                     </Ellipse.Style>
                                                 </Ellipse>
-                                                <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.ChipText}" Margin="6,0,2,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.ChipText}" Margin="6,0,2,0" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers><DataTrigger Binding="{Binding IsExcluded}" Value="True"><Setter Property="TextDecorations" Value="Strikethrough"/></DataTrigger></Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                                 <Button Style="{StaticResource Btn.Icon}" Width="22" Height="22" FontSize="10.5" Content="&#xED25;"
                                                         Command="{Binding DataContext.OpenPathCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Path}"
                                                         ToolTip="{Binding Path.Tip}" Visibility="{Binding Path, Converter={StaticResource Vis}}"/>
+                                                <!-- leave this pack out of the scan and the conversion (or bring it back) -->
+                                                <Button Width="22" Height="22" FontSize="9.5" Margin="-2,0,0,0"
+                                                        Command="{Binding DataContext.ToggleExcludeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                        ToolTip="{Binding ExcludeTip}" Visibility="{Binding CanExclude, Converter={StaticResource Vis}}">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource Btn.Icon}">
+                                                            <Setter Property="Content" Value="&#xE711;"/>
+                                                            <Style.Triggers><DataTrigger Binding="{Binding IsExcluded}" Value="True"><Setter Property="Content" Value="&#xE7A7;"/></DataTrigger></Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
@@ -77,6 +99,15 @@
                                 <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Style="{StaticResource Chip}" Margin="0" Padding="9,3,9,4" Background="{DynamicResource B.Track}"><ContentPresenter/></Border></ControlTemplate></ToggleButton.Template>
                                 <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding SkippedText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}"/><TextBlock Text="&#xE70D;" FontFamily="{StaticResource F.Icons}" FontSize="9" Margin="6,1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource B.Text2}"/></StackPanel>
                             </ToggleButton>
+                            <!-- packs left out with the × on their chip: bring them all back -->
+                            <Button Command="{Binding RestoreExcludedCommand}" Cursor="Hand" Margin="0,0,6,4" VerticalAlignment="Center"
+                                    ToolTip="{s:T Q.RestoreAllTip}" Visibility="{Binding HasExcluded, Converter={StaticResource Vis}}">
+                                <Button.Template><ControlTemplate TargetType="Button"><Border Style="{StaticResource Chip}" Margin="0" Padding="9,3,9,4" Background="{DynamicResource B.Track}"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE7A7;" FontFamily="{StaticResource F.Icons}" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource B.Text2}"/>
+                                    <TextBlock Text="{s:T Q.RestoreAll}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource B.Text2}" Margin="6,0,0,0"/>
+                                </StackPanel>
+                            </Button>
                         </WrapPanel>
                         </StackPanel>
 
@@ -172,13 +203,22 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </Grid>
+                            <!-- scan progress: opening (zip extraction) then reading each source -->
+                            <Grid Visibility="{Binding IsScanning, Converter={StaticResource Vis}}">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <ProgressBar Style="{StaticResource Progress.Thin}" Minimum="0" Maximum="1" Value="{Binding ScanProgress, Mode=OneWay}"/>
+                                <DockPanel Grid.Row="1" Margin="0,8,0,0">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ScanPercentText}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource B.AccentText}"/>
+                                    <TextBlock Text="{Binding ScanStage}" FontSize="12.5" Foreground="{DynamicResource B.Text2}" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </Grid>
                             <Grid Visibility="{Binding IsRunning, Converter={StaticResource Vis}}">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <ProgressBar Style="{StaticResource Progress.Thin}" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
                                 <DockPanel Grid.Row="1" Margin="0,8,0,0">
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource B.AccentText}"/>
                                     <TextBlock FontSize="12.5" Foreground="{DynamicResource B.Text2}" TextTrimming="CharacterEllipsis">
-                                        <Run Text="{s:T Q.Converting}"/><Run Text=" Â· "/><Run Text="{Binding Stage, Mode=OneWay}"/>
+                                        <Run Text="{s:T Q.Converting}"/><Run Text=" · "/><Run Text="{Binding Stage, Mode=OneWay}"/>
                                     </TextBlock>
                                 </DockPanel>
                             </Grid>

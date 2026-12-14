@@ -35,9 +35,12 @@ public sealed class ScanViewModel : ObservableObject
         OpenSourceCommand = new RelayCommand(() => AppServices.OpenFolder(InputPath), () => HasInput);
         ExpandAllCommand = new RelayCommand(() => SetAllExpanded(true), () => HasCategories);
         CollapseAllCommand = new RelayCommand(() => SetAllExpanded(false), () => HasCategories);
+        ToggleExcludeCommand = new RelayCommand(p => { if (p is PluginChipVm c) ToggleExclude(c); }, p => !IsBusy && p is PluginChipVm { CanExclude: true });
+        RestoreExcludedCommand = new RelayCommand(RestoreExcluded, () => !IsBusy && HasExcluded);
         Loc.LanguageChanged += () =>
         {
             foreach (var c in Categories) { c.RaiseAll(); foreach (var e in c.Entries) e.RaiseAll(); }
+            foreach (var c in Chips) c.RaiseTexts();
             RaiseAll();
         };
     }
@@ -81,7 +84,7 @@ public sealed class ScanViewModel : ObservableObject
     public string ScanSummary => Loc.F("Q.ScanSummary", Categories.Count, Categories.Sum(c => c.Entries.Count))
         + (HiddenCount > 0 ? " · " + Loc.F("Q.HiddenGroups", HiddenCount) : "");
     /// <summary>Scanned categories not shown because their feature is off in "Content to convert".</summary>
-    public int HiddenCount => _allCategories.Count(c => !IsVisible(c));
+    public int HiddenCount => _allCategories.Count(c => !IsVisible(c) && VisibleEntries(c).Any());
 
     private void OnGroupExpanded(CategoryVm c)
     {
@@ -139,7 +142,88 @@ public sealed class ScanViewModel : ObservableObject
     public string SelectedText => SelectedCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
     public string FoundText => _scan == null
         ? (IsScanning ? Loc.T("Q.Scanning") : HasInput ? Loc.T("Q.NotScanned") : Loc.T("Q.NoInput"))
-        : Loc.F("Q.Found", _scan.ItemCount, _scan.TotalFiles, AppServices.FormatBytes(_scan.TotalBytes));
+        : Loc.F("Q.Found", _scan.ItemCount, _scan.TotalFiles, AppServices.FormatBytes(_scan.TotalBytes))
+          + (ExcludedCount > 0 ? " · " + Loc.F("Q.ExcludedCount", ExcludedCount) : "");
+
+    // ------------------------------------------------------------------ scan progress (0–100 %)
+    private double _scanProgress;
+    /// <summary>0..1 while opening (zip extraction) and scanning.</summary>
+    public double ScanProgress { get => _scanProgress; private set { if (Set(ref _scanProgress, value)) OnPropertyChanged(nameof(ScanPercentText)); } }
+    public string ScanPercentText => ((int)Math.Floor(ScanProgress * 100)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%";
+    private string _scanStage = "";
+    public string ScanStage { get => _scanStage; private set => Set(ref _scanStage, value); }
+    /// <summary>Opening is 0–20 % of the bar, reading the roots 20–100 %.</summary>
+    private const double OpenShare = 0.2;
+
+    /// <summary>
+    /// A progress callback for a worker thread: posts to the UI only when the whole percent changes (a scan
+    /// reports per file), and never goes backwards.
+    /// </summary>
+    private Action<double> ProgressSink(CancellationTokenSource cts, double from, double to)
+    {
+        var ui = System.Windows.Application.Current?.Dispatcher;
+        int last = (int)Math.Floor(from * 100);
+        return f =>
+        {
+            var v = from + (to - from) * Math.Clamp(f, 0, 1);
+            int pct = (int)Math.Floor(v * 100);
+            if (pct <= Volatile.Read(ref last)) return;
+            Volatile.Write(ref last, pct);
+            void Apply() { if (_cts == cts && pct / 100.0 > ScanProgress) ScanProgress = pct / 100.0; }
+            if (ui == null || ui.CheckAccess()) Apply(); else ui.BeginInvoke(Apply);
+        };
+    }
+
+    // ------------------------------------------------------------------ packs left out by the user
+    /// <summary>Chips the user left out, by <see cref="PluginChipVm.Key"/>; kept across a rescan of the same input.</summary>
+    private readonly HashSet<string> _excludedKeys = new(StringComparer.OrdinalIgnoreCase);
+    private string? _excludedFor;
+    public ICommand ToggleExcludeCommand { get; }
+    public ICommand RestoreExcludedCommand { get; }
+    public int ExcludedCount => PluginGroups.Sum(g => g.Members.Count(m => m.IsExcluded));
+    public bool HasExcluded => ExcludedCount > 0;
+
+    private IEnumerable<PluginChipVm> Chips => PluginGroups.SelectMany(g => g.Members);
+
+    private void ToggleExclude(PluginChipVm chip)
+    {
+        if (!chip.CanExclude || IsBusy) return;
+        chip.IsExcluded = !chip.IsExcluded;
+        if (chip.IsExcluded) _excludedKeys.Add(chip.Key); else _excludedKeys.Remove(chip.Key);
+        ApplyExclusions();
+    }
+
+    private void RestoreExcluded()
+    {
+        foreach (var c in Chips) c.IsExcluded = false;
+        _excludedKeys.Clear();
+        ApplyExclusions();
+    }
+
+    /// <summary>Marks the scanned entries under left-out chips, then rebuilds the shown list and the counts.</summary>
+    private void ApplyExclusions()
+    {
+        var folders = Chips.Where(c => c.IsExcluded && c.Folder != null)
+            .Select(c => Path.GetFullPath(c.Folder!).TrimEnd('\\')).ToList();
+        foreach (var e in _allCategories.SelectMany(c => c.AllEntries))
+        {
+            var p = e.FullPath.TrimEnd('\\');
+            e.IsExcludedByPack = folders.Any(f => p.Equals(f, StringComparison.OrdinalIgnoreCase)
+                                                  || p.StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase));
+        }
+        foreach (var g in PluginGroups) g.RaiseCount();
+        OnPropertyChanged(nameof(ExcludedCount)); OnPropertyChanged(nameof(HasExcluded));
+        RebuildVisible();
+    }
+
+    /// <summary>Roots to convert: those with at least one chip kept.</summary>
+    public IReadOnlyList<PluginRoot> ActiveRoots => _session == null ? Array.Empty<PluginRoot>()
+        : _session.Roots.Where(r => !Chips.Any(c => c.Root == r) || Chips.Any(c => c.Root == r && !c.IsExcluded)).ToList();
+
+    /// <summary>Left-out pack folders inside roots that are still converted (root, forward-slash relative path).</summary>
+    public IEnumerable<(PluginRoot Root, string RelPath)> ExcludedFolders =>
+        Chips.Where(c => c.IsExcluded && c.Root != null && c.Folder != null && !c.IsWholeRoot)
+             .Select(c => (c.Root!, FileUtil.Rel(c.Root!.Path, c.Folder!)));
 
     public bool? AllSelected
     {
@@ -200,7 +284,8 @@ public sealed class ScanViewModel : ObservableObject
         Opening?.Invoke();
         _userCancelledScan = false;
         IsScanning = true;
-        Status = Loc.T("Q.Opening");
+        ScanProgress = 0;
+        Status = ScanStage = Loc.T("Q.Opening");
         ClearScan();
         var old = _session; _session = null;
         var input = InputPath;
@@ -210,7 +295,8 @@ public sealed class ScanViewModel : ObservableObject
             // the old session is disposed even when this scan is cancelled before it starts
             await Task.Run(() => old?.Dispose());
             cts.Token.ThrowIfCancellationRequested();
-            session = await Task.Run(() => InputSession.Open(input, AppServices.CreateConverters(), ct: cts.Token), cts.Token);
+            var openProgress = ProgressSink(cts, 0, OpenShare);
+            session = await Task.Run(() => InputSession.Open(input, AppServices.CreateConverters(), ct: cts.Token, progress: openProgress), cts.Token);
             cts.Token.ThrowIfCancellationRequested();
             _session = session;
             foreach (var r in session.Roots)
@@ -224,11 +310,14 @@ public sealed class ScanViewModel : ObservableObject
                     : new List<string>();
                 if (packs.Count > 1)
                     foreach (var p in packs)
-                        g.Members.Add(new PluginChipVm { Label = Path.GetFileName(p), Path = MakeRef(p) });
+                        g.Members.Add(new PluginChipVm { Label = Path.GetFileName(p), Path = MakeRef(p), Root = r, Folder = p });
                 else
-                    g.Members.Add(new PluginChipVm { Label = PluginLabel(r), Path = MakeRef(r.Path) });
+                    g.Members.Add(new PluginChipVm { Label = PluginLabel(r), Path = MakeRef(r.Path), Root = r, Folder = r.Path });
                 g.RaiseCount();
             }
+            // packs left out before a rescan of the same input stay out
+            if (!string.Equals(_excludedFor, input, StringComparison.OrdinalIgnoreCase)) { _excludedKeys.Clear(); _excludedFor = input; }
+            foreach (var c in Chips) c.IsExcluded = c.CanExclude && _excludedKeys.Contains(c.Key);
             SetContentsNotice(session);
             foreach (var s in session.SkippedRoots)
                 SkippedPlugins.Add(new PluginChipVm { Label = Loc.F("Q.SkippedRoot", s.Root.Name, s.KeptInstead.Name), Path = MakeRef(s.Root.Path), Skipped = true });
@@ -241,9 +330,25 @@ public sealed class ScanViewModel : ObservableObject
                 return;
             }
 
-            Status = Loc.T("Q.Scanning");
-            var scan = await Task.Run(() => Scanner.Scan(session.Roots, cts.Token), cts.Token);
+            Status = ScanStage = Loc.T("Q.Scanning");
+            ScanProgress = Math.Max(ScanProgress, OpenShare);
+            var scanProgress = ProgressSink(cts, OpenShare, 1);
+            // name of the pack being read under the bar: the chip's label for a root with one chip,
+            // the contents/ folder name for an ItemsAdder root with several packs
+            var rootLabels = Chips.Where(c => c.Root != null).GroupBy(c => c.Root!)
+                .ToDictionary(g => g.Key, g => g.Count() == 1 ? g.First().Label : null);
+            var ui = System.Windows.Application.Current?.Dispatcher;
+            string scanning = Loc.T("Q.Scanning");
+            void OnPack(PluginRoot r, string? pack)
+            {
+                var name = pack ?? (rootLabels.TryGetValue(r, out var l) ? l : null);
+                if (name == null) return;
+                void Apply() { if (_cts == cts && IsScanning) ScanStage = scanning + " · " + name; }
+                if (ui == null || ui.CheckAccess()) Apply(); else ui.BeginInvoke(Apply);
+            }
+            var scan = await Task.Run(() => Scanner.Scan(session.Roots, cts.Token, scanProgress, OnPack), cts.Token);
             cts.Token.ThrowIfCancellationRequested();
+            ScanProgress = 1;
             ApplyScan(scan);
             Status = null;
         }
@@ -375,7 +480,7 @@ public sealed class ScanViewModel : ObservableObject
             _allCategories.Add(vm);
         }
         _options.ApplyPresence(scan.Present);
-        RebuildVisible();
+        ApplyExclusions();
     }
 
     /// <summary>
@@ -386,7 +491,7 @@ public sealed class ScanViewModel : ObservableObject
     private IEnumerable<EntryVm> VisibleEntries(CategoryVm c)
     {
         bool plain = _options.FeatureOf(ConvertFeature.ResourcePack).IsOn;
-        return c.AllEntries.Where(e => plain || !e.IsPlainPack);
+        return c.AllEntries.Where(e => !e.IsExcludedByPack && (plain || !e.IsPlainPack));
     }
 
     private void RebuildVisible()
@@ -423,6 +528,8 @@ public sealed class ScanViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowCategories));
         OnPropertyChanged(nameof(ScanSummary));
         OnPropertyChanged(nameof(ShowDropZone));
+        OnPropertyChanged(nameof(ExcludedCount));
+        OnPropertyChanged(nameof(HasExcluded));
         CommandManager.InvalidateRequerySuggested();
     }
 }

@@ -2,6 +2,6 @@
   <!-- One version for the app, the CLI (nexoconv) and the libraries. Release: change it here, commit, then
        git tag v<Version> && git push origin main v<Version> (release.yml checks the tag against the app exe). -->
   <PropertyGroup>
-    <Version>3.1.3</Version>
+    <Version>3.2.0</Version>
   </PropertyGroup>
 </Project>

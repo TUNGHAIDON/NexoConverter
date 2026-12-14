@@ -32,11 +32,26 @@ public sealed class PathRef
 }
 
 /// <summary>Detected plugin root (or skipped duplicate) shown as a chip in the hero card.</summary>
-public sealed class PluginChipVm
+public sealed class PluginChipVm : ObservableObject
 {
     public required string Label { get; init; }
     public PathRef? Path { get; init; }
     public bool Skipped { get; init; }
+    /// <summary>The root this chip belongs to (null for skipped duplicates).</summary>
+    public PluginRoot? Root { get; init; }
+    /// <summary>Folder (in the opened session) the chip stands for: the whole root, or one pack in contents/.</summary>
+    public string? Folder { get; init; }
+    public bool CanExclude => !Skipped && Root != null && Folder != null;
+    private bool _excluded;
+    /// <summary>Left out by the user: its entries are hidden from the scan and not converted.</summary>
+    public bool IsExcluded { get => _excluded; set { if (Set(ref _excluded, value)) OnPropertyChanged(nameof(ExcludeTip)); } }
+    public string ExcludeTip => Loc.T(IsExcluded ? "Q.RestorePack" : "Q.ExcludePack");
+    /// <summary>The whole root (not one pack folder of it).</summary>
+    public bool IsWholeRoot => Root != null && Folder != null
+        && string.Equals(System.IO.Path.GetFullPath(Folder).TrimEnd('\\'), System.IO.Path.GetFullPath(Root.Path).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+    /// <summary>Survives a rescan of the same input (temp folders of a zip change, the real path does not).</summary>
+    public string Key => Root?.Name + "|" + (Path?.Tip ?? Folder ?? Label);
+    internal void RaiseTexts() => OnPropertyChanged(nameof(ExcludeTip));
 }
 
 /// <summary>Detected roots of one kind (ItemsAdder, Oraxen, Nexo, resource pack) as one chip; expands to the members.</summary>
@@ -45,7 +60,16 @@ public sealed class PluginGroupVm : ObservableObject
     public required string Kind { get; init; }
     public string Label => Kind == "ResourcePack" ? "Resource pack" : Kind;
     public ObservableCollection<PluginChipVm> Members { get; } = new();
-    public string CountText => Members.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>Packs kept; "33/35" once some are left out.</summary>
+    public string CountText
+    {
+        get
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            int kept = Members.Count(m => !m.IsExcluded);
+            return kept == Members.Count ? Members.Count.ToString(ci) : kept.ToString(ci) + "/" + Members.Count.ToString(ci);
+        }
+    }
     private bool _expanded;
     public bool IsExpanded { get => _expanded; set => Set(ref _expanded, value); }
     internal void RaiseCount() => OnPropertyChanged(nameof(CountText));
@@ -105,6 +129,12 @@ public sealed class EntryVm : ObservableObject
     public string? PathTip => Path?.Tip;
     /// <summary>Comes from a plain resource pack (hidden while the "Resource pack" feature is off).</summary>
     public bool IsPlainPack => Entry.Root.Name.Equals("ResourcePack", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Full path of the entry in the opened session (the root itself for the resource-pack items marker).</summary>
+    public string FullPath => Entry.RelPath == ResourcePackConverter.ItemsMarker
+        ? System.IO.Path.GetFullPath(Entry.Root.Path)
+        : System.IO.Path.GetFullPath(System.IO.Path.Combine(Entry.Root.Path, Entry.RelPath.Replace('/', System.IO.Path.DirectorySeparatorChar)));
+    /// <summary>Its pack chip was left out by the user.</summary>
+    public bool IsExcludedByPack { get; set; }
     public EntryVm() { }
     public void Hook() => Node.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsChecked));
     public bool IsChecked { get => Node.IsChecked; set => Node.IsChecked = value; }

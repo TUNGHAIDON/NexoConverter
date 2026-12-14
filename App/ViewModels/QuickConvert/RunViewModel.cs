@@ -24,7 +24,7 @@ public sealed class RunViewModel : ObservableObject
         _options = options;
         _result = result;
 
-        ConvertCommand = new AsyncCommand(ConvertOrCancel, () => IsRunning || (!_scan.IsScanning && _scan.Session != null && _scan.Session.Roots.Count > 0));
+        ConvertCommand = new AsyncCommand(ConvertOrCancel, () => IsRunning || (!_scan.IsScanning && _scan.Session != null && _scan.ActiveRoots.Count > 0));
         ToggleLogCommand = new RelayCommand(() => IsLogOpen = !IsLogOpen);
         ClearLogCommand = new RelayCommand(() => { Log.ReplaceAll(Array.Empty<LogLine>()); IsLogOpen = false; OnPropertyChanged(nameof(HasLog)); });
         CopyLogCommand = new RelayCommand(() => { try { Clipboard.SetText(string.Join(Environment.NewLine, Log.Select(l => $"{l.Time} [{l.Level}] {l.Text}"))); } catch { } });
@@ -63,7 +63,8 @@ public sealed class RunViewModel : ObservableObject
     public async Task<RunResult?> RunConversionAsync()
     {
         var session = _scan.Session;
-        if (session == null || session.Roots.Count == 0) return null;
+        var roots = _scan.ActiveRoots;
+        if (session == null || roots.Count == 0) return null;
         if (string.IsNullOrWhiteSpace(_options.OutputDir)) { _options.PickOutput(); if (string.IsNullOrWhiteSpace(_options.OutputDir)) { AppServices.Notify(Loc.T("Q.NeedOutput")); return null; } }
 
         var opts = _options.BuildOptions(_scan);
@@ -79,7 +80,7 @@ public sealed class RunViewModel : ObservableObject
         var history = new HistoryEntry
         {
             Input = _scan.InputPath, OutputDir = output, OutputNexo = Path.Combine(output, "Nexo"),
-            Plugins = session.Roots.Select(r => r.Name).ToList(),
+            Plugins = roots.Select(r => r.Name).ToList(),
         };
         var started = DateTime.Now;
         var uiLog = new UiLog(Log, (f, s) => { Progress = Math.Clamp(f, 0, 1); Stage = s; });
@@ -87,7 +88,7 @@ public sealed class RunViewModel : ObservableObject
         RunResult? result = null;
         try
         {
-            result = await Task.Run(() => ConversionRunner.Run(session, session.Roots, output, opts, counter, cts.Token), cts.Token);
+            result = await Task.Run(() => ConversionRunner.Run(session, roots, output, opts, counter, cts.Token), cts.Token);
             history.Status = "ok";
             history.FilesWritten = result.FilesWritten; history.FilesSkipped = result.FilesSkipped; history.FilesOverwritten = result.FilesOverwritten;
             history.Warnings = result.Warnings; history.Errors = result.Errors; history.ZipPath = result.ZipPath;

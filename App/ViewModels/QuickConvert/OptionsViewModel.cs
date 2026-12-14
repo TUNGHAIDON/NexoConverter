@@ -218,6 +218,13 @@ public sealed class OptionsViewModel : ObservableObject
                 if (!o.Excluded.TryGetValue(root, out var set)) o.Excluded[root] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 set.Add(e.Node.RelPath);
             }
+        // packs the user left out (a whole root that is left out is not passed to the run at all)
+        foreach (var (r, rel) in scan.ExcludedFolders)
+        {
+            var root = Path.GetFullPath(r.Path);
+            if (!o.Excluded.TryGetValue(root, out var set)) o.Excluded[root] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            set.Add(rel);
+        }
         return o;
     }
 }

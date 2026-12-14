@@ -251,11 +251,35 @@
             <!-- reference check: Nexo's own converter on a local test server -->
             <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16" DataContext="{Binding Reference}">
                 <StackPanel>
-                    <StackPanel Style="{StaticResource SectionHeader}">
-                        <TextBlock Text="&#xE9D5;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
-                        <TextBlock Text="{s:T R.Section}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
-                    </StackPanel>
+                    <DockPanel>
+                        <!-- step-by-step guide, opened on demand -->
+                        <ToggleButton x:Name="RefGuideToggle" DockPanel.Dock="Right" Cursor="Hand" VerticalAlignment="Top" Margin="8,-2,0,0">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Bd" CornerRadius="8" Padding="10,5" BorderThickness="1" BorderBrush="{DynamicResource B.Border}" Background="Transparent">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource B.AccentSoft}"/></Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource B.Accent}"/></Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE897;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource B.Accent}"/>
+                                <TextBlock Text="{s:T R.GuideButton}" FontSize="12.5" FontWeight="SemiBold" Margin="7,0,0,1" Foreground="{DynamicResource B.Text}"/>
+                            </StackPanel>
+                        </ToggleButton>
+                        <StackPanel Style="{StaticResource SectionHeader}">
+                            <TextBlock Text="&#xE9D5;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
+                            <TextBlock Text="{s:T R.Section}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
                     <TextBlock Text="{s:T R.Sub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="2,0,0,8"/>
+                    <Border CornerRadius="10" Padding="14,12" Margin="0,0,0,10" Background="{DynamicResource B.AccentSoft}"
+                            Visibility="{Binding IsChecked, ElementName=RefGuideToggle, Converter={StaticResource Vis}}">
+                        <TextBlock Text="{s:T R.Guide}" TextWrapping="Wrap" FontSize="12.5" LineHeight="20" Foreground="{DynamicResource B.Text}"/>
+                    </Border>
                     <TextBlock Text="{Binding JarText}" Style="{StaticResource RowLabel}" FontWeight="SemiBold" Margin="2,0,0,8"/>
                     <TextBlock Text="{s:T R.Input}" Style="{StaticResource T.Caption}" Margin="2,4,0,5"/>
                     <Grid>

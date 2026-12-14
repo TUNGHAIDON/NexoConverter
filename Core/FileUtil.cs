@@ -129,14 +129,17 @@ public static class FileUtil
     }
 
     /// <summary>Extracts a zip into dir (zip-slip safe).</summary>
-    public static void Unzip(string zip, string dir, CancellationToken ct = default)
+    /// <param name="progress">Optional: fraction 0..1 of the entries extracted so far.</param>
+    public static void Unzip(string zip, string dir, CancellationToken ct = default, Action<double>? progress = null)
     {
         var root = Path.GetFullPath(dir);
         Directory.CreateDirectory(root);
         using var archive = ZipFile.OpenRead(zip);
+        int n = archive.Entries.Count, i = 0;
         foreach (var e in archive.Entries)
         {
             ct.ThrowIfCancellationRequested();
+            progress?.Invoke((double)i++ / Math.Max(1, n));
             var target = Path.GetFullPath(Path.Combine(root, e.FullName.Replace('\\', '/')));
             if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new IOException("Unsafe zip entry: " + e.FullName);
             if (e.FullName.EndsWith('/') || e.FullName.EndsWith('\\')) { Directory.CreateDirectory(target); continue; }

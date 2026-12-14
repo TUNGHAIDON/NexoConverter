@@ -43,26 +43,49 @@ public sealed class ScanResult
 /// <summary>Inspects detected plugin roots and builds the category list shown on the Quick-convert page.</summary>
 public static class Scanner
 {
-    public static ScanResult Scan(IReadOnlyList<PluginRoot> roots, CancellationToken ct)
+    /// <summary>Share of the progress bar spent listing files before the roots are read.</summary>
+    private const double WalkShare = 0.15;
+
+    /// <param name="progress">Optional: fraction 0..1 done (called from the scanning thread).</param>
+    /// <param name="onPack">Optional: the root being read, and the pack folder inside it (ItemsAdder contents/PACK; null for the root as a whole).</param>
+    public static ScanResult Scan(IReadOnlyList<PluginRoot> roots, CancellationToken ct, Action<double>? progress = null, Action<PluginRoot, string?>? onPack = null)
     {
         var cats = new Dictionary<CategoryKind, ScanCategory>();
         ScanCategory Cat(CategoryKind k) => cats.TryGetValue(k, out var c) ? c : cats[k] = new ScanCategory { Kind = k };
         var result = new ScanResult();
+        void Report(double f) => progress?.Invoke(Math.Clamp(f, 0, 1));
 
-        foreach (var root in roots)
+        // list every root first: the file counts weight each root's share of the bar
+        var walks = new List<List<FileInfo>>(roots.Count);
+        for (int i = 0; i < roots.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
-            var files = SafeWalk(root.Path, ct);
+            walks.Add(SafeWalk(roots[i].Path, ct));
+            Report(WalkShare * (i + 1) / roots.Count);
+        }
+        double total = Math.Max(1, walks.Sum(w => Math.Max(1, w.Count))), done = 0;
+
+        for (int i = 0; i < roots.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var root = roots[i];
+            onPack?.Invoke(root, null);
+            var files = walks[i];
+            double share = Math.Max(1, files.Count) / total, start = done;
+            void Part(double f) => Report(WalkShare + (1 - WalkShare) * (start + share * Math.Clamp(f, 0, 1)));
             result.TotalFiles += files.Count;
             result.TotalBytes += files.Sum(f => f.Length);
             // a native Nexo folder has the Oraxen layout (items/, glyphs/, pack/)
             if (root.Name.Equals("Oraxen", StringComparison.OrdinalIgnoreCase) || root.Name.Equals("Nexo", StringComparison.OrdinalIgnoreCase))
-                ScanOraxen(root, Cat, result.Present, ct);
+                ScanOraxen(root, Cat, result.Present, ct, Part);
             else if (root.Name.Equals("ResourcePack", StringComparison.OrdinalIgnoreCase))
-                ScanResourcePack(root, Cat, result.Present, ct);
-            else ScanItemsAdder(root, Cat, result.Present, ct);
+                ScanResourcePack(root, Cat, result.Present, ct, Part);
+            else ScanItemsAdder(root, Cat, result.Present, ct, Part, ns => onPack?.Invoke(root, ns));
             DetectPackFeatures(files, result.Present);
+            done += share;
+            Report(WalkShare + (1 - WalkShare) * done);
         }
+        Report(1);
 
         foreach (var k in Enum.GetValues<CategoryKind>())
             if (cats.TryGetValue(k, out var c) && c.Entries.Count > 0) result.Categories.Add(c);
@@ -103,10 +126,11 @@ public static class Scanner
     }
 
     // ------------------------------------------------------------------ plain resource pack
-    private static void ScanResourcePack(PluginRoot root, Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, CancellationToken ct)
+    private static void ScanResourcePack(PluginRoot root, Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, CancellationToken ct, Action<double> report)
     {
         ct.ThrowIfCancellationRequested();
         var plan = ResourcePackConverter.BuildPlan(root.Path);
+        report(0.5);
         ct.ThrowIfCancellationRequested();
         string prefix = "Pack " + plan.PackName;
         if (plan.Items.Count > 0)
@@ -129,7 +153,7 @@ public static class Scanner
     }
 
     // ------------------------------------------------------------------ Oraxen
-    private static void ScanOraxen(PluginRoot root, Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, CancellationToken ct)
+    private static void ScanOraxen(PluginRoot root, Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, CancellationToken ct, Action<double> report)
     {
         string prefix = root.Name;
         bool isNexo = root.Name.Equals("Nexo", StringComparison.OrdinalIgnoreCase);
@@ -174,8 +198,11 @@ public static class Scanner
             if (Directory.Exists(Path.Combine(root.Path, "dialogs"))) present.Add(ConvertFeature.Dialogs);
         }
         YamlDir("items", CategoryKind.Items, true);
+        report(0.5);
         YamlDir("glyphs", CategoryKind.Glyphs, true);
+        report(0.65);
         YamlDir("recipes", CategoryKind.Recipes, true);
+        report(0.8);
 
         var pack = Path.Combine(root.Path, "pack");
         if (Directory.Exists(pack))
@@ -215,14 +242,18 @@ public static class Scanner
     }
 
     // ------------------------------------------------------------------ ItemsAdder
-    private static void ScanItemsAdder(PluginRoot root, Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, CancellationToken ct)
+    private static void ScanItemsAdder(PluginRoot root, Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, CancellationToken ct, Action<double> report, Action<string> onPack)
     {
         string prefix = root.Name;
         var contents = Path.Combine(root.Path, "contents");
-        foreach (var nsDir in FileUtil.List(contents).Where(Directory.Exists))
+        var nsDirs = FileUtil.List(contents).Where(Directory.Exists).ToList();
+        int nsDone = 0;
+        foreach (var nsDir in nsDirs)
         {
             ct.ThrowIfCancellationRequested();
+            report(0.9 * nsDone++ / nsDirs.Count);
             var ns = Path.GetFileName(nsDir);
+            onPack(ns);
             var configs = Path.Combine(nsDir, "configs");
             if (Directory.Exists(configs))
             {

@@ -142,3 +142,26 @@ public class PackJsonTests
         Assert.Equal("{\"gui_light\":\"front\",\"parent\":\"block/x\"}", o.ToJsonString());
     }
 }
+
+public class OpenProgressTests
+{
+    [Fact]
+    public void Opening_a_zip_reports_rising_progress_up_to_one()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "nexoconv-test-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var zip = Path.Combine(dir, "pack.zip");
+            System.IO.Compression.ZipFile.CreateFromDirectory(TestPaths.Fixture("oraxen"), zip);
+            var seen = new List<double>();
+            using (var s = InputSession.Open(zip, Convert.AllConverters(), progress: seen.Add))
+                Assert.NotEmpty(s.Roots);
+            Assert.NotEmpty(seen);
+            Assert.Equal(1, seen[^1]);
+            for (int i = 1; i < seen.Count; i++) Assert.True(seen[i] >= seen[i - 1]);
+            Assert.All(seen, v => Assert.InRange(v, 0, 1));
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+}

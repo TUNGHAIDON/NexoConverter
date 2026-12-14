@@ -56,7 +56,7 @@ public sealed class QuickConvertViewModel : ObservableObject
 
     // ------------------------------------------------------------------ combined state
     public bool IsBusy => IsScanning || IsRunning;
-    public bool ShowSegments => !IsRunning;
+    public bool ShowSegments => !IsRunning && !IsScanning;
     public string ConvertLabel => IsRunning ? Loc.T("Q.Cancel") : Loc.T("Q.Convert");
 
     // ------------------------------------------------------------------ Scan
@@ -92,6 +92,13 @@ public sealed class QuickConvertViewModel : ObservableObject
     public ICommand OpenSourceCommand => Scan.OpenSourceCommand;
     public ICommand ExpandAllCommand => Scan.ExpandAllCommand;
     public ICommand CollapseAllCommand => Scan.CollapseAllCommand;
+    public double ScanProgress => Scan.ScanProgress;
+    public string ScanPercentText => Scan.ScanPercentText;
+    public string ScanStage => Scan.ScanStage;
+    public int ExcludedCount => Scan.ExcludedCount;
+    public bool HasExcluded => Scan.HasExcluded;
+    public ICommand ToggleExcludeCommand => Scan.ToggleExcludeCommand;
+    public ICommand RestoreExcludedCommand => Scan.RestoreExcludedCommand;
     public Task OpenInputAsync(string path) => Scan.OpenInputAsync(path);
     public void CancelScan() => Scan.CancelScan();
 

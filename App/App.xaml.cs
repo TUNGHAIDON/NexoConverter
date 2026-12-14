@@ -86,9 +86,9 @@ public partial class App : Application
             w.Show();
             await Settle();
 
-            async Task Shot(string name)
+            async Task Shot(string name, bool quick = false)
             {
-                await Settle();
+                if (quick) await Current.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background); else await Settle();
                 // the window's root visual (not w.Content) so the UI-scale LayoutTransform is captured too
                 var root = (FrameworkElement)VisualTreeHelper.GetChild(w, 0);
                 root.UpdateLayout();
@@ -113,6 +113,21 @@ public partial class App : Application
                 await vm.Quick.OpenInputAsync(sample);
                 vm.Quick.OutputDir = Path.Combine(Path.GetFullPath(dir), "..", "ui-test-out");
                 await Shot("02-quick-scanned");
+
+                // leave two packs out with the × on their chips, then bring them back
+                var chips = vm.Quick.PluginGroups.SelectMany(g => g.Members).Where(c => c.CanExclude).Skip(2).Take(2).ToList();
+                if (chips.Count > 0)
+                {
+                    int before = vm.Quick.SelectedCount;
+                    foreach (var g in vm.Quick.PluginGroups) g.IsExpanded = true;
+                    foreach (var c in chips) vm.Quick.ToggleExcludeCommand.Execute(c);
+                    var o = vm.Quick.Options.BuildOptions(vm.Quick.Scan);
+                    report.AppendLine($"exclude: selected {before} -> {vm.Quick.SelectedCount}, left out {vm.Quick.ExcludedCount} ({string.Join(", ", chips.Select(c => c.Label))}), " +
+                        $"active roots {vm.Quick.Scan.ActiveRoots.Count}/{vm.Quick.Scan.Session?.Roots.Count}, excluded paths: {string.Join("; ", o.Excluded.SelectMany(kv => kv.Value))}");
+                    await Shot("02b-quick-excluded");
+                    vm.Quick.RestoreExcludedCommand.Execute(null);
+                    report.AppendLine($"restore: selected {vm.Quick.SelectedCount}, left out {vm.Quick.ExcludedCount}");
+                }
                 var first = vm.Quick.Categories.FirstOrDefault();
                 if (first != null)
                 {
@@ -149,8 +164,10 @@ public partial class App : Application
                 // scanning with the cancel button, then cancel (clean page + toast)
                 var scanTask = vm.Quick.OpenInputAsync(sample);
                 for (int i = 0; i < 40 && !vm.Quick.IsScanning; i++) await Task.Delay(25);
-                await Task.Delay(150);
-                await Shot("24-scanning-cancel");
+                // catch the bar part-way (a warm disk cache scans in well under a second)
+                for (int i = 0; i < 400 && vm.Quick.IsScanning && vm.Quick.ScanProgress < 0.45; i++) await Task.Delay(2);
+                report.AppendLine($"scan progress at shot: {vm.Quick.ScanPercentText} scanning={vm.Quick.IsScanning} stage={vm.Quick.ScanStage}");
+                await Shot("24-scanning-cancel", quick: true);
                 vm.Quick.CancelScan();
                 await scanTask;
                 await Shot("25-scan-cancelled");

@@ -58,7 +58,7 @@ public sealed class InputSession : IDisposable
     }
 
     public static InputSession Open(string input, IEnumerable<IConverter> converters, string? onlyConverter = null,
-        string preferSource = "ItemsAdder", CancellationToken ct = default)
+        string preferSource = "ItemsAdder", CancellationToken ct = default, Action<double>? progress = null)
     {
         input = System.IO.Path.GetFullPath(input);
         var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "nexoconv-" + Guid.NewGuid().ToString("N")[..10]);
@@ -72,7 +72,8 @@ public sealed class InputSession : IDisposable
                 if (!input.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Input must be a folder or a .zip file");
                 src = System.IO.Path.Combine(temp, "input");
-                FileUtil.Unzip(input, src, ct);
+                // extracting the dropped zip is most of the work of opening it: 0..90 %
+                FileUtil.Unzip(input, src, ct, progress == null ? null : f => progress(f * 0.9));
                 map[src] = (input, true);
             }
             else if (!Directory.Exists(input)) throw new IOException("Input not found: " + input);
@@ -90,6 +91,7 @@ public sealed class InputSession : IDisposable
             var skipped = RootDeduper.Deduplicate(roots, preferSource);
             var unsupported = roots.Count == 0 ? FindUnsupported(src) : new List<string>();
             ct.ThrowIfCancellationRequested();
+            progress?.Invoke(1);
             var session = new InputSession(input, src, roots, temp) { SkippedRoots = skipped, Unsupported = unsupported, _realMap = map };
             if (ia != null)
             {
