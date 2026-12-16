@@ -1,5 +1,14 @@
 # Testing
 
+## All local checks in one command
+
+```powershell
+powershell -File tools\check.ps1              # build (0 warnings), unit tests, regression on real packs
+powershell -File tools\check.ps1 -NoRegress   # build + tests only
+```
+
+It prints one line per step and exits with 1 when any step failed.
+
 ## Unit and golden tests (CI)
 
 ```powershell
@@ -30,6 +39,8 @@ baseline (SHA-256 list of every file). Cases marked `"java": true` are also conv
 powershell -File tools\regress.ps1 -Record   # record baselines from the current code
 powershell -File tools\regress.ps1           # compare
 ```
+
+A case whose input folder is not on this machine is reported as `SKIP` and does not fail the run.
 
 Case file format:
 
@@ -111,3 +122,31 @@ nexoconv log --site <NixSCP site> --nexo "<output>\Nexo" [--save latest.log]   #
 Exit 0 = no problem from files the app made (acceptance criterion), 5 = some. The message patterns live in the
 Nexo profile (`Core/Profiles/nexo-<version>.json`, `log.patterns`); unknown Nexo warnings and errors are still listed
 through a generic rule.
+
+## Screenshots of the app
+
+`tools/snapshots.ps1` builds the app and runs `NexoConverter.exe --render-snapshots` with temporary data (the real
+settings and history are not touched). The PNGs go to `..\snapshots\<date-time>` unless `-Out` is given.
+
+```powershell
+powershell -File tools\snapshots.ps1 -Sample "C:\packs\ItemsAdder" -Loose "C:\packs\loose_set" -Log "C:\logs\latest.log"
+```
+
+`-Sample` is scanned and converted on Quick convert, `-Loose` (a folder of model .json + .png) gives the
+`32-loose-*` shots, `-Log` the Pack check > Server log shots. All three are optional.
+
+## Releasing
+
+`tools/release.ps1` does the whole release: checks (on main, tag free, notes structure), version bump in
+`Directory.Build.props`, `tools/check.ps1`, commit + tag + push, waits for the Release workflow, then verifies the
+release (not a draft, Setup + Portable + .sha256, SHA-256 match, exe version, `releases/latest`) and sets the notes.
+
+```powershell
+powershell -File tools\release.ps1 -Version 3.4.0 -NotesFile ..\notes.md -DryRun          # check only, changes nothing
+powershell -File tools\release.ps1 -Version 3.4.0 -NotesFile ..\notes.md -Message "Nexo Converter 3.4.0: ..."
+powershell -File tools\release.ps1 -Version 3.3.0 -VerifyOnly                               # re-check a published release
+```
+
+The notes file must have `## Tiếng Việt` before `## English`, each with `### ...` sections (the app's update
+dialog reads this structure); a "Full Changelog" link to the previous tag is added when missing. Without
+`-NotesFile`, `-VerifyOnly` leaves the notes as they are.

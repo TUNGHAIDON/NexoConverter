@@ -10,6 +10,7 @@
 # A baseline is a text list "<sha256>  <relative path>" of every file in the output Nexo folder.
 # "java": true also converts the input with the Java reference (NexoConverter.jar --literal) and requires
 # the app output to be byte-identical to it.
+# A case whose input folder does not exist on this machine is reported as SKIP and does not fail the run.
 # Keep this file ASCII: Windows PowerShell 5.1 reads files without BOM as ANSI.
 
 param(
@@ -71,8 +72,14 @@ function Compare-Lists([string[]]$expected, [string[]]$actual) {
 
 $list = Get-Content $Cases -Raw | ConvertFrom-Json
 $failed = 0
+$skipped = 0
 foreach ($c in $list) {
     if ($Only -ne '' -and $c.name -ne $Only) { continue }
+    if (-not (Test-Path -LiteralPath $c.input)) {
+        $skipped++
+        Write-Host ('SKIP {0,-32} input not found: {1}' -f $c.name, $c.input) -ForegroundColor DarkYellow
+        continue
+    }
     $out = Join-Path $work $c.name
     if (Test-Path $out) { Remove-Item $out -Recurse -Force }
     $caseArgs = @()
@@ -150,5 +157,6 @@ foreach ($c in $list) {
 }
 if ($Record) { Write-Host "Baselines written to $baselineDir"; exit 0 }
 if ($failed -gt 0) { Write-Host "$failed case(s) differ" -ForegroundColor Red; exit 1 }
+if ($skipped -gt 0) { Write-Host "All cases that could run match their baselines ($skipped skipped: input not found)" -ForegroundColor Green; exit 0 }
 Write-Host 'All cases match their baselines' -ForegroundColor Green
 exit 0
