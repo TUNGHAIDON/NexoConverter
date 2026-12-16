@@ -7,7 +7,7 @@ public static class ConversionRunner
     public static RunResult Run(string input, string outputDir, IEnumerable<IConverter> converters, ConvertOptions opts,
         ILog log, string? onlyConverter = null, CancellationToken ct = default)
     {
-        using var session = InputSession.Open(input, converters, onlyConverter, ct: ct);
+        using var session = InputSession.Open(input, converters, onlyConverter, ct: ct, loose: opts.LoosePackMode);
         return Run(session, session.Roots, outputDir, opts, log, ct);
     }
 

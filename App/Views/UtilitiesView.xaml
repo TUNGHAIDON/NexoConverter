@@ -37,6 +37,73 @@
                 <TextBlock Text="{s:T U.Sub}" Foreground="{DynamicResource B.Text2}" Margin="0,3,0,0" TextWrapping="Wrap"/>
             </StackPanel>
 
+            <!-- ======================================== conversion options (fixes, cleanup, output, loose folders) -->
+            <!-- the same switches the Quick convert page uses; they are saved and apply to the next conversion -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16" DataContext="{Binding Options}">
+                <StackPanel>
+                    <StackPanel Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="&#xE9E9;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
+                        <TextBlock Text="{s:T U.ConvOptions}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="{s:T U.ConvOptionsSub}" Style="{StaticResource NoteText}" Margin="2,-4,0,6"/>
+                    <!-- ==== fixes & cleanup -->
+                    <TextBlock Text="{s:T Q.OptGroupFix}" Style="{StaticResource OptGroupTitle}" Margin="0,4,0,0"/>
+                    <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding FixKnownBugs}" Margin="0,8">
+                        <StackPanel><TextBlock Text="{s:T Q.FixBugs}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.FixBugsSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
+                    </CheckBox>
+                    <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding SanitizePack}" Margin="0,8">
+                        <StackPanel><TextBlock Text="{s:T Q.Sanitize}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.SanitizeSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
+                    </CheckBox>
+
+                    <!-- ==== output -->
+                    <TextBlock Text="{s:T Q.OptGroupOutput}" Style="{StaticResource OptGroupTitle}" Margin="0,14,0,0"/>
+                    <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding ZipOutput}" Margin="0,8">
+                        <StackPanel><TextBlock Text="{s:T Q.Zip}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.ZipSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
+                    </CheckBox>
+                    <DockPanel Margin="0,8,0,0">
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Skip}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Skip}"/>
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Overwrite}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Overwrite}"/>
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Rename}" ToolTip="{s:T Q.RenameTip}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Rename}"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{s:T Q.Conflict}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <DockPanel Margin="0,12,0,0">
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="QPlainPack" Content="{s:T Q.PlainPackIa}" ToolTip="{s:T Q.PlainPackIaTip}" IsChecked="{Binding PlainPack, Converter={StaticResource Eq}, ConverterParameter=ItemsAdder}"/>
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="QPlainPack" Content="{s:T Q.PlainPackExt}" ToolTip="{s:T Q.PlainPackExtTip}" IsChecked="{Binding PlainPack, Converter={StaticResource Eq}, ConverterParameter=External}"/>
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{s:T Q.PlainPack}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{s:T Q.PlainPackSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- ==== folders of loose model .json + .png without a pack structure -->
+                    <TextBlock Text="{s:T U.Loose.Group}" Style="{StaticResource OptGroupTitle}" Margin="0,18,0,0"/>
+                    <DockPanel Margin="0,8,0,0">
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="ULoose" Content="{s:T U.Loose.Off}" IsChecked="{Binding LoosePack, Converter={StaticResource Eq}, ConverterParameter=Off}"/>
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="ULoose" Content="{s:T U.Loose.Nexo}" ToolTip="{s:T U.Loose.NexoTip}" IsChecked="{Binding LoosePack, Converter={StaticResource Eq}, ConverterParameter=Nexo}"/>
+                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="ULoose" Content="{s:T U.Loose.Ia}" ToolTip="{s:T U.Loose.IaTip}" IsChecked="{Binding LoosePack, Converter={StaticResource Eq}, ConverterParameter=ItemsAdder}"/>
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{s:T U.Loose.Title}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{s:T U.Loose.Sub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource Note}" Margin="0,12,0,0">
+                        <TextBlock Text="{s:T U.Loose.What}" Style="{StaticResource NoteText}"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+
             <!-- ======================================== where to install -->
             <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16">
                 <StackPanel>

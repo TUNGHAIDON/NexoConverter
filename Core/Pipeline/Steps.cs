@@ -10,6 +10,13 @@ public sealed class PrepareStep : IPipelineStep
         if (ctx.Roots.Count == 0)
             throw new IOException("No Oraxen/ItemsAdder data folder found in " + session.Input
                                   + (session.Unsupported.Count > 0 ? " (found only: " + string.Join(", ", session.Unsupported) + " - not supported)" : ""));
+        foreach (var p in session.LoosePacks)
+        {
+            if (p.Items > 0 || p.Models > 0)
+                ctx.Counting.Info($"Built a {p.Mode} pack \"{p.Namespace}\" from loose files in {p.Source}: {p.Items} item(s), {p.Models} model(s), {p.Textures} texture(s)");
+            foreach (var n in p.Notes) ctx.Counting.Info($"Loose pack {p.Namespace}: {n}");
+            foreach (var w in p.Warnings) ctx.Counting.Warn($"Loose pack {p.Namespace}: {w}");
+        }
         foreach (var s in session.SkippedRoots)
             ctx.Counting.Warn($"Skipped {s.Root.Name} at {s.Root.Path}: {s.Reason}");
         if (ctx.OutputNexo.StartsWith(Path.GetFullPath(session.SourceDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))

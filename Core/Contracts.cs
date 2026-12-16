@@ -85,6 +85,9 @@ public sealed class ConvertOptions
     public bool ConvertPlainPacks { get; set; } = true;
     /// <summary>How plain resource packs are converted (see <see cref="PlainPackMode"/>).</summary>
     public PlainPackMode PlainPackMode { get; set; } = PlainPackMode.ItemsAdder;
+    /// <summary>Folders of loose models and textures (no assets/): built into a Nexo or ItemsAdder pack while the input
+    /// is opened (see <see cref="LoosePack"/>), or left out. Passed to <see cref="InputSession.Open"/>.</summary>
+    public LoosePackMode LoosePackMode { get; set; } = LoosePackMode.Off;
 
     /// <summary>Reads / writes the flag of one content feature.</summary>
     public bool this[ConvertFeature f]

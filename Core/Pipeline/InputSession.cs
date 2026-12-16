@@ -33,6 +33,10 @@ public sealed class InputSession : IDisposable
     /// <summary>ItemsAdder contents/ folders scanned without their plugin folder. The glyph characters ItemsAdder
     /// assigned are kept in ItemsAdder/storage next to it, so glyphs get new characters unless that folder is picked.</summary>
     public IReadOnlyList<ContentsOnlyInput> ContentsOnly { get; private set; } = Array.Empty<ContentsOnlyInput>();
+    /// <summary>Folders of loose models and textures (no assets/ structure) found in the input, built or not.</summary>
+    public IReadOnlyList<string> LooseModelDirs { get; private init; } = Array.Empty<string>();
+    /// <summary>Packs built from <see cref="LooseModelDirs"/> (empty when <see cref="LoosePackMode.Off"/>).</summary>
+    public IReadOnlyList<LoosePackInfo> LoosePacks { get; private init; } = Array.Empty<LoosePackInfo>();
 
     private static readonly string[] KnownOtherPlugins =
     { "MMOItems", "ModelEngine", "MythicMobs", "MythicLib", "MMOCore", "MCCosmetics", "HMCCosmetics", "CosmeticsCore",
@@ -58,7 +62,8 @@ public sealed class InputSession : IDisposable
     }
 
     public static InputSession Open(string input, IEnumerable<IConverter> converters, string? onlyConverter = null,
-        string preferSource = "ItemsAdder", CancellationToken ct = default, Action<double>? progress = null)
+        string preferSource = "ItemsAdder", CancellationToken ct = default, Action<double>? progress = null,
+        LoosePackMode loose = LoosePackMode.Off)
     {
         input = System.IO.Path.GetFullPath(input);
         var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "nexoconv-" + Guid.NewGuid().ToString("N")[..10]);
@@ -82,17 +87,22 @@ public sealed class InputSession : IDisposable
             var roots = new List<PluginRoot>();
             var looseNs = new List<string>();
             var ia = list.FirstOrDefault(c => c.Name.Equals("ItemsAdder", StringComparison.OrdinalIgnoreCase));
-            Search(src, 0, list, roots, ia != null ? looseNs : null, new SearchCtx { Temp = temp, Origin = File.Exists(input) ? input : null, Ct = ct, Map = map });
+            var looseModels = new List<string>();
+            Search(src, 0, list, roots, ia != null ? looseNs : null,
+                new SearchCtx { Temp = temp, Origin = File.Exists(input) ? input : null, Ct = ct, Map = map, LooseModels = looseModels });
             ct.ThrowIfCancellationRequested();
             if (ia != null && looseNs.Count > 0)
                 foreach (var synthetic in WrapLooseNamespaces(looseNs, roots, temp, map, ct))
                     roots.Add(new PluginRoot(synthetic, ia));
             ct.ThrowIfCancellationRequested();
+            var built = BuildLoosePacks(looseModels, loose, list, roots, temp, map, ct);
             var skipped = RootDeduper.Deduplicate(roots, preferSource);
             var unsupported = roots.Count == 0 ? FindUnsupported(src) : new List<string>();
+            if (roots.Count == 0 && looseModels.Count > 0) unsupported.Insert(0, "loose models (.json + .png, no assets/)");
             ct.ThrowIfCancellationRequested();
             progress?.Invoke(1);
-            var session = new InputSession(input, src, roots, temp) { SkippedRoots = skipped, Unsupported = unsupported, _realMap = map };
+            var session = new InputSession(input, src, roots, temp)
+            { SkippedRoots = skipped, Unsupported = unsupported, _realMap = map, LooseModelDirs = looseModels, LoosePacks = built };
             if (ia != null)
             {
                 var contentsOnly = new List<ContentsOnlyInput>();
@@ -163,6 +173,7 @@ public sealed class InputSession : IDisposable
         public string? Origin;
         public CancellationToken Ct;
         public required Dictionary<string, (string Real, bool InZip)> Map;
+        public List<string>? LooseModels;
     }
     private const int MaxNestedZips = 60;
     private const long MaxNestedZipBytes = 2L << 30;
@@ -176,6 +187,8 @@ public sealed class InputSession : IDisposable
         // whole, like ItemsAdder loads it, instead of guessing which subfolders are namespaces
         if (looseNs != null && IsIaContentsDir(dir)) { looseNs.Add(dir); return; }
         if (looseNs != null && IsIaNamespaceDir(dir)) { looseNs.Add(dir); return; }
+        // Blockbench exports side by side (sword.json + sword.png); subfolders are searched on
+        if (ctx.LooseModels != null && LoosePack.IsLooseModelDir(dir)) ctx.LooseModels.Add(dir);
         if (depth >= MaxSearchDepth) return;
         foreach (var child in FileUtil.List(dir))
         {
@@ -295,6 +308,65 @@ public sealed class InputSession : IDisposable
             result.Add(root);
         }
         return result;
+    }
+
+    /// <summary>
+    /// Builds a pack from each loose model folder into temp/loosepack/N: a "Nexo" folder (passthrough converter)
+    /// or an ItemsAdder/contents/&lt;ns&gt; namespace (ItemsAdder converter), depending on <paramref name="mode"/>.
+    /// </summary>
+    private static List<LoosePackInfo> BuildLoosePacks(List<string> dirs, LoosePackMode mode, List<IConverter> converters,
+        List<PluginRoot> roots, string temp, Dictionary<string, (string Real, bool InZip)> map, CancellationToken ct)
+    {
+        var built = new List<LoosePackInfo>();
+        if (mode == LoosePackMode.Off || dirs.Count == 0) return built;
+        IConverter? conv = mode == LoosePackMode.Nexo
+            ? converters.FirstOrDefault(c => c is NexoPassthroughConverter)
+            : converters.FirstOrDefault(c => c.Name.Equals("ItemsAdder", StringComparison.OrdinalIgnoreCase));
+        if (conv == null) return built;
+        int n = 0;
+        foreach (var dir in dirs)
+        {
+            ct.ThrowIfCancellationRequested();
+            var baseDir = System.IO.Path.Combine(temp, "loosepack", (++n).ToString());
+            try
+            {
+                string root;
+                LoosePackInfo info;
+                if (mode == LoosePackMode.Nexo)
+                {
+                    root = System.IO.Path.Combine(baseDir, "Nexo");
+                    info = LoosePack.Build(dir, root, mode, ct);
+                }
+                else
+                {
+                    root = System.IO.Path.Combine(baseDir, "ItemsAdder");
+                    var tmpNs = System.IO.Path.Combine(root, "contents", "_building");
+                    info = LoosePack.Build(dir, tmpNs, mode, ct);
+                    var ns = System.IO.Path.Combine(root, "contents", info.Namespace);
+                    Directory.Move(tmpNs, ns);
+                    map[ns] = (dir, false);
+                }
+                map[root] = (dir, false);
+                roots.Add(new PluginRoot(root, conv) { Origin = ResolveOrigin(dir, map) });
+                built.Add(info with { Source = ResolveOrigin(dir, map) ?? dir });
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception e)
+            {
+                built.Add(new LoosePackInfo(dir, "", mode, 0, 0, 0, Array.Empty<string>(), new[] { "Could not build a pack: " + e.Message }));
+            }
+        }
+        return built;
+    }
+
+    /// <summary>The .zip a temp path was extracted from (null for real folders).</summary>
+    private static string? ResolveOrigin(string path, Dictionary<string, (string Real, bool InZip)> map)
+    {
+        foreach (var kv in map.OrderByDescending(k => k.Key.Length))
+            if (kv.Value.InZip && (path.Equals(kv.Key, StringComparison.OrdinalIgnoreCase)
+                                   || path.StartsWith(kv.Key.TrimEnd('\\', '/') + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+                return kv.Value.Real;
+        return null;
     }
 
     internal string NewTempDir(string name)

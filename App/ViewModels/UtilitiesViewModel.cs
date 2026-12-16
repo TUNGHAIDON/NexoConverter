@@ -12,7 +12,8 @@ namespace NexoConverter.App.ViewModels;
 /// <summary>
 /// The Utilities page: Nexo extras (PackSquash, LobFile, Text Effects by Akis) installed into a local Nexo folder or
 /// straight onto the server through NixSCP, plus the tool cards that used to be in Settings (NixSCP, Nexo plugin jar,
-/// reference check, data folder) — those bind to <see cref="Settings"/>.
+/// reference check, data folder) — those bind to <see cref="Settings"/> — and the conversion options card
+/// (fixes &amp; cleanup, output, loose model folders), bound to <see cref="Options"/>.
 /// </summary>
 public sealed class UtilitiesViewModel : ObservableObject
 {
@@ -21,6 +22,8 @@ public sealed class UtilitiesViewModel : ObservableObject
 
     public SettingsViewModel Settings => _main.Settings;
     public PushViewModel Push => _main.Push;
+    /// <summary>Conversion options shown on this page (fixes, cleanup, output, loose folders); shared with Quick convert.</summary>
+    public OptionsViewModel Options => _main.Quick.Options;
 
     public UtilitiesViewModel(MainViewModel main)
     {

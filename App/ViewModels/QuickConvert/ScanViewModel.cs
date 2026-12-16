@@ -27,6 +27,11 @@ public sealed class ScanViewModel : ObservableObject
         _isRunning = isRunning;
         options.FeaturesBulkChanged += RebuildVisible;
         options.FeatureToggled += RebuildVisible;
+        // loose model folders are built (or not) while the input is opened: scan again when they were found
+        options.LoosePackChanged += () =>
+        {
+            if (_session is { LooseModelDirs.Count: > 0 } && !IsBusy && !string.IsNullOrEmpty(InputPath)) _ = Rescan();
+        };
 
         PickInputCommand = new AsyncCommand(PickInput, () => !IsBusy);
         RescanCommand = new AsyncCommand(Rescan, () => !IsBusy && !string.IsNullOrEmpty(InputPath));
@@ -296,7 +301,7 @@ public sealed class ScanViewModel : ObservableObject
             await Task.Run(() => old?.Dispose());
             cts.Token.ThrowIfCancellationRequested();
             var openProgress = ProgressSink(cts, 0, OpenShare);
-            session = await Task.Run(() => InputSession.Open(input, AppServices.CreateConverters(), ct: cts.Token, progress: openProgress), cts.Token);
+            session = await Task.Run(() => InputSession.Open(input, AppServices.CreateConverters(), ct: cts.Token, progress: openProgress, loose: _options.LoosePack), cts.Token);
             cts.Token.ThrowIfCancellationRequested();
             _session = session;
             foreach (var r in session.Roots)
@@ -324,8 +329,8 @@ public sealed class ScanViewModel : ObservableObject
             OnPropertyChanged(nameof(SkippedText)); OnPropertyChanged(nameof(HasSkipped));
             if (session.Roots.Count == 0)
             {
-                Status = session.Unsupported.Count > 0
-                    ? Loc.F("Q.NoPluginsFound", string.Join(", ", session.Unsupported))
+                Status = session.LooseModelDirs.Count > 0 ? Loc.F("Q.LooseFound", session.LooseModelDirs.Count)
+                    : session.Unsupported.Count > 0 ? Loc.F("Q.NoPluginsFound", string.Join(", ", session.Unsupported))
                     : Loc.T("Q.NoPlugins");
                 return;
             }
@@ -436,6 +441,10 @@ public sealed class ScanViewModel : ObservableObject
             : c.PluginFolder == null ? Loc.T("Q.ContentsOnly.NoPlugin")
             : c.HasGlyphCache ? Loc.F("Q.ContentsOnly.Cache", Path.GetFileName(c.PluginFolder))
             : Loc.F("Q.ContentsOnly", Path.GetFileName(c.PluginFolder));
+        // loose model folders the app built a pack structure for
+        if (ContentsNotice == null && session is { LoosePacks.Count: > 0 } s)
+            ContentsNotice = Loc.F("Q.LooseBuilt", s.LoosePacks.Count, s.LoosePacks.Sum(p => p.Items),
+                Loc.T(s.LoosePacks[0].Mode == LoosePackMode.Nexo ? "U.Loose.Nexo" : "U.Loose.Ia"));
     }
 
     private void ApplyScan(ScanResult scan)

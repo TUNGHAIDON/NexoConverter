@@ -84,6 +84,7 @@ nexoconv <input folder|zip> <output folder> [options]
   --prefer <name>                 preferred source when several are found (default: ItemsAdder)
   --no-items --no-glyphs --no-recipes --no-pack --no-settings
   --plain-pack ia|external        plain resource packs: as ItemsAdder (default) or third-party pack
+  --loose off|nexo|ia             loose model .json + .png folders (no assets/): leave out (default) or build a pack
                                   skip a part of the conversion
   --literal                       convert literally: no known-bug fixes, no pack sanitizing
   --no-sanitize                   do not clean the resource pack

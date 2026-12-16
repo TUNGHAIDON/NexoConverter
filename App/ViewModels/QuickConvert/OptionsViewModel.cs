@@ -19,6 +19,8 @@ public sealed class OptionsViewModel : ObservableObject
     public event Action? FeaturesBulkChanged;
     /// <summary>Raised after one feature was switched (the scan list shows only switched-on content).</summary>
     public event Action? FeatureToggled;
+    /// <summary>Raised when the loose-pack mode changed: it decides what the scan finds, so an opened input is scanned again.</summary>
+    public event Action? LoosePackChanged;
 
     public OptionsViewModel(Func<bool> isRunning)
     {
@@ -148,19 +150,24 @@ public sealed class OptionsViewModel : ObservableObject
     }
 
     // ------------------------------------------------------------------ fixes, cleanup and output
-    private bool _fix, _sanitize, _zip; private ConflictMode _conflict; private PlainPackMode _plainPack;
+    private bool _fix, _sanitize, _zip; private ConflictMode _conflict; private PlainPackMode _plainPack; private LoosePackMode _loosePack;
     // remembered for the next start (the Settings page no longer has its own copy of these options)
     public bool FixKnownBugs { get => _fix; set { if (Set(ref _fix, value)) SaveDefaults(); } }
     public bool SanitizePack { get => _sanitize; set { if (Set(ref _sanitize, value)) SaveDefaults(); } }
     public bool ZipOutput { get => _zip; set { if (Set(ref _zip, value)) SaveDefaults(); } }
     public ConflictMode Conflict { get => _conflict; set { if (Set(ref _conflict, value)) SaveDefaults(); } }
     public PlainPackMode PlainPack { get => _plainPack; set { if (Set(ref _plainPack, value)) SaveDefaults(); } }
+    public LoosePackMode LoosePack
+    {
+        get => _loosePack;
+        set { if (Set(ref _loosePack, value)) { SaveDefaults(); if (!_loadingDefaults) LoosePackChanged?.Invoke(); } }
+    }
     private bool _loadingDefaults;
     private void SaveDefaults()
     {
         if (_loadingDefaults) return;
         var d = SettingsService.Current.Defaults;
-        d.FixKnownBugs = _fix; d.SanitizePack = _sanitize; d.ZipOutput = _zip; d.Conflict = _conflict; d.PlainPack = _plainPack;
+        d.FixKnownBugs = _fix; d.SanitizePack = _sanitize; d.ZipOutput = _zip; d.Conflict = _conflict; d.PlainPack = _plainPack; d.LoosePack = _loosePack;
         SettingsService.Save();
     }
     private bool _optionsOpen;
@@ -184,14 +191,14 @@ public sealed class OptionsViewModel : ObservableObject
     {
         var d = SettingsService.Current.Defaults;
         _loadingDefaults = true;
-        FixKnownBugs = d.FixKnownBugs; SanitizePack = d.SanitizePack; ZipOutput = d.ZipOutput; Conflict = d.Conflict; PlainPack = d.PlainPack;
+        FixKnownBugs = d.FixKnownBugs; SanitizePack = d.SanitizePack; ZipOutput = d.ZipOutput; Conflict = d.Conflict; PlainPack = d.PlainPack; LoosePack = d.LoosePack;
         _loadingDefaults = false;
     }
 
-    /// <summary>Factory defaults: fixes and cleanup on, no zip, skip existing files, every content feature on.</summary>
+    /// <summary>Factory defaults: fixes and cleanup on, no zip, skip existing files, loose folders left out, every content feature on.</summary>
     public void RestoreDefaults()
     {
-        FixKnownBugs = true; SanitizePack = true; ZipOutput = false; Conflict = ConflictMode.Skip; PlainPack = PlainPackMode.ItemsAdder;
+        FixKnownBugs = true; SanitizePack = true; ZipOutput = false; Conflict = ConflictMode.Skip; PlainPack = PlainPackMode.ItemsAdder; LoosePack = LoosePackMode.Off;
         SetAllFeatures(true);
     }
 
@@ -204,6 +211,7 @@ public sealed class OptionsViewModel : ObservableObject
             ZipOutput = ZipOutput,
             Conflict = Conflict,
             PlainPackMode = PlainPack,
+            LoosePackMode = LoosePack,
             // only the fixups the target Nexo version's profile lists
             Profile = NexoProfile.Active,
         };

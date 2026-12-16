@@ -586,42 +586,15 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <!-- ==== fixes & cleanup -->
-                            <TextBlock Text="{s:T Q.OptGroupFix}" Style="{StaticResource OptGroupTitle}" Margin="0,14,0,0"/>
-                            <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding FixKnownBugs}" Margin="0,8">
-                                <StackPanel><TextBlock Text="{s:T Q.FixBugs}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.FixBugsSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
-                            </CheckBox>
-                            <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding SanitizePack}" Margin="0,8">
-                                <StackPanel><TextBlock Text="{s:T Q.Sanitize}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.SanitizeSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
-                            </CheckBox>
-
-                            <!-- ==== output -->
-                            <TextBlock Text="{s:T Q.OptGroupOutput}" Style="{StaticResource OptGroupTitle}" Margin="0,14,0,0"/>
-                            <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding ZipOutput}" Margin="0,8">
-                                <StackPanel><TextBlock Text="{s:T Q.Zip}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.ZipSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
-                            </CheckBox>
-                            <DockPanel Margin="0,8,0,0">
-                                <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Skip}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Skip}"/>
-                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Overwrite}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Overwrite}"/>
-                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Rename}" ToolTip="{s:T Q.RenameTip}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Rename}"/>
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock Text="{s:T Q.Conflict}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            </DockPanel>
-                            <DockPanel Margin="0,12,0,0">
-                                <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QPlainPack" Content="{s:T Q.PlainPackIa}" ToolTip="{s:T Q.PlainPackIaTip}" IsChecked="{Binding PlainPack, Converter={StaticResource Eq}, ConverterParameter=ItemsAdder}"/>
-                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QPlainPack" Content="{s:T Q.PlainPackExt}" ToolTip="{s:T Q.PlainPackExtTip}" IsChecked="{Binding PlainPack, Converter={StaticResource Eq}, ConverterParameter=External}"/>
-                                    </StackPanel>
-                                </Border>
-                                <StackPanel Margin="0,0,12,0">
-                                    <TextBlock Text="{s:T Q.PlainPack}" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{s:T Q.PlainPackSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </DockPanel>
+                            <!-- ==== fixes, cleanup and output live on the Utilities page -->
+                            <Border Background="{DynamicResource B.SubCard}" CornerRadius="10" Padding="12,9" Margin="0,10,8,0">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Small}" Content="{s:T Q.OpenUtilOptions}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="utils"/>
+                                    <TextBlock Text="&#xE946;" FontFamily="{StaticResource F.Icons}" Foreground="{DynamicResource B.Accent}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock Text="{s:T Q.MovedToUtils}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Border>
                         </StackPanel>
                     </StackPanel>
                 </Border>

@@ -184,6 +184,22 @@ public partial class App : Application
                 await Shot("04c-quick-groups-open");
                 foreach (var g in vm.Quick.PluginGroups) g.IsExpanded = false;
             }
+            // a folder of loose model .json + .png (NEXOCONV_SNAPSHOT_LOOSE): reported with the option off, then built
+            // as a Nexo pack (switching the option scans again) and converted
+            if (Environment.GetEnvironmentVariable("NEXOCONV_SNAPSHOT_LOOSE") is { } looseDir && Directory.Exists(looseDir))
+            {
+                vm.Quick.Options.LoosePack = LoosePackMode.Off;
+                await vm.Quick.OpenInputAsync(looseDir);
+                await Shot("32-loose-found");
+                vm.Quick.Options.LoosePack = LoosePackMode.Nexo;
+                for (int i = 0; i < 200 && (vm.Quick.IsScanning || !vm.Quick.HasCategories); i++) await Task.Delay(25);
+                await Shot("32b-loose-built");
+                report.AppendLine($"loose: roots={vm.Quick.Scan.Session?.Roots.Count} packs={vm.Quick.Scan.Session?.LoosePacks.Count} " +
+                                  $"items={vm.Quick.Scan.Session?.LoosePacks.Sum(p => p.Items)} categories={vm.Quick.Categories.Count}");
+                await vm.Quick.RunConversionAsync();
+                await Shot("32c-loose-result");
+                vm.Quick.Options.LoosePack = LoosePackMode.Off;
+            }
             vm.Navigate("check");
             if (Directory.Exists(vm.Check.Folder)) await vm.Check.ValidateAsync();
             await Shot("05-check");

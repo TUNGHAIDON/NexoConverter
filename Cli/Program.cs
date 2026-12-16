@@ -193,6 +193,8 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
           --no-dialogs       dialogs (dialogs/)
           --no-recipes       recipes (recipes/)
           --plain-pack ia|external   plain resource packs: as an ItemsAdder namespace (default) or a third-party pack
+          --loose off|nexo|ia        folders of loose model .json + .png (no assets/): leave out (default) or build a pack
+                                     in the Nexo layout or as an ItemsAdder namespace
         Fixes & output:
           --literal          reproduce Nexo's converter output exactly (no bug fixes, no sanitize)
           --no-fix           do not fix known Nexo converter bugs
@@ -250,6 +252,7 @@ for (int i = 2; i < args.Length; i++)
         case "--no-paintings": o.ConvertPaintings = false; break;
         case "--no-music-discs": case "--no-discs": o.ConvertMusicDiscs = false; break;
         case "--no-dialogs": o.ConvertDialogs = false; break;
+        case "--loose": o.LoosePackMode = args[++i].ToLowerInvariant() switch { "nexo" => LoosePackMode.Nexo, "ia" or "itemsadder" => LoosePackMode.ItemsAdder, _ => LoosePackMode.Off }; break;
         case "--plain-pack": o.PlainPackMode = args[++i].ToLowerInvariant() is "external" or "third-party" ? PlainPackMode.External : PlainPackMode.ItemsAdder; break;
         case "--no-fix": o.FixKnownBugs = false; break;
         case "--literal": o.FixKnownBugs = false; o.SanitizePack = false; break;
@@ -265,7 +268,7 @@ for (int i = 2; i < args.Length; i++)
 IConverter[] converters = { new NexoPassthroughConverter(), new OraxenConverter(), new ItemsAdderConverter(), new ResourcePackConverter(new ItemsAdderConverter()) };
 try
 {
-    using var session = InputSession.Open(args[0], converters, only, prefer);
+    using var session = InputSession.Open(args[0], converters, only, prefer, loose: o.LoosePackMode);
     var r = ConversionRunner.Run(session, session.Roots, args[1], o, new ConsoleLog());
     Console.WriteLine($"written={r.FilesWritten} skipped={r.FilesSkipped} overwritten={r.FilesOverwritten} renamed={r.FilesRenamed} warnings={r.Warnings} errors={r.Errors}");
     return r.Errors > 0 ? 3 : 0;
