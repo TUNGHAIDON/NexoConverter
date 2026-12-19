@@ -135,7 +135,7 @@ public sealed class SettingsViewModel : ObservableObject
         set { if (S.Theme == value) return; S.Theme = value; AppServices.ApplyTheme(value); SettingsService.Save(); OnPropertyChanged(); }
     }
     public string NixPath { get => S.NixScpPath; set { S.NixScpPath = value; Save(); _main.Push.RefreshNix(); } }
-    public string RemotePath { get => S.RemoteBasePath; set { S.RemoteBasePath = value; Save(); } }
+    public string RemotePath { get => _main.Push.RemoteBase; set => _main.Push.RemoteBase = value; }
     public string SettingsFile => SettingsService.FilePath;
     public string Version => MainViewModel.AppVersionDisplay;
     public UpdateViewModel Updates => _main.Updates;

@@ -124,6 +124,15 @@ public class FixupTests : IDisposable
         Assert.Equal("pack/external_packs/Anim/pack.mcmeta", Assert.Single(ctx.Records).Path);
     }
 
+    [Fact]
+    public void Overlay_entry_outside_the_pack_never_moves_a_folder()
+    {
+        Write("victim/keep.txt", "x");
+        Write("pack/external_packs/Anim/pack.mcmeta", """{"pack":{"pack_format":34},"overlays":{"entries":[{"formats":[34,40],"directory":"../../../victim"}]}}""");
+        Apply(new OverlayNamesFixup(), Ctx());
+        Assert.True(File.Exists(Path.Combine(Root, "victim/keep.txt")));
+    }
+
     private FixupContext RunJson(params string[] onlyIds)
     {
         var o = new ConvertOptions();

@@ -30,7 +30,6 @@ public sealed class LogRow
     public string Location => $"L{Entry.Line}  {Entry.Time}" + (Entry.File != null ? "  ·  " + Entry.File : "") + (Entry.Count > 1 ? $"  ·  ×{Entry.Count}" : "");
     public string Raw => Entry.Message + (Entry.Stack.Count > 0 ? "\n" + string.Join("\n", Entry.Stack) : "");
     public bool CanOpen => Entry.LocalPath != null;
-    public bool IsStale => Entry.Origin == LogOrigin.Stale;
     public string Glyph => Entry.Severity switch { IssueSeverity.Error => "", IssueSeverity.Warning => "", _ => "" };
 }
 
@@ -84,7 +83,7 @@ public sealed class ServerLogViewModel : ObservableObject
     public string LogFile { get => _logFile; set { if (Set(ref _logFile, value)) CommandManager.InvalidateRequerySuggested(); } }
 
     private bool _wholeLog;
-    public bool WholeLog { get => _wholeLog; set { if (Set(ref _wholeLog, value) && _report != null) _ = AnalyzeAsync(); } }
+    public bool WholeLog { get => _wholeLog; set { if (Set(ref _wholeLog, value) && _report != null && !IsBusy) _ = AnalyzeAsync(); } }
 
     private bool _busy;
     public bool IsBusy { get => _busy; private set { if (Set(ref _busy, value)) CommandManager.InvalidateRequerySuggested(); } }
@@ -193,7 +192,7 @@ public sealed class ServerLogViewModel : ObservableObject
                 Profile = NexoProfile.Active, NexoDir = Directory.Exists(nexo) ? nexo : null, WholeLog = whole,
             }));
         }
-        catch (Exception e) { Status = e.Message; StatusError = true; }
+        catch (Exception e) { _report = null; Status = e.Message; StatusError = true; }
         finally { IsBusy = false; }
         Rebuild();
         RaiseAll();

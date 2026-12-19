@@ -370,7 +370,8 @@ public sealed class ScanViewModel : ObservableObject
             }
             else session?.Dispose();
         }
-        catch (Exception e) { Status = Loc.F("Q.ScanFailed", e.Message); }
+        catch (Exception e) when (_cts == cts) { Status = Loc.F("Q.ScanFailed", e.Message); }
+        catch (Exception) { }
         finally
         {
             if (_cts == cts) { IsScanning = false; _userCancelledScan = false; }
@@ -383,6 +384,7 @@ public sealed class ScanViewModel : ObservableObject
         PluginGroups.Clear();
         SkippedPlugins.Clear();
         SetContentsNotice(null);
+        foreach (var c in _allCategories) c.Feature = null;
         _allCategories = new List<CategoryVm>();
         OnPropertyChanged(nameof(SkippedText)); OnPropertyChanged(nameof(HasSkipped));
         Categories.Clear();
@@ -451,6 +453,7 @@ public sealed class ScanViewModel : ObservableObject
     {
         _scan = scan;
         Categories.Clear();
+        foreach (var c in _allCategories) c.Feature = null;
         _allCategories = new List<CategoryVm>();
         _nodes.Clear();
         var expanded = SettingsService.Current.ExpandedGroups;

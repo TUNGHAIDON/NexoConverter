@@ -141,6 +141,12 @@ internal sealed class IaConversion
             return;
         }
         string ns = Nodes.GetString(iaNode, null, "info", "namespace") ?? "null";   // "null" like Kotlin concat
+        // the namespace becomes a folder name: "C:/x" or "../.." would write outside the output folder
+        if (!System.Text.RegularExpressions.Regex.IsMatch(ns, "^[A-Za-z0-9_.-]+$") || ns.Trim('.').Length == 0)
+        {
+            _log.Error($"Invalid namespace '{ns}' in {rel}, file skipped");
+            return;
+        }
         string fileName = Path.GetFileName(itemFile);
         string nexoItemFile = Path.Combine(_out, "items", "itemsadder", ns, fileName);
         YMap nexoItemNode;
@@ -852,6 +858,8 @@ internal sealed class IaConversion
         if (_fix && IsVanillaRef(s)) return new YMap { ["minecraft_type"] = VanillaName(s) };
         if (s.Contains(':')) return new YMap { ["nexo_item"] = SubstringAfter(JavaString(ChangedOr(s, s)), ":") };
         if (Upper(s) == s) return new YMap { ["minecraft_type"] = s };
+        // fix mode: a bare lower-case id is resolved like the result item (Nexo cannot read a plain string)
+        if (_fix) return IaStaticData.MatchMaterial(Upper(s)) ? new YMap { ["minecraft_type"] = Upper(s) } : new YMap { ["nexo_item"] = ChangedOr(s, s) };
         return s;
     }
 

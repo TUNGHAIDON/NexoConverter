@@ -46,12 +46,4 @@ public static class VietQr
         }
         return crc;
     }
-
-    /// <summary>True when the trailing 6304XXXX CRC matches the rest of the payload.</summary>
-    public static bool CrcValid(string payload)
-    {
-        int i = payload.LastIndexOf("6304", StringComparison.Ordinal);
-        if (i < 0 || i + 8 != payload.Length) return false;
-        return Crc16(payload[..(i + 4)]).ToString("X4") == payload[(i + 4)..].ToUpperInvariant();
-    }
 }

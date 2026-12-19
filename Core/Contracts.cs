@@ -47,6 +47,9 @@ public enum PlainPackMode
     ItemsAdder,
     /// <summary>Copied unchanged (CMD overrides included) to pack/external_packs/&lt;pack&gt;; no Nexo items.</summary>
     External,
+    /// <summary>Native Nexo layout: items/&lt;pack&gt;.yml (one item per custom model, same material + custom_model_data)
+    /// and pack/assets.</summary>
+    Nexo,
 }
 
 /// <summary>User-selectable options (Nexo's converter.yml flags plus app extras).</summary>

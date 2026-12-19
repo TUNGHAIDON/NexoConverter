@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace NexoConverter.Core;
 
@@ -175,9 +176,20 @@ public static class NexoUtilities
     }
 
     // ------------------------------------------------------------------ Text Effects by Akis
-    /// <summary>Downloads the latest Text Effects by Akis from Modrinth (SHA-512 checked) into pack/external_packs.</summary>
-    public static async Task InstallTextEffectsAsync(INexoTarget t, string workDir, ILog log, CancellationToken ct)
+    /// <summary>The effects file inside the pack (README "Changing effects": one TEXT_EFFECT line per text colour).</summary>
+    public const string TextEffectsConfigEntry = "assets/minecraft/shaders/include/text_effects_config.glsl";
+
+    /// <summary>
+    /// Downloads the latest Text Effects by Akis from Modrinth (SHA-512 checked) into pack/external_packs. With
+    /// <paramref name="config"/> (TEXT_EFFECT lines) the pack's text_effects_config.glsl is replaced by it first.
+    /// </summary>
+    public static async Task InstallTextEffectsAsync(INexoTarget t, string? config, string workDir, ILog log, CancellationToken ct)
     {
+        if (config != null)
+        {
+            var problems = ParseTextEffects(config).Where(r => r.Error != null).Select(r => r.Error!).ToList();
+            if (problems.Count > 0) throw new InvalidDataException("Text Effects config: " + string.Join("; ", problems));
+        }
         log.Info("Looking up Text Effects by Akis on Modrinth…");
         var versions = JsonNode.Parse(await Http.Client.GetStringAsync("https://api.modrinth.com/v2/project/text-effects-by-akis/version", ct))!.AsArray();
         var v = versions.FirstOrDefault() ?? throw new InvalidOperationException("No version on Modrinth");
@@ -192,15 +204,109 @@ public static class NexoUtilities
             if (!got.Equals(want, StringComparison.OrdinalIgnoreCase)) { File.Delete(local); throw new InvalidDataException("Text Effects: SHA-512 mismatch"); }
             log.Info("SHA-512 checked");
         }
+        if (config != null && !SameLines(config, DefaultTextEffectsConfig))
+        {
+            WriteTextEffectsConfig(local, config);
+            log.Info($"{TextEffectsConfigEntry}: {ParseTextEffects(config).Count} custom effect(s)");
+        }
         await t.PutFileAsync($"{ExternalPacks}/{TextEffectsFile}", local, ct);
         log.Success($"{ExternalPacks}/{TextEffectsFile} ({v["version_number"]})");
     }
 
-    /// <summary>Colour codes of the effects (MiniMessage: &lt;#E6FFFE&gt;text).</summary>
-    public static readonly (string Hex, string Name)[] TextEffects =
+    /// <summary>Replaces text_effects_config.glsl in the pack zip with the given TEXT_EFFECT lines.</summary>
+    public static void WriteTextEffectsConfig(string zip, string config)
     {
-        ("#E6FFFE", "Rainbow"), ("#E6FFFA", "Wave"), ("#E6E7FE", "Glow"), ("#E6E3FE", "Shake"), ("#E6D7FE", "Bounce"),
+        using var z = ZipFile.Open(zip, ZipArchiveMode.Update);
+        z.GetEntry(TextEffectsConfigEntry)?.Delete();
+        using var w = new StreamWriter(z.CreateEntry(TextEffectsConfigEntry).Open(), new UTF8Encoding(false));
+        w.Write("void textEffectsConfig() {\n");
+        foreach (var l in Lines(config)) w.Write("    " + l + "\n");
+        w.Write("}\n");
+    }
+
+    /// <summary>The pack's own effects (Text Effects by Akis 2.0): MiniMessage &lt;#E6FFFE&gt;text uses the first line.</summary>
+    public const string DefaultTextEffectsConfig = """
+        TEXT_EFFECT(0x4E5C24) { recolor(0xFFFFFF); noShadow(); }
+        TEXT_EFFECT(0xE6FFFE) { rainbow(); }
+        TEXT_EFFECT(0xE6FFFA) { wave(); }
+        TEXT_EFFECT(0xE6FBFE) { rainbow(); wave(); }
+        TEXT_EFFECT(0xE6FBFA) { jump(); }
+        TEXT_EFFECT(0xE6F7FE) { rainbow(); jump(); }
+        TEXT_EFFECT(0xE6F7FA) { blink(); }
+        TEXT_EFFECT(0xE6F3FE) { outline(0x000000); }
+        TEXT_EFFECT(0xE6F3FA) { rainbow(); outline(0x000000); }
+        TEXT_EFFECT(0xE6EFFE) { gradient(0xFF9CF5, 0x5B3FC4); }
+        TEXT_EFFECT(0xE6EFFA) { bands(0xFF9CF5, 0xC87BFF, 0x8257F5); outline(0x000000); extrude(2, 0x4A35A0); shine(); }
+        TEXT_EFFECT(0xE6EBFE) { bands(0xFFF29C, 0xFFBE82, 0xF57A58); outline(0x000000); extrude(2, 0x8F2F2A); shine(); }
+        TEXT_EFFECT(0xE6EBFA) { flow(0xFF5FD2, 0x5FD2FF); }
+        TEXT_EFFECT(0xE6E7FE) { recolor(0xFFFFFF); glow(0xB45CFF); }
+        TEXT_EFFECT(0xE6E7FA) { recolor(0xFFD84A); shine(); sparkle(); }
+        TEXT_EFFECT(0xE6E3FE) { recolor(0xFF4A4A); shake(); }
+        TEXT_EFFECT(0xE6E3FA) { recolor(0x7CFF6B); glitch(); }
+        TEXT_EFFECT(0xE6DFFE) { recolor(0x6BD5FF); sway(); }
+        TEXT_EFFECT(0xE6DFFA) { recolor(0xFF7AA8); pulse(); }
+        TEXT_EFFECT(0xE6DBFE) { recolor(0xFFFFFF); shadowColor(0xB0306A); }
+        TEXT_EFFECT(0xE6DBFA) { recolor(0xFFFFFF); chromatic(); }
+        TEXT_EFFECT(0xE6D7FE) { recolor(0xB6FF5C); bounce(); }
+        """;
+
+    /// <summary>Effect functions of the pack (README tables).</summary>
+    public static readonly HashSet<string> TextEffectFunctions = new(StringComparer.Ordinal)
+    {
+        "recolor", "rainbow", "gradient", "bands", "flow", "shine", "sparkle", "chromatic", "pulse", "blink",
+        "wave", "jump", "sway", "bounce", "shake", "glitch", "outline", "extrude", "glow", "shadowColor", "noShadow",
     };
+
+    /// <summary>One TEXT_EFFECT line: Hex is "#RRGGBB" (the text colour that triggers it), Calls the effect functions.</summary>
+    public sealed record TextEffectRule(int Line, string Hex, string Calls, string? Error);
+
+    private static readonly Regex RuleRx = new(@"^TEXT_EFFECT\(0x([0-9A-Fa-f]{6})\)\s*\{\s*(.*?)\s*\}$");
+    private static readonly Regex CallRx = new(@"^([A-Za-z]+)\(\s*([^()]*)\)$");
+
+    private static IEnumerable<string> Lines(string config) =>
+        config.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("//"));
+    private static bool SameLines(string a, string b) => Lines(a).SequenceEqual(Lines(b));
+
+    /// <summary>
+    /// Checks the TEXT_EFFECT lines: syntax, known functions, duplicate colours and colours so close (1–3 per channel)
+    /// that the pack mixes up their shadows (README: a shadow is the colour divided by 4).
+    /// </summary>
+    public static List<TextEffectRule> ParseTextEffects(string config)
+    {
+        var rules = new List<TextEffectRule>();
+        var seen = new List<(int Rgb, string Hex)>();
+        int n = 0;
+        foreach (var raw in config.Split('\n'))
+        {
+            n++;
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("//")) continue;
+            var m = RuleRx.Match(line);
+            if (!m.Success) { rules.Add(new(n, "", line, $"line {n}: expected TEXT_EFFECT(0xRRGGBB) {{ effect(); }}")); continue; }
+            string hex = "#" + m.Groups[1].Value.ToUpperInvariant(), body = m.Groups[2].Value;
+            string? error = null;
+            var calls = body.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            foreach (var c in calls)
+            {
+                var cm = CallRx.Match(c);
+                if (!cm.Success) { error = $"line {n}: \"{c}\" is not an effect call"; break; }
+                if (!TextEffectFunctions.Contains(cm.Groups[1].Value)) { error = $"line {n}: unknown effect {cm.Groups[1].Value}()"; break; }
+            }
+            if (error == null && calls.Length == 0) error = $"line {n}: no effect";
+            if (error == null && !body.TrimEnd().EndsWith(';')) error = $"line {n}: every effect ends with ;";
+            int rgb = System.Convert.ToInt32(m.Groups[1].Value, 16);
+            foreach (var (o, oh) in seen)
+            {
+                if (error != null) break;
+                if (o == rgb) error = $"line {n}: {hex} is used twice";
+                else if (Math.Abs((o >> 16) - (rgb >> 16)) <= 3 && Math.Abs(((o >> 8) & 255) - ((rgb >> 8) & 255)) <= 3 && Math.Abs((o & 255) - (rgb & 255)) <= 3)
+                    error = $"line {n}: {hex} is too close to {oh} (shadows get mixed up)";
+            }
+            seen.Add((rgb, hex));
+            rules.Add(new(n, hex, string.Join(" ", calls.Select(c => c + ";")), error));
+        }
+        return rules;
+    }
 
     /// <summary>packsquash.toml as suggested by the Nexo docs (Nexo fills pack_directory / output_file_path).</summary>
     public const string DefaultPackSquashToml = """

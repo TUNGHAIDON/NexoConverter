@@ -58,6 +58,8 @@ public sealed class AppSettings
     public bool UtilityOnServer { get; set; } = true;
     /// <summary>Utilities: local Nexo folder (null = last output\Nexo).</summary>
     public string? UtilityNexoFolder { get; set; }
+    /// <summary>Utilities › Text Effects: TEXT_EFFECT lines written into the pack (null = the pack's own).</summary>
+    public string? TextEffectsConfig { get; set; }
     /// <summary>Utilities: which PackSquash build the server needs.</summary>
     public NexoConverter.Core.NexoUtilities.PackSquashPlatform PackSquashPlatform { get; set; }
     public bool MergeConverterYml { get; set; } = true;
@@ -137,14 +139,17 @@ public static class SettingsService
         catch { Current = new AppSettings(); }
     }
 
+    private static long _saved, _written;
     public static void Save()
     {
-        string text;
-        lock (Gate) text = JsonSerializer.Serialize(Current, Json);
+        string text; long seq;
+        lock (Gate) { text = JsonSerializer.Serialize(Current, Json); seq = ++_saved; }
         Task.Run(() =>
         {
             lock (Gate)
             {
+                if (seq <= _written) return;   // a newer save already ran: never write older text over it
+                _written = seq;
                 try
                 {
                     Directory.CreateDirectory(Dir);

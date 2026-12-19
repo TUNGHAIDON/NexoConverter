@@ -26,6 +26,10 @@ public static class ServerUpload
             .Where(x => !OutputManifest.IsAppMetadata(x.Rel))
             .OrderBy(x => x.Rel, StringComparer.Ordinal).ToList();
 
+    internal static bool IsNotFound(string message) =>
+        message.Contains("not found", StringComparison.OrdinalIgnoreCase) || message.Contains("no such file", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("does not exist", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Uploads one file to <paramref name="remoteBase"/>/<paramref name="rel"/>; converter.yml is merged when <paramref name="mergeConverterYml"/>.</summary>
     public static async Task<FileResult> UploadFileAsync(NixScpClient client, string site, string local, string rel, string remoteBase,
         bool mergeConverterYml, CancellationToken ct)
@@ -50,11 +54,17 @@ public static class ServerUpload
                     merged = true;
                     message = $"+{changed} changedItemIds";
                 }
-                else try { File.Delete(dl); } catch { }
+                else
+                {
+                    try { File.Delete(dl); } catch { }
+                    // only a missing file may be replaced: any other failure would wipe the server's changedItemIds
+                    if (!IsNotFound(get.Message)) return new FileResult(rel, false, false, "could not read the server converter.yml: " + get.Message);
+                }
             }
             var r = await client.PutAsync(site, local, remote, ct);
             return r.Ok ? new FileResult(rel, true, merged, message) : new FileResult(rel, false, false, r.Message);
         }
+        catch (InvalidDataException e) { return new FileResult(rel, false, false, e.Message); }
         finally { if (temp != null) try { File.Delete(temp); } catch { } }
     }
 }

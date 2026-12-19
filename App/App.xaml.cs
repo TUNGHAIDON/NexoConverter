@@ -225,6 +225,14 @@ public partial class App : Application
             vm.Navigate("utils");
             await Shot("08b-utils");
             if (FindScroll(w) is { } su) { su.ScrollToVerticalOffset(700); await Shot("08c-utils-mid"); su.ScrollToBottom(); await Shot("08d-utils-bottom"); su.ScrollToTop(); }
+            if (FindScroll(w) is { Content: FrameworkElement page } && page.FindName("TeEditToggle") is System.Windows.Controls.Primitives.ToggleButton te)
+            {
+                te.IsChecked = true;
+                await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                te.BringIntoView(new Rect(0, -420, 1, 700));
+                await Shot("08f-utils-effects");
+                te.IsChecked = false; FindScroll(w)?.ScrollToTop();
+            }
             vm.Updates.FakeAvailable("3.0.0", body: "## Tiếng Việt\n### Tính năng mới\n- Trang **Tiện ích**: PackSquash, LobFile, Text Effects\n- Chọn nguồn bằng một nút\n### Sửa lỗi\n- Chữ không còn mờ khi phóng to\n\n## English\n- Utilities page\n", progress: 0.19);
             await Shot("08e-update-dialog");
             vm.Updates.IsDialogOpen = false;

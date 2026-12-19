@@ -32,3 +32,8 @@ settings.json
 
 # fingerprint extracted from the proprietary Nexo plugin jar: kept locally only, never published
 Core/nexo-1.19.1-converter.txt
+
+# maintainer-only scripts and notes (real packs, local release flow): kept on the dev machine, not published
+tools/
+docs/TESTING.md
+App/Assets/make-logo.ps1

@@ -21,8 +21,6 @@ public static class PackJson
         return Build(doc.RootElement);
     }
 
-    public static JsonNode? ParseFile(string path, JsonDocumentOptions? options = null) => Parse(FileUtil.ReadText(path), options);
-
     private static JsonNode? Build(JsonElement e)
     {
         switch (e.ValueKind)

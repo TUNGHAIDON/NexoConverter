@@ -69,13 +69,6 @@ public static class AppServices
         while (v >= 1024 && i < u.Length - 1) { v /= 1024; i++; }
         return i == 0 ? $"{b} B" : $"{v:0.##} {u[i]}";
     }
-
-    public static (string Number, string Unit) SplitBytes(long b)
-    {
-        var s = FormatBytes(b);
-        int sp = s.LastIndexOf(' ');
-        return (s[..sp], s[(sp + 1)..]);
-    }
 }
 
 public sealed class LogLine
@@ -133,5 +126,5 @@ public sealed class UiLog : ILog, IDisposable
         }
     }
 
-    public void Dispose() { _timer.Stop(); Flush(); }
+    public void Dispose() { _timer.Stop(); do Flush(); while (!_queue.IsEmpty); }
 }

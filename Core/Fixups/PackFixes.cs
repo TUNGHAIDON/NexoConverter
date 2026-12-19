@@ -40,6 +40,8 @@ public sealed class OverlayNamesFixup : IFixup
                 foreach (var (entry, dir) in entries)
                 {
                     if (PackSanitizer.OverlayDirRx.IsMatch(dir)) continue;
+                    // only a folder directly in the pack: "C:/x" or "../.." must never move a folder of the PC
+                    if (dir.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || dir.Contains("..")) continue;
                     if (!renamed.TryGetValue(dir, out var nd))
                     {
                         var bas = OverlayBadChar.Replace(dir.ToLowerInvariant(), "_");

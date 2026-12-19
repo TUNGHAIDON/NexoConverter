@@ -21,7 +21,7 @@ public sealed class UpdateViewModel : ObservableObject
         UpdateCommand = new AsyncCommand(RunUpdateAsync, () => !IsDownloading);
         OpenNotesCommand = new RelayCommand(() =>
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ReleaseUrl!) { UseShellExecute = true }); } catch { }
+            try { AppServices.OpenUrl(ReleaseUrl!); } catch { }
         }, () => ReleaseUrl != null);
         ShowDialogCommand = new RelayCommand(() => IsDialogOpen = true, () => IsAvailable);
         LaterCommand = new RelayCommand(() => IsDialogOpen = false, () => !IsDownloading);

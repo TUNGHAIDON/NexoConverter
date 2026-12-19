@@ -169,9 +169,13 @@ public static partial class UpdateService
             try
             {
                 using var http = CreateClient(TimeSpan.FromSeconds(15));
-                expected = Sha256Rx().Match(await http.GetStringAsync(info.ShaAssetUrl, ct)) is { Success: true } m ? m.Value : null;
+                expected = ShaFromBody(await http.GetStringAsync(info.ShaAssetUrl, ct), info.AssetName);
             }
-            catch (Exception e) { Log("sha256 asset download failed: " + e.Message); }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                Log("sha256 asset download failed: " + e.Message);
+                throw new InvalidDataException("SHA-256 could not be downloaded: " + e.Message, e);
+            }
         }
         // a lone hash in the notes is the installer's: only trust it for the installer
         expected ??= ShaFromBody(info.Body, info.AssetName, allowLoneHash: !info.Portable);

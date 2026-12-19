@@ -29,6 +29,31 @@
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="LineHeight" Value="18"/>
         </Style>
+        <!-- one group of the conversion options -->
+        <Style x:Key="OptBox" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource B.SubCard}"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,10,14,12"/>
+            <Setter Property="Margin" Value="0,10,0,0"/>
+        </Style>
+        <!-- outlined toggle (reference guide, effect editor) -->
+        <Style x:Key="Btn.Toggle" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" CornerRadius="8" Padding="10,5" BorderThickness="1" BorderBrush="{DynamicResource B.Border}" Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource B.AccentSoft}"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource B.Accent}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource B.Accent}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="10,22,22,24">
@@ -37,69 +62,116 @@
                 <TextBlock Text="{s:T U.Sub}" Foreground="{DynamicResource B.Text2}" Margin="0,3,0,0" TextWrapping="Wrap"/>
             </StackPanel>
 
-            <!-- ======================================== conversion options (fixes, cleanup, output, loose folders) -->
+            <!-- ======================================== conversion options (fixes, cleanup, output, plain packs, loose folders) -->
             <!-- the same switches the Quick convert page uses; they are saved and apply to the next conversion -->
             <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20,16" DataContext="{Binding Options}">
                 <StackPanel>
-                    <StackPanel Style="{StaticResource SectionHeader}">
+                    <StackPanel Style="{StaticResource SectionHeader}" Margin="0,0,0,2">
                         <TextBlock Text="&#xE9E9;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
                         <TextBlock Text="{s:T U.ConvOptions}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
                     </StackPanel>
-                    <TextBlock Text="{s:T U.ConvOptionsSub}" Style="{StaticResource NoteText}" Margin="2,-4,0,6"/>
-                    <!-- ==== fixes & cleanup -->
-                    <TextBlock Text="{s:T Q.OptGroupFix}" Style="{StaticResource OptGroupTitle}" Margin="0,4,0,0"/>
-                    <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding FixKnownBugs}" Margin="0,8">
-                        <StackPanel><TextBlock Text="{s:T Q.FixBugs}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.FixBugsSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
-                    </CheckBox>
-                    <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding SanitizePack}" Margin="0,8">
-                        <StackPanel><TextBlock Text="{s:T Q.Sanitize}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.SanitizeSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
-                    </CheckBox>
+                    <TextBlock Text="{s:T U.ConvOptionsSub}" Style="{StaticResource NoteText}" Margin="26,0,0,4"/>
 
-                    <!-- ==== output -->
-                    <TextBlock Text="{s:T Q.OptGroupOutput}" Style="{StaticResource OptGroupTitle}" Margin="0,14,0,0"/>
-                    <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding ZipOutput}" Margin="0,8">
-                        <StackPanel><TextBlock Text="{s:T Q.Zip}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.ZipSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
-                    </CheckBox>
-                    <DockPanel Margin="0,8,0,0">
-                        <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Skip}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Skip}"/>
-                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Overwrite}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Overwrite}"/>
-                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Rename}" ToolTip="{s:T Q.RenameTip}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Rename}"/>
+                    <!-- ==== fixes & cleanup | output, side by side -->
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource OptBox}">
+                            <StackPanel>
+                                <TextBlock Text="{s:T Q.OptGroupFix}" Style="{StaticResource OptGroupTitle}" Margin="0,0,0,4"/>
+                                <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding FixKnownBugs}" Margin="0,6">
+                                    <StackPanel><TextBlock Text="{s:T Q.FixBugs}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.FixBugsSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
+                                </CheckBox>
+                                <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding SanitizePack}" Margin="0,6">
+                                    <StackPanel><TextBlock Text="{s:T Q.Sanitize}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.SanitizeSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
+                                </CheckBox>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="{s:T Q.Conflict}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <DockPanel Margin="0,12,0,0">
-                        <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="QPlainPack" Content="{s:T Q.PlainPackIa}" ToolTip="{s:T Q.PlainPackIaTip}" IsChecked="{Binding PlainPack, Converter={StaticResource Eq}, ConverterParameter=ItemsAdder}"/>
-                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="QPlainPack" Content="{s:T Q.PlainPackExt}" ToolTip="{s:T Q.PlainPackExtTip}" IsChecked="{Binding PlainPack, Converter={StaticResource Eq}, ConverterParameter=External}"/>
+                        <Border Grid.Column="2" Style="{StaticResource OptBox}">
+                            <StackPanel>
+                                <TextBlock Text="{s:T Q.OptGroupOutput}" Style="{StaticResource OptGroupTitle}" Margin="0,0,0,4"/>
+                                <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding ZipOutput}" Margin="0,6">
+                                    <StackPanel><TextBlock Text="{s:T Q.Zip}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.ZipSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
+                                </CheckBox>
+                                <TextBlock Text="{s:T Q.Conflict}" FontWeight="SemiBold" Margin="0,8,0,6"/>
+                                <Border Style="{StaticResource Seg.Host}" HorizontalAlignment="Left">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Skip}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Skip}"/>
+                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Overwrite}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Overwrite}"/>
+                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QConflict" Content="{s:T Q.Rename}" ToolTip="{s:T Q.RenameTip}" IsChecked="{Binding Conflict, Converter={StaticResource Eq}, ConverterParameter=Rename}"/>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </Border>
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock Text="{s:T Q.PlainPack}" FontWeight="SemiBold"/>
-                            <TextBlock Text="{s:T Q.PlainPackSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/>
+                    </Grid>
+
+                    <!-- ==== plain resource packs (assets/ only, no plugin configs) -->
+                    <Border Style="{StaticResource OptBox}">
+                        <StackPanel>
+                            <TextBlock Text="{s:T Q.PlainPackGroup}" Style="{StaticResource OptGroupTitle}" Margin="0,0,0,8"/>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QPlainPack" Content="{s:T Q.PlainPackIa}" IsChecked="{Binding PlainPack, Converter={StaticResource Eq}, ConverterParameter=ItemsAdder}"/>
+                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QPlainPack" Content="{s:T Q.PlainPackNexo}" IsChecked="{Binding PlainPack, Converter={StaticResource Eq}, ConverterParameter=Nexo}"/>
+                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="QPlainPack" Content="{s:T Q.PlainPackExt}" IsChecked="{Binding PlainPack, Converter={StaticResource Eq}, ConverterParameter=External}"/>
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{s:T Q.PlainPack}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{s:T Q.PlainPackSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <!-- what the selected mode does -->
+                            <Border Style="{StaticResource Note}" Margin="0,10,0,0" Background="{DynamicResource B.Card}">
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource NoteText}">
+                                            <Setter Property="Text" Value="{s:T Q.PlainPackIaTip}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PlainPack}" Value="Nexo"><Setter Property="Text" Value="{s:T Q.PlainPackNexoTip}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding PlainPack}" Value="External"><Setter Property="Text" Value="{s:T Q.PlainPackExtTip}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
                         </StackPanel>
-                    </DockPanel>
+                    </Border>
 
                     <!-- ==== folders of loose model .json + .png without a pack structure -->
-                    <TextBlock Text="{s:T U.Loose.Group}" Style="{StaticResource OptGroupTitle}" Margin="0,18,0,0"/>
-                    <DockPanel Margin="0,8,0,0">
-                        <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="ULoose" Content="{s:T U.Loose.Off}" IsChecked="{Binding LoosePack, Converter={StaticResource Eq}, ConverterParameter=Off}"/>
-                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="ULoose" Content="{s:T U.Loose.Nexo}" ToolTip="{s:T U.Loose.NexoTip}" IsChecked="{Binding LoosePack, Converter={StaticResource Eq}, ConverterParameter=Nexo}"/>
-                                <RadioButton Style="{StaticResource Seg.Item}" GroupName="ULoose" Content="{s:T U.Loose.Ia}" ToolTip="{s:T U.Loose.IaTip}" IsChecked="{Binding LoosePack, Converter={StaticResource Eq}, ConverterParameter=ItemsAdder}"/>
-                            </StackPanel>
-                        </Border>
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock Text="{s:T U.Loose.Title}" FontWeight="SemiBold"/>
-                            <TextBlock Text="{s:T U.Loose.Sub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/>
+                    <Border Style="{StaticResource OptBox}">
+                        <StackPanel>
+                            <TextBlock Text="{s:T U.Loose.Group}" Style="{StaticResource OptGroupTitle}" Margin="0,0,0,8"/>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="ULoose" Content="{s:T U.Loose.Off}" IsChecked="{Binding LoosePack, Converter={StaticResource Eq}, ConverterParameter=Off}"/>
+                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="ULoose" Content="{s:T U.Loose.Nexo}" IsChecked="{Binding LoosePack, Converter={StaticResource Eq}, ConverterParameter=Nexo}"/>
+                                        <RadioButton Style="{StaticResource Seg.Item}" GroupName="ULoose" Content="{s:T U.Loose.Ia}" IsChecked="{Binding LoosePack, Converter={StaticResource Eq}, ConverterParameter=ItemsAdder}"/>
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{s:T U.Loose.Title}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{s:T U.Loose.Sub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <Border Style="{StaticResource Note}" Margin="0,10,0,0" Background="{DynamicResource B.Card}">
+                                <StackPanel>
+                                    <TextBlock FontWeight="SemiBold" Margin="0,0,0,4">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource NoteText}">
+                                                <Setter Property="Text" Value="{s:T U.Loose.OffTip}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding LoosePack}" Value="Nexo"><Setter Property="Text" Value="{s:T U.Loose.NexoTip}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding LoosePack}" Value="ItemsAdder"><Setter Property="Text" Value="{s:T U.Loose.IaTip}"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{s:T U.Loose.What}" Style="{StaticResource NoteText}"/>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Note}" Margin="0,12,0,0">
-                        <TextBlock Text="{s:T U.Loose.What}" Style="{StaticResource NoteText}"/>
                     </Border>
                 </StackPanel>
             </Border>
@@ -201,6 +273,7 @@
                     <DockPanel Margin="0,0,0,10">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Style="{StaticResource Btn.Link}" Content="Modrinth" FontSize="12.5" Command="{Binding OpenUrlCommand}" CommandParameter="https://modrinth.com/resourcepack/text-effects-by-akis"/>
+                            <Button Style="{StaticResource Btn.Link}" Content="GitHub" FontSize="12.5" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/YeahAkis/Text-Effects-by-Akis#changing-effects"/>
                             <Button Style="{StaticResource Btn.Link}" Content="{s:T U.Docs}" FontSize="12.5"
                                     Command="{Binding OpenUrlCommand}" CommandParameter="https://docs.nexomc.com/addons/core-shaders/text-effects-by-akis"/>
                         </StackPanel>
@@ -218,11 +291,11 @@
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource Btn.Small}" Margin="0,0,6,6" ToolTip="{s:T U.TE.CopyTip}"
+                                        <Button Style="{StaticResource Btn.Small}" Margin="0,0,6,6" ToolTip="{Binding Calls}" AutomationProperties.Name="{Binding Name}"
                                                 Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Tag}">
                                             <StackPanel Orientation="Horizontal">
                                                 <Border Width="10" Height="10" CornerRadius="3" Background="{Binding Swatch}" VerticalAlignment="Center"/>
-                                                <TextBlock Text="{Binding Name}" Margin="7,0,0,1" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Name}" Margin="7,0,0,1" FontWeight="SemiBold" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding Tag}" Margin="6,0,0,1" FontFamily="{StaticResource F.Mono}" FontSize="11.5" Foreground="{DynamicResource B.Muted}"/>
                                             </StackPanel>
                                         </Button>
@@ -231,6 +304,26 @@
                             </ItemsControl>
                         </StackPanel>
                     </DockPanel>
+
+                    <!-- "Changing effects": the TEXT_EFFECT lines of text_effects_config.glsl, written into the pack on install -->
+                    <ToggleButton x:Name="TeEditToggle" Style="{StaticResource Btn.Toggle}" HorizontalAlignment="Left" Margin="0,6,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE70F;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource B.Accent}"/>
+                            <TextBlock Text="{s:T U.TE.Edit}" FontSize="12.5" FontWeight="SemiBold" Margin="7,0,0,1" Foreground="{DynamicResource B.Text}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <StackPanel Margin="0,10,0,0" Visibility="{Binding IsChecked, ElementName=TeEditToggle, Converter={StaticResource Vis}}">
+                        <Border Style="{StaticResource Note}" Margin="0,0,0,8"><TextBlock Text="{s:T U.TE.EditHelp}" Style="{StaticResource NoteText}"/></Border>
+                        <TextBox Style="{StaticResource Input}" Height="240" Padding="6,6" AcceptsReturn="True" TextWrapping="NoWrap"
+                                 VerticalContentAlignment="Top" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                 FontFamily="{StaticResource F.Mono}" FontSize="12" AutomationProperties.Name="text_effects_config.glsl"
+                                 Text="{Binding EffectsConfig, UpdateSourceTrigger=PropertyChanged}"/>
+                        <DockPanel Margin="0,8,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Small}" Content="{s:T U.TE.Reset}" Command="{Binding ResetEffectsCommand}"/>
+                            <TextBlock Text="{Binding EffectsError}" Foreground="{DynamicResource B.Error}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Visibility="{Binding EffectsError, Converter={StaticResource Vis}}"/>
+                        </DockPanel>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -320,18 +413,7 @@
                 <StackPanel>
                     <DockPanel>
                         <!-- step-by-step guide, opened on demand -->
-                        <ToggleButton x:Name="RefGuideToggle" DockPanel.Dock="Right" Cursor="Hand" VerticalAlignment="Top" Margin="8,-2,0,0">
-                            <ToggleButton.Template>
-                                <ControlTemplate TargetType="ToggleButton">
-                                    <Border x:Name="Bd" CornerRadius="8" Padding="10,5" BorderThickness="1" BorderBrush="{DynamicResource B.Border}" Background="Transparent">
-                                        <ContentPresenter/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource B.AccentSoft}"/></Trigger>
-                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource B.Accent}"/></Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </ToggleButton.Template>
+                        <ToggleButton x:Name="RefGuideToggle" Style="{StaticResource Btn.Toggle}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,-2,0,0">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE897;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource B.Accent}"/>
                                 <TextBlock Text="{s:T R.GuideButton}" FontSize="12.5" FontWeight="SemiBold" Margin="7,0,0,1" Foreground="{DynamicResource B.Text}"/>

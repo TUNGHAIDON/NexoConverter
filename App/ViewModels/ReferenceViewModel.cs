@@ -35,7 +35,7 @@ public sealed class ReferenceViewModel : ObservableObject
             () => Directory.Exists(Path.Combine(ReferenceDir, "last-check")));
         OpenEulaCommand = new RelayCommand(() =>
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(NexoReferenceServer.EulaUrl) { UseShellExecute = true }); }
+            try { AppServices.OpenUrl(NexoReferenceServer.EulaUrl); }
             catch { }
         });
         Loc.LanguageChanged += () => { OnPropertyChanged(nameof(JarText)); OnPropertyChanged(nameof(Status)); };

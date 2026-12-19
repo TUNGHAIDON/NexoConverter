@@ -6,6 +6,10 @@ using NexoConverter.Oraxen;
 // nexoconv --reference <input> --jar <nexo.jar> --accept-eula [--work <dir>] [--download-java]
 //   converts every ItemsAdder/Oraxen root with the app (--literal) and with Nexo's own converter on a local
 //   test server, then compares the outputs. Exit 0 = no real differences, 4 = differences.
+// an option that takes a value must not be the last argument (args[++i] would crash)
+string[] valueOptions = { "--jar", "--work", "--nexo", "--site", "--nixscp", "--remote", "--save", "--mode", "--loose", "--plain-pack", "--skip-fix", "--prefer", "--lang" };
+if (args.Length > 0 && valueOptions.Contains(args[^1])) { Console.Error.WriteLine("Missing value for " + args[^1]); return 2; }
+
 if (args.Length >= 1 && args[0] == "--reference")
 {
     string? input = args.Length > 1 ? args[1] : null, jarPath = null;
@@ -136,6 +140,7 @@ if (args.Length >= 1 && args[0] == "push")
         }
     }
     if (dir == null || site == null) { Console.Error.WriteLine("Usage: nexoconv push <Nexo folder> --site <NixSCP site> [--remote /plugins/Nexo] [--no-merge] [--only-manifest]"); return 2; }
+    if (!Directory.Exists(dir)) { Console.Error.WriteLine("[ERROR] Folder not found: " + dir); return 1; }
     try { ServerUpload.CheckRemotePath(remoteBase); } catch (ArgumentException e) { Console.Error.WriteLine("[ERROR] " + e.Message); return 2; }
     var files = ServerUpload.ListFiles(dir);
     if (onlyManifest)
@@ -192,7 +197,7 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
           --no-music-discs   custom music discs (jukebox_playable items and sounds.yml entries)
           --no-dialogs       dialogs (dialogs/)
           --no-recipes       recipes (recipes/)
-          --plain-pack ia|external   plain resource packs: as an ItemsAdder namespace (default) or a third-party pack
+          --plain-pack ia|nexo|external   plain resource packs: as an ItemsAdder namespace (default), Nexo items or a third-party pack
           --loose off|nexo|ia        folders of loose model .json + .png (no assets/): leave out (default) or build a pack
                                      in the Nexo layout or as an ItemsAdder namespace
         Fixes & output:
@@ -252,8 +257,14 @@ for (int i = 2; i < args.Length; i++)
         case "--no-paintings": o.ConvertPaintings = false; break;
         case "--no-music-discs": case "--no-discs": o.ConvertMusicDiscs = false; break;
         case "--no-dialogs": o.ConvertDialogs = false; break;
-        case "--loose": o.LoosePackMode = args[++i].ToLowerInvariant() switch { "nexo" => LoosePackMode.Nexo, "ia" or "itemsadder" => LoosePackMode.ItemsAdder, _ => LoosePackMode.Off }; break;
-        case "--plain-pack": o.PlainPackMode = args[++i].ToLowerInvariant() is "external" or "third-party" ? PlainPackMode.External : PlainPackMode.ItemsAdder; break;
+        case "--loose":
+            LoosePackMode? lm = args[++i].ToLowerInvariant() switch { "off" => LoosePackMode.Off, "nexo" => LoosePackMode.Nexo, "ia" or "itemsadder" => LoosePackMode.ItemsAdder, _ => null };
+            if (lm == null) { Console.Error.WriteLine("--loose: off, nexo or ia"); return 2; }
+            o.LoosePackMode = lm.Value; break;
+        case "--plain-pack":
+            PlainPackMode? pm = args[++i].ToLowerInvariant() switch { "ia" or "itemsadder" => PlainPackMode.ItemsAdder, "nexo" => PlainPackMode.Nexo, "external" or "third-party" => PlainPackMode.External, _ => null };
+            if (pm == null) { Console.Error.WriteLine("--plain-pack: ia, nexo or external"); return 2; }
+            o.PlainPackMode = pm.Value; break;
         case "--no-fix": o.FixKnownBugs = false; break;
         case "--literal": o.FixKnownBugs = false; o.SanitizePack = false; break;
         case "--no-sanitize": o.SanitizePack = false; break;

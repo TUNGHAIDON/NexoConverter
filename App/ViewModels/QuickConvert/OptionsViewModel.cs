@@ -34,7 +34,7 @@ public sealed class OptionsViewModel : ObservableObject
         OpenDocsCommand = new RelayCommand(p =>
         {
             if (p is FeatureVm { HasDoc: true } f)
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f.DocUrl) { UseShellExecute = true }); }
+                try { AppServices.OpenUrl(f.DocUrl); }
                 catch (Exception e) { AppServices.ReportError(e); }
         });
         Loc.LanguageChanged += () =>

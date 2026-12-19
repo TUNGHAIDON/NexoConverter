@@ -134,6 +134,20 @@ public class ContentFilterTests
     }
 
     [Fact]
+    public void Plain_pack_as_nexo_writes_native_items_and_pack_assets()
+    {
+        using var t = new TempDir();
+        Convert.Run(TestPaths.Fixture("resourcepack"), t.Path, new ConvertOptions { PlainPackMode = PlainPackMode.Nexo });
+        var nexo = Path.Combine(t.Path, "Nexo");
+        var items = File.ReadAllText(Path.Combine(nexo, "items", "frostpack.yml"));
+        Assert.Contains("custom_model_data: 1001", items);
+        Assert.Contains("model: frost:item/frost_sword", items);
+        Assert.True(File.Exists(Path.Combine(nexo, "pack", "assets", "frost", "textures", "item", "frost_sword.png")));
+        Assert.False(File.Exists(Path.Combine(nexo, "pack", "assets", "minecraft", "models", "item", "diamond_sword.json")));
+        Assert.False(Directory.Exists(Path.Combine(nexo, "items", "itemsadder")));
+    }
+
+    [Fact]
     public void Plain_pack_as_third_party_is_copied_unchanged_without_items()
     {
         using var t = new TempDir();
@@ -162,5 +176,71 @@ public class PackJsonMergeTests
         Assert.Contains("y:b.png", File.ReadAllText(a));
         Assert.Equal(0, PackJsonMerge.Merge(a, b));
         Assert.False(PackJsonMerge.CanMerge("pack/assets/x/models/item/a.json"));
+    }
+}
+
+public class TextEffectsConfigTests
+{
+    [Fact]
+    public void Default_config_is_valid_and_has_the_pack_effects()
+    {
+        var rules = NexoUtilities.ParseTextEffects(NexoUtilities.DefaultTextEffectsConfig);
+        Assert.Equal(22, rules.Count);
+        Assert.All(rules, r => Assert.Null(r.Error));
+        Assert.Contains(rules, r => r.Hex == "#E6FFFE" && r.Calls == "rainbow();");
+    }
+
+    [Theory]
+    [InlineData("TEXT_EFFECT(0xFF00AA) { rainbow(); spin(); }", "unknown effect spin()")]
+    [InlineData("TEXT_EFFECT(0xFF00AA) { rainbow() }", "ends with ;")]
+    [InlineData("TEXT_EFFECT(FF00AA) { rainbow(); }", "expected TEXT_EFFECT")]
+    [InlineData("TEXT_EFFECT(0xFF00AA) { rainbow(); }\nTEXT_EFFECT(0xFF00AA) { wave(); }", "used twice")]
+    [InlineData("TEXT_EFFECT(0xFF00AA) { rainbow(); }\nTEXT_EFFECT(0xFE02A8) { wave(); }", "too close")]
+    public void Bad_lines_are_reported(string config, string error)
+    {
+        Assert.Contains(NexoUtilities.ParseTextEffects(config), r => r.Error?.Contains(error) == true);
+    }
+
+    [Fact]
+    public void Custom_config_replaces_the_file_in_the_pack_zip()
+    {
+        using var t = new TempDir();
+        var zip = Path.Combine(t.Path, "te.zip");
+        using (var z = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
+        using (var w = new StreamWriter(z.CreateEntry(NexoUtilities.TextEffectsConfigEntry).Open())) w.Write("void textEffectsConfig() {}");
+        NexoUtilities.WriteTextEffectsConfig(zip, "TEXT_EFFECT(0xFF00AA) { rainbow(); wave(); }\n// note\n");
+        using var r = System.IO.Compression.ZipFile.OpenRead(zip);
+        Assert.Single(r.Entries);
+        var text = new StreamReader(r.Entries[0].Open()).ReadToEnd();
+        Assert.Equal("void textEffectsConfig() {\n    TEXT_EFFECT(0xFF00AA) { rainbow(); wave(); }\n}\n", text);
+    }
+}
+
+public class UnsafePathTests
+{
+    [Theory]
+    [InlineData("../../escaped")]
+    [InlineData("C:/escaped")]
+    public void Itemsadder_namespace_cannot_leave_the_output_folder(string ns)
+    {
+        using var t = new TempDir();
+        var cfg = Path.Combine(t.Path, "in", "ItemsAdder", "contents", "bad", "configs", "items.yml");
+        Directory.CreateDirectory(Path.GetDirectoryName(cfg)!);
+        File.WriteAllText(cfg, $"info:\n  namespace: \"{ns}\"\nitems:\n  ruby:\n    resource:\n      material: PAPER\n");
+        var log = new ListLog();
+        Convert.Run(Path.Combine(t.Path, "in"), Path.Combine(t.Path, "out"), log: log);
+        Assert.Contains(log.Lines, l => l.Message.Contains("Invalid namespace"));
+        Assert.DoesNotContain(Directory.GetFiles(t.Path, "items.yml", SearchOption.AllDirectories), f => !f.StartsWith(Path.Combine(t.Path, "in")));
+    }
+
+    [Fact]
+    public void Zip_entry_into_a_sibling_folder_is_refused()
+    {
+        using var t = new TempDir();
+        var zip = Path.Combine(t.Path, "a.zip");
+        using (var z = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
+            z.CreateEntry("../input2/x.yml");
+        Assert.Throws<IOException>(() => FileUtil.Unzip(zip, Path.Combine(t.Path, "input")));
+        Assert.False(Directory.Exists(Path.Combine(t.Path, "input2")));
     }
 }

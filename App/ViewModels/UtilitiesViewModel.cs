@@ -45,7 +45,9 @@ public sealed class UtilitiesViewModel : ObservableObject
         DisablePackSquashCommand = new AsyncCommand(() => RunAsync(Loc.T("U.PS.Title"), NexoUtilities.DisablePackSquashAsync), CanRun);
         ApplyLobFileCommand = new AsyncCommand(() => RunAsync(Loc.T("U.Lob.Title"),
             (t, w, l, ct) => NexoUtilities.ApplyLobFileAsync(t, LobKey, w, l, ct)), () => CanRun() && !string.IsNullOrWhiteSpace(LobKey));
-        InstallTextEffectsCommand = new AsyncCommand(() => RunAsync(Loc.T("U.TE.Title"), NexoUtilities.InstallTextEffectsAsync), CanRun);
+        InstallTextEffectsCommand = new AsyncCommand(() => RunAsync(Loc.T("U.TE.Title"),
+            (t, w, l, ct) => NexoUtilities.InstallTextEffectsAsync(t, SettingsService.Current.TextEffectsConfig, w, l, ct)), () => CanRun() && EffectsError == null);
+        ResetEffectsCommand = new RelayCommand(() => EffectsConfig = NexoUtilities.DefaultTextEffectsConfig, () => SettingsService.Current.TextEffectsConfig != null);
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy);
         OpenUrlCommand = new RelayCommand(p => AppServices.OpenUrl(p?.ToString()));
         CopyCommand = new RelayCommand(p =>
@@ -53,7 +55,9 @@ public sealed class UtilitiesViewModel : ObservableObject
             try { Clipboard.SetText(p?.ToString() ?? ""); AppServices.Notify(Loc.F("U.Copied", p)); } catch { }
         });
 
-        Effects = NexoUtilities.TextEffects.Select(e => new TextEffectVm(e.Hex, e.Name)).ToList();
+        _effectsConfig = SettingsService.Current.TextEffectsConfig ?? NexoUtilities.DefaultTextEffectsConfig;
+        RebuildEffects();
+        Loc.LanguageChanged += RebuildEffects;
         Push.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(PushViewModel.SelectedSite)) { OnPropertyChanged(nameof(TargetReady)); OnPropertyChanged(nameof(TargetText)); }
@@ -68,11 +72,53 @@ public sealed class UtilitiesViewModel : ObservableObject
     public ICommand DisablePackSquashCommand { get; }
     public ICommand ApplyLobFileCommand { get; }
     public ICommand InstallTextEffectsCommand { get; }
+    public ICommand ResetEffectsCommand { get; }
     public ICommand CancelCommand { get; }
     public ICommand OpenUrlCommand { get; }
     public ICommand CopyCommand { get; }
 
-    public List<TextEffectVm> Effects { get; }
+    // ------------------------------------------------------------------ Text Effects (text_effects_config.glsl)
+    private string _effectsConfig;
+    /// <summary>The TEXT_EFFECT lines written into the pack; saved as null while they equal the pack's own.</summary>
+    public string EffectsConfig
+    {
+        get => _effectsConfig;
+        set
+        {
+            if (!Set(ref _effectsConfig, value)) return;
+            var lines = value.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0);
+            var def = NexoUtilities.DefaultTextEffectsConfig.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0);
+            SettingsService.Current.TextEffectsConfig = lines.SequenceEqual(def) ? null : value;
+            SettingsService.Save();
+            RebuildEffects();
+        }
+    }
+    public List<TextEffectVm> Effects { get; private set; } = new();
+    /// <summary>First problem of <see cref="EffectsConfig"/> (null = installable).</summary>
+    public string? EffectsError { get; private set; }
+
+    private void RebuildEffects()
+    {
+        var rules = NexoUtilities.ParseTextEffects(_effectsConfig);
+        var defaults = NexoUtilities.ParseTextEffects(NexoUtilities.DefaultTextEffectsConfig).ToDictionary(r => r.Hex, r => r.Calls);
+        Effects = rules.Where(r => r.Hex.Length > 0).Select(r => new TextEffectVm(r.Hex,
+            defaults.TryGetValue(r.Hex, out var c) && c == r.Calls && EffectNames.TryGetValue(r.Hex, out var n) ? (Loc.I.Language == "en" ? n.En : n.Vi) : r.Calls, r.Calls)).ToList();
+        EffectsError = rules.Select(r => r.Error).FirstOrDefault(e => e != null);
+        OnPropertyChanged(nameof(Effects)); OnPropertyChanged(nameof(EffectsError));
+        CommandManager.InvalidateRequerySuggested();   // the text binding updates after a delay, past WPF's own requery
+    }
+
+    private static readonly Dictionary<string, (string Vi, string En)> EffectNames = new()
+    {
+        ["#4E5C24"] = ("Trắng, không bóng", "White, no shadow"), ["#E6FFFE"] = ("Cầu vồng", "Rainbow"), ["#E6FFFA"] = ("Gợn sóng", "Wave"),
+        ["#E6FBFE"] = ("Cầu vồng gợn sóng", "Rainbow wave"), ["#E6FBFA"] = ("Nhảy", "Jump"), ["#E6F7FE"] = ("Cầu vồng nhảy", "Rainbow jump"),
+        ["#E6F7FA"] = ("Nhấp nháy", "Blink"), ["#E6F3FE"] = ("Viền", "Outline"), ["#E6F3FA"] = ("Cầu vồng có viền", "Rainbow outline"),
+        ["#E6EFFE"] = ("Chuyển màu", "Gradient"), ["#E6EFFA"] = ("3D tím", "Purple 3D"), ["#E6EBFE"] = ("3D cam", "Orange 3D"),
+        ["#E6EBFA"] = ("Màu chảy", "Flowing colors"), ["#E6E7FE"] = ("Phát sáng", "Glow"), ["#E6E7FA"] = ("Vàng lấp lánh", "Gold shine & sparkle"),
+        ["#E6E3FE"] = ("Rung", "Shake"), ["#E6E3FA"] = ("Nhiễu", "Glitch"), ["#E6DFFE"] = ("Lắc ngang", "Sway"),
+        ["#E6DFFA"] = ("Nhịp đập", "Pulse"), ["#E6DBFE"] = ("Bóng hồng", "Pink shadow"), ["#E6DBFA"] = ("Lệch màu", "Chromatic aberration"),
+        ["#E6D7FE"] = ("Nảy", "Bounce"),
+    };
 
     /// <summary>Called when the page is shown: loads the server sites once.</summary>
     public void OnShown()
@@ -179,7 +225,7 @@ public sealed class UtilitiesViewModel : ObservableObject
             log.Log(LogLevel.Info, "→ " + target.Describe);
             await Task.Run(() => action(target, WorkDir, log, cts.Token), cts.Token);
             Status = title + " · " + Loc.T(OnServer ? "U.DoneServer" : "U.DoneLocal");
-            State = await NexoUtilities.ReadStateAsync(target, CancellationToken.None);
+            try { State = await NexoUtilities.ReadStateAsync(target, CancellationToken.None); } catch { /* installed; only the state read failed */ }
         }
         catch (OperationCanceledException) { Status = Loc.T("U.Cancelled"); StatusIsError = true; }
         catch (Exception e) { Status = title + " · " + e.Message; StatusIsError = true; log.Log(LogLevel.Error, e.Message); }
@@ -203,9 +249,11 @@ public sealed class UtilitiesViewModel : ObservableObject
 
 public sealed class TextEffectVm
 {
-    public TextEffectVm(string hex, string name) { Hex = hex; Name = name; Swatch = Frozen(hex); }
+    public TextEffectVm(string hex, string name, string calls) { Hex = hex; Name = name; Calls = calls; Swatch = Frozen(hex); }
     public string Hex { get; }
     public string Name { get; }
+    /// <summary>The effect functions of the line (tooltip).</summary>
+    public string Calls { get; }
     public string Tag => $"<{Hex}>";
     public System.Windows.Media.Brush Swatch { get; }
     private static System.Windows.Media.Brush Frozen(string hex)

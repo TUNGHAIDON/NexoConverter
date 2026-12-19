@@ -69,11 +69,14 @@ public sealed class NixScpClient
     public async Task FetchLogAsync(string site, string local, CancellationToken ct, string remote = DefaultLogPath)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(local))!);
-        if (File.Exists(local)) File.Delete(local);
         ServerUpload.CheckRemotePath(remote);
-        var r = await GetAsync(site, remote, local, ct);
-        if (!r.Ok || !File.Exists(local))
+        // download next to it first: a failed fetch keeps the last good copy
+        var part = local + ".part";
+        if (File.Exists(part)) File.Delete(part);
+        var r = await GetAsync(site, remote, part, ct);
+        if (!r.Ok || !File.Exists(part))
             throw new InvalidOperationException(r.Message.Length > 0 ? r.Message : $"nixscp --get {remote} failed ({r.ExitCode})");
+        File.Move(part, local, true);
     }
 
     /// <summary>

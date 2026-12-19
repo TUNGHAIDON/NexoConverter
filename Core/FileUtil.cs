@@ -45,14 +45,6 @@ public static class FileUtil
         File.WriteAllText(f, text, Utf8NoBom);
     }
 
-    /// <summary>replaceText(file, old1, new1, old2, new2, ...) — sequential plain replace.</summary>
-    public static void ReplaceText(string f, params string[] pairs)
-    {
-        var t = ReadText(f);
-        for (int i = 0; i + 1 < pairs.Length; i += 2) t = t.Replace(pairs[i], pairs[i + 1], StringComparison.Ordinal);
-        WriteText(f, t);
-    }
-
     public static bool IsEmptyDir(string dir) => !Directory.Exists(dir) || !Directory.EnumerateFileSystemEntries(dir).Any();
 
     public static void DeleteRecursively(string p)
@@ -61,23 +53,6 @@ public static class FileUtil
         if (!Directory.Exists(p)) return;
         foreach (var f in Directory.GetFiles(p, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
         Directory.Delete(p, true);
-    }
-
-    /// <summary>Moves src (file or dir) to dst, merging directories.</summary>
-    public static void Move(string src, string dst, bool overwrite)
-    {
-        if (Directory.Exists(src))
-        {
-            Directory.CreateDirectory(dst);
-            foreach (var c in List(src)) Move(c, Path.Combine(dst, Path.GetFileName(c)), overwrite);
-            DeleteRecursively(src);
-        }
-        else if (File.Exists(src))
-        {
-            if (File.Exists(dst) && !overwrite) return;
-            Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-            File.Move(src, dst, true);
-        }
     }
 
     /// <summary>Kotlin copyTo: throws IOException if target exists and !overwrite.</summary>
@@ -132,7 +107,7 @@ public static class FileUtil
     /// <param name="progress">Optional: fraction 0..1 of the entries extracted so far.</param>
     public static void Unzip(string zip, string dir, CancellationToken ct = default, Action<double>? progress = null)
     {
-        var root = Path.GetFullPath(dir);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir)) + Path.DirectorySeparatorChar;
         Directory.CreateDirectory(root);
         using var archive = ZipFile.OpenRead(zip);
         int n = archive.Entries.Count, i = 0;

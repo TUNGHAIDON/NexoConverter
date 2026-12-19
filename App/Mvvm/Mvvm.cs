@@ -91,7 +91,7 @@ public sealed class BulkObservableCollection<T> : ObservableCollection<T>
     {
         if (Count <= keep) return;
         int remove = Count - keep;
-        for (int i = 0; i < remove; i++) Items.RemoveAt(0);
+        ((List<T>)Items).RemoveRange(0, remove);
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
         OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
         OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));

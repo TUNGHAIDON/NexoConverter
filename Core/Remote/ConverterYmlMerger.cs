@@ -14,7 +14,7 @@ public static class ConverterYmlMerger
 
         YMap remote;
         try { remote = YamlIO.Parse(remoteText); }
-        catch { return (FileUtil.ReadText(localPath), localIds.Count); }
+        catch (Exception e) { throw new InvalidDataException("server converter.yml could not be read, not replaced: " + e.Message); }
         var remoteIds = Nodes.Map(remote, "itemsadderConverter", "changedItemIds");
 
         var toAdd = new List<KeyValuePair<string, object?>>();
