@@ -20,6 +20,8 @@ public static class PackSanitizer
     {
         public readonly HashSet<string> Keys = new(StringComparer.Ordinal);
         public readonly Dictionary<string, List<string>> ByDir = new(StringComparer.Ordinal);   // "ns:dir" -> names
+        /// <summary>All models in the pack ("ns:path" without .json).</summary>
+        public readonly HashSet<string> Models = new(StringComparer.Ordinal);
 
         public TextureIndex(string packDir)
         {
@@ -27,6 +29,10 @@ public static class PackSanitizer
                 foreach (var nsDir in Directory.EnumerateDirectories(assets))
                 {
                     var ns = Path.GetFileName(nsDir);
+                    var models = Path.Combine(nsDir, "models");
+                    if (Directory.Exists(models))
+                        foreach (var f in Directory.EnumerateFiles(models, "*.json", SearchOption.AllDirectories))
+                            Models.Add(ns + ":" + Path.GetRelativePath(models, f).Replace('\\', '/')[..^5]);
                     var tex = Path.Combine(nsDir, "textures");
                     if (!Directory.Exists(tex)) continue;
                     foreach (var f in Directory.EnumerateFiles(tex, "*.png", SearchOption.AllDirectories))

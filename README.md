@@ -88,7 +88,8 @@ nexoconv <input folder|zip> <output folder> [options]
                                   skip a part of the conversion
   --literal                       convert literally: no known-bug fixes, no pack sanitizing
   --no-sanitize                   do not clean the resource pack
-  --pow2-textures                 resize flat item textures to power-of-two sides (Nexo "bad resolution-ratio")
+  --server-jar <jar>               server jar players join: vanilla item definitions copied from the client of its version
+  --no-pow2-textures              keep flat item textures whose sides are not powers of two (default: resized, Nexo "bad resolution-ratio")
   --zip                           write a .zip instead of a folder
   --overwrite | --rename          what to do with files that already exist in the output
 
@@ -96,6 +97,8 @@ nexoconv --jar-info <nexo.jar>              Nexo version and converter changes c
 nexoconv --jar-baseline <nexo.jar> <out>    write the converter fingerprint file
 nexoconv --list-fixes                       fix ids for --skip-fix <id>
 nexoconv check <Nexo folder>                pack checker
+nexoconv client-check <pack.zip> --server-jar <server.jar>   the pack Nexo built against the client of the server's Minecraft version (downloaded from Mojang once)
+nexoconv client-check --site <NixSCP site> --server-jar <server.jar>   same, fetching /plugins/Nexo/pack/pack.zip first
 nexoconv log <latest.log> --nexo <Nexo>     server log: problems from files the app made
 nexoconv log --site <NixSCP site> --nexo <Nexo>   same, fetching /logs/latest.log first
 nexoconv push <Nexo folder> --site <NixSCP site> [--remote /plugins/Nexo]   upload, converter.yml merged
@@ -123,6 +126,6 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 ### Privacy statement
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-Nexo Converter makes network requests only for these purposes: `api.github.com` / `github.com` (release download hosts) to check for and download updates of Nexo Converter itself, when automatic update checking is enabled (on by default, at most every few hours; it can be turned off in Settings) or when the user starts a check; and, only when the user presses the matching button on the Utilities page or in the reference check, the download of PackSquash (GitHub), Text Effects by Akis (`api.modrinth.com` / `cdn.modrinth.com`), a Java runtime (Adoptium) or Paper (`fill.papermc.io`). No telemetry, analytics or personal data is collected or sent. (GitHub may redirect release downloads to its own download host, e.g. `objects.githubusercontent.com`.)
+Nexo Converter makes network requests only for these purposes: `api.github.com` / `github.com` (release download hosts) to check for and download updates of Nexo Converter itself, when automatic update checking is enabled (on by default, at most every few hours; it can be turned off in Settings) or when the user starts a check; and, only when the user presses the matching button on the Utilities page or in the reference check, the download of PackSquash (GitHub), Text Effects by Akis (`api.modrinth.com` / `cdn.modrinth.com`), a Java runtime (Adoptium) or Paper (`fill.papermc.io`); and, only after the user chose a server jar (Pack check), the Minecraft client jar of that jar's version from Mojang (`piston-meta.mojang.com` / `piston-data.mojang.com`, once per version, cached). No telemetry, analytics or personal data is collected or sent. (GitHub may redirect release downloads to its own download host, e.g. `objects.githubusercontent.com`.)
 The optional "Push to server" feature does not connect anywhere by itself: when the user starts it, it hands files to the separately installed NixSCP program, which uses the server connections the user configured there.
-Chương trình chỉ gửi yêu cầu mạng tới `api.github.com` / `github.com` để kiểm tra và tải bản cập nhật (khi tính năng tự kiểm tra cập nhật đang bật, mặc định bật, có thể tắt trong Cài đặt, hoặc khi người dùng bấm kiểm tra), và chỉ khi người dùng bấm nút tương ứng ở trang Tiện ích hoặc phần đối chiếu: tải PackSquash (GitHub), Text Effects by Akis (Modrinth), Java (Adoptium) hoặc Paper (papermc.io). Không có telemetry, không thu thập dữ liệu cá nhân.
+Chương trình chỉ gửi yêu cầu mạng tới `api.github.com` / `github.com` để kiểm tra và tải bản cập nhật (khi tính năng tự kiểm tra cập nhật đang bật, mặc định bật, có thể tắt trong Cài đặt, hoặc khi người dùng bấm kiểm tra), và chỉ khi người dùng bấm nút tương ứng ở trang Tiện ích hoặc phần đối chiếu: tải PackSquash (GitHub), Text Effects by Akis (Modrinth), Java (Adoptium) hoặc Paper (papermc.io); và chỉ sau khi người dùng chọn jar server (Kiểm tra pack), jar client cùng phiên bản từ Mojang (mỗi phiên bản một lần, lưu lại). Không có telemetry, không thu thập dữ liệu cá nhân.

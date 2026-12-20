@@ -69,6 +69,22 @@
                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE838;" FontFamily="{StaticResource F.Icons}" FontSize="13" VerticalAlignment="Center"/><TextBlock Text="{s:T Q.Browse}" Margin="8,0,0,1"/></StackPanel>
                     </Button>
                 </Grid>
+                <!-- pack.zip against the client of the server's Minecraft version (ClientPackCheck) -->
+                <TextBlock Text="{s:T C.ClientTitle}" FontSize="13" FontWeight="SemiBold" Margin="0,16,0,2"/>
+                <TextBlock Text="{s:T C.ClientHint}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource B.Text2}" Margin="0,0,0,8"/>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox Style="{StaticResource Input}" IsReadOnly="True" Text="{Binding ServerJar, Mode=OneWay}" ToolTip="{s:T C.ServerJar}"/>
+                    <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding BrowseJarCommand}" ToolTip="{s:T C.ServerJar}">
+                        <TextBlock Text="&#xE838;" FontFamily="{StaticResource F.Icons}" FontSize="13" VerticalAlignment="Center"/>
+                    </Button>
+                    <Button Grid.Column="2" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding ClientZipCommand}">
+                        <TextBlock Text="{s:T C.ClientZip}" Margin="0,0,0,1"/>
+                    </Button>
+                    <Button Grid.Column="3" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding ClientServerCommand}">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE753;" FontFamily="{StaticResource F.Icons}" FontSize="13" VerticalAlignment="Center"/><TextBlock Text="{s:T C.ClientServer}" Margin="8,0,0,1"/></StackPanel>
+                    </Button>
+                </Grid>
                 <ProgressBar Style="{StaticResource Progress.Thin}" IsIndeterminate="True" Height="3" Margin="0,14,0,0" Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
                 <!-- what Check and Auto-fix do -->
                 <Border CornerRadius="10" Padding="12,9" Margin="0,14,0,0" Background="{DynamicResource B.AccentSoft}">

@@ -27,11 +27,17 @@ public static class ValidationRules
     public static readonly ValidationRule ItemTextureInvalid = new("item.texture-invalid", IssueSeverity.Error);
     public static readonly ValidationRule ItemTextureMissing = new("item.texture-missing", IssueSeverity.Error);
     public static readonly ValidationRule Unreferenced = new("model.unreferenced", IssueSeverity.Info);
+    // ClientPackCheck: the built pack.zip against a client jar
+    public static readonly ValidationRule ClientModelMissing = new("client.model-missing", IssueSeverity.Error);
+    public static readonly ValidationRule ClientTextureMissing = new("client.texture-missing", IssueSeverity.Error);
+    public static readonly ValidationRule ClientFontTextureMissing = new("client.font-texture-missing", IssueSeverity.Error);
+    public static readonly ValidationRule ClientItemFieldsLost = new("client.item-fields-lost", IssueSeverity.Warning);
 
     public static IReadOnlyList<ValidationRule> All { get; } = new[]
     {
         JsonInvalid, JsonNotObject, YamlInvalid, ParentInvalid, ParentMissing, EmptyElements, TextureInvalid, TextureMissing,
         OverlayName, DuplicateId, ItemModelInvalid, ItemModelMissing, ItemTextureInvalid, ItemTextureMissing, Unreferenced,
+        ClientModelMissing, ClientTextureMissing, ClientFontTextureMissing, ClientItemFieldsLost,
     };
 }
 

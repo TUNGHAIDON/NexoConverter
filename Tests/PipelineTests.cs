@@ -127,3 +127,111 @@ public class ManifestTests
         Assert.Null(OutputManifest.Load(tmp.Path));
     }
 }
+
+public class IaFurnitureTests
+{
+    [Fact]
+    public void Solid_furniture_without_hitbox_gets_ItemsAdders_1x1x1_barrier()
+    {
+        using var tmp = new TempDir();
+        var cfg = Path.Combine(tmp.Path, "in", "ItemsAdder", "contents", "fp", "configs");
+        Directory.CreateDirectory(cfg);
+        File.WriteAllText(Path.Combine(cfg, "f.yml"),
+            "info:\n  namespace: fp\nitems:\n  sofa_left:\n    resource:\n      material: PAPER\n      generate: false\n      model_path: sofa_left\n" +
+            "    behaviours:\n      furniture:\n        solid: true\n      furniture_sit:\n        sit_height: 0.6\n" +
+            "  lamp:\n    resource:\n      material: PAPER\n      generate: false\n      model_path: lamp\n" +
+            "    behaviours:\n      furniture:\n        solid: true\n        light_level: 15\n        hitbox:\n          height: 2\n" +
+            "  lantern:\n    resource:\n      material: PAPER\n      generate: false\n      model_path: lantern\n" +
+            "    behaviours:\n      furniture:\n        solid: true\n        light_level: 12\n");
+        var r = Convert.Run(Path.Combine(tmp.Path, "in"), Path.Combine(tmp.Path, "out"));
+        var y = YamlIO.Load(Path.Combine(r.OutputNexo, "items", "itemsadder", "fp", "f.yml"));
+        var barriers = Assert.IsType<List<object?>>(Nodes.Get(y, "sofa_left", "Mechanics", "furniture", "hitbox", "barriers"));
+        Assert.Equal("0,0,0", Nodes.Str(Assert.Single(barriers)));
+        Assert.NotNull(Nodes.Get(y, "sofa_left", "Mechanics", "furniture", "seats"));
+        // whole-number positions (Nexo reads them with toIntOrNull) and lights outside the barriers
+        Assert.Equal(new[] { "0,0,0", "0,1,0" }, ((List<object?>)Nodes.Get(y, "lamp", "Mechanics", "furniture", "hitbox", "barriers")!).Select(Nodes.Str));
+        Assert.Equal("0,2,0 15", Nodes.Str(((List<object?>)Nodes.Get(y, "lamp", "Mechanics", "furniture", "lights")!)[0]));
+        Assert.Equal("0,1,0 12", Nodes.Str(((List<object?>)Nodes.Get(y, "lantern", "Mechanics", "furniture", "lights")!)[0]));
+    }
+}
+
+public class OraxenFurnitureTests
+{
+    [Fact]
+    public void Oraxen_lights_go_above_the_barriers_in_fix_mode()
+    {
+        using var tmp = new TempDir();
+        var root = Path.Combine(tmp.Path, "in", "Oraxen");
+        Directory.CreateDirectory(Path.Combine(root, "items"));
+        File.WriteAllText(Path.Combine(root, "settings.yml"), "Plugin:\n  language: english\n");
+        File.WriteAllText(Path.Combine(root, "items", "f.yml"),
+            "lamp:\n  material: PAPER\n  Mechanics:\n    furniture:\n      light: 15\n      barriers:\n      - {x: 0, y: 0, z: 0}\n      - {x: 0, y: 1, z: 0}\n      - {x: 1, y: 0, z: 0}\n");
+        var r = Convert.Run(root, Path.Combine(tmp.Path, "out"));
+        var f = Directory.EnumerateFiles(Path.Combine(r.OutputNexo, "items"), "f.yml", SearchOption.AllDirectories).Single();
+        var lights = ((List<object?>)Nodes.Get(YamlIO.Load(f), "lamp", "Mechanics", "furniture", "lights")!).Select(Nodes.Str);
+        Assert.Equal(new[] { "0,2,0 15", "1,1,0 15" }, lights);
+    }
+}
+
+public class VanillaUntouchedTests
+{
+    [Fact]
+    public void Converted_items_leave_vanilla_items_alone()
+    {
+        using var tmp = new TempDir();
+        var ia = Path.Combine(tmp.Path, "in", "ItemsAdder", "contents", "gui");
+        Directory.CreateDirectory(Path.Combine(ia, "configs"));
+        File.WriteAllText(Path.Combine(ia, "configs", "i.yml"),
+            "info:\n  namespace: gui\nitems:\n  icon:\n    resource:\n      material: PAPER\n      generate: true\n      model_id: 10\n      textures:\n      - item/icon\n" +
+            "  sword:\n    resource:\n      material: IRON_SWORD\n      generate: true\n      textures:\n      - item/sword\n");
+        var tex = Path.Combine(ia, "resourcepack", "assets", "gui", "textures", "item");
+        Directory.CreateDirectory(tex);
+        File.WriteAllBytes(Path.Combine(tex, "icon.png"), Png16());
+        File.WriteAllBytes(Path.Combine(tex, "sword.png"), Png16());
+        // a cosmetics pack's custom_model_data overrides on the vanilla potion model
+        var potion = Path.Combine(ia, "resourcepack", "assets", "minecraft", "models", "item");
+        Directory.CreateDirectory(potion);
+        File.WriteAllText(Path.Combine(potion, "potion.json"),
+            "{\"parent\":\"item/generated\",\"textures\":{\"layer0\":\"item/potion\"},\"overrides\":[{\"predicate\":{\"custom_model_data\":5},\"model\":\"gui:item/icon\"}]}");
+        var r = Convert.Run(Path.Combine(tmp.Path, "in"), Path.Combine(tmp.Path, "out"));
+        var y = YamlIO.Load(Directory.EnumerateFiles(Path.Combine(r.OutputNexo, "items"), "i.yml", SearchOption.AllDirectories).Single());
+        // the author's number stays on the item (other plugins), but not in Pack: Nexo leaves vanilla paper alone
+        Assert.Equal("10", Nodes.Str(((List<object?>)Nodes.Get(y, "icon", "Components", "custom_model_data", "floats")!)[0]));
+        Assert.Null(Nodes.Get(y, "icon", "Pack", "custom_model_data"));
+        Assert.Null(Nodes.Get(y, "sword", "Pack", "custom_model_data"));                       // ItemsAdder's own number: dropped
+        var pack = Path.Combine(r.OutputNexo, "pack");
+        Assert.DoesNotContain("overrides", File.ReadAllText(Directory.EnumerateFiles(pack, "potion.json", SearchOption.AllDirectories).Single()));
+        Assert.False(File.Exists(Path.Combine(pack, "assets", "minecraft", "items", "potion.json")));
+        Assert.False(File.Exists(Path.Combine(pack, "assets", "minecraft", "items", "iron_sword.json")));
+        Assert.False(Directory.Exists(Path.Combine(pack, "assets", "minecraft", "items")));
+    }
+
+    private static byte[] Png16() => System.Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR4nGNgGAWjYBSMAggAAAQQAAGFP6pyAAAAAElFTkSuQmCC");
+}
+
+public class StateModelTests
+{
+    [Fact]
+    public void Bow_pulling_textures_get_models_for_nexos_item_model()
+    {
+        using var tmp = new TempDir();
+        var ia = Path.Combine(tmp.Path, "in", "ItemsAdder", "contents", "b");
+        Directory.CreateDirectory(Path.Combine(ia, "configs"));
+        File.WriteAllText(Path.Combine(ia, "configs", "i.yml"),
+            "info:\n  namespace: b\nitems:\n  longbow:\n    resource:\n      material: BOW\n      generate: true\n      textures:\n      - item/longbow\n");
+        var tex = Path.Combine(ia, "resourcepack", "assets", "b", "textures", "item");
+        Directory.CreateDirectory(tex);
+        foreach (var n in new[] { "longbow", "longbow_0", "longbow_1", "longbow_2" })
+            File.WriteAllBytes(Path.Combine(tex, n + ".png"), System.Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR4nGNgGAWjYBSMAggAAAQQAAGFP6pyAAAAAElFTkSuQmCC"));
+        var r = Convert.Run(Path.Combine(tmp.Path, "in"), Path.Combine(tmp.Path, "out"));
+        var y = YamlIO.Load(Directory.EnumerateFiles(Path.Combine(r.OutputNexo, "items"), "i.yml", SearchOption.AllDirectories).Single());
+        Assert.Null(Nodes.Get(y, "longbow", "Pack", "pulling_textures"));
+        var models = Nodes.StringList((YMap)Nodes.Get(y, "longbow", "Pack")!, "pulling_models");
+        Assert.Equal(new[] { "b:item/longbow_0", "b:item/longbow_1", "b:item/longbow_2" }, models);
+        var m = Directory.EnumerateFiles(Path.Combine(r.OutputNexo, "pack"), "longbow_1.json", SearchOption.AllDirectories).Single();
+        Assert.Contains("\"parent\":\"minecraft:item/bow\"", File.ReadAllText(m));
+        Assert.Contains("\"layer0\":\"b:item/longbow_1\"", File.ReadAllText(m));
+    }
+}

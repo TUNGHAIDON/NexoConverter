@@ -104,8 +104,11 @@ public sealed class ResourcePackConverter : IConverter
             foreach (var it in plan.Items)
             {
                 var pack = new YMap { ["model"] = it.Model.StartsWith("minecraft:") ? it.Model["minecraft:".Length..] : it.Model };
-                if (it.Cmd != null) pack["custom_model_data"] = it.Cmd.Value;
-                y[it.Id] = new YMap { ["itemname"] = Title(it.Id), ["material"] = it.Material, ["Pack"] = pack };
+                var item = new YMap { ["itemname"] = Title(it.Id), ["material"] = it.Material, ["Pack"] = pack };
+                // fix: the number stays on the item only, Nexo does not rewrite the vanilla item (CmdComponent)
+                if (it.Cmd != null && options.FixKnownBugs) Nodes.Set(item, new List<object?> { it.Cmd.Value }, "Components", "custom_model_data", "floats");
+                else if (it.Cmd != null) pack["custom_model_data"] = it.Cmd.Value;
+                y[it.Id] = item;
             }
             var file = Path.Combine(nexoFolder, "items", plan.PackName + ".yml");
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);

@@ -9,7 +9,7 @@ public sealed class DefaultOptions
 {
     public bool FixKnownBugs { get; set; } = true;
     public bool SanitizePack { get; set; } = true;
-    public bool PowerOfTwoTextures { get; set; }
+    public bool PowerOfTwoTextures { get; set; } = true;
     public bool ZipOutput { get; set; }
     public ConflictMode Conflict { get; set; } = ConflictMode.Skip;
     public PlainPackMode PlainPack { get; set; } = PlainPackMode.ItemsAdder;
@@ -64,6 +64,8 @@ public sealed class AppSettings
     public bool MergeConverterYml { get; set; } = true;
     /// <summary>Imported Nexo plugin jar (copied into the settings folder); null = built-in Nexo 1.19.1 profile.</summary>
     public string? NexoJarPath { get; set; }
+    /// <summary>Server jar (vanilla/Paper/Leaf) players join: its Minecraft version picks the client jar for checks and vanilla item definitions.</summary>
+    public string? ServerJarPath { get; set; }
     /// <summary>Settings › reference check: input folder / zip.</summary>
     public string? ReferenceInput { get; set; }
     /// <summary>The user ticked "I accept the Minecraft EULA" for the reference check's local test server.</summary>

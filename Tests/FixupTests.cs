@@ -80,6 +80,17 @@ public class FixupTests : IDisposable
     }
 
     [Fact]
+    public void Converted_items_with_a_Nexo_default_id_are_renamed()
+    {
+        Write("items/itemsadder/xmas/xmas.yml", "sofa:\n  material: COAL\n");
+        Write("items/nexo_defaults/nexo_furniture.yml", "sofa:\n  material: PAPER\n");   // a Nexo folder passed through
+        Apply(new DuplicateItemIdsFixup(), Ctx());
+        Assert.StartsWith("xmas_sofa:", Read("items/itemsadder/xmas/xmas.yml"));
+        Assert.StartsWith("sofa:", Read("items/nexo_defaults/nexo_furniture.yml"));
+        Assert.Contains("xmas:sofa: xmas_sofa", Read("converter.yml"));
+    }
+
+    [Fact]
     public void Duplicate_ids_also_count_files_already_in_the_output()
     {
         using var output = new TempDir();
@@ -98,6 +109,68 @@ public class FixupTests : IDisposable
         var y = YamlIO.Load(Path.Combine(Root, "items/armor.yml"));
         Assert.Equal("HEAD", Nodes.GetString(y, null, "ruby_helmet", "Components", "equippable", "slot"));
         Assert.Equal("nexo:ruby", Nodes.GetString(y, null, "ruby_helmet", "Components", "equippable", "asset_id"));
+        Assert.Single(ctx.Records);
+    }
+
+    [Fact]
+    public void Shield_items_lose_their_custom_model_data()
+    {
+        Write("items/a.yml",
+            "s:\n  material: SHIELD\n  Pack:\n    model: x:s\n    custom_model_data: 5\n    blocking_model: x:sb\n" +
+            "w:\n  material: IRON_SWORD\n  Pack:\n    custom_model_data: 6\n");
+        var ctx = Ctx();
+        Fixups.Run(FixupGroup.Items, ctx);
+        var y = YamlIO.Load(Path.Combine(Root, "items/a.yml"));
+        Assert.False(Nodes.Has(y, "s", "Pack", "custom_model_data"));
+        Assert.Equal("x:sb", Nodes.GetString(y, null, "s", "Pack", "blocking_model"));
+        Assert.True(Nodes.Has(y, "w", "Pack", "custom_model_data"));
+        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/shield.json")));
+    }
+
+    [Fact]
+    public void Vanilla_item_definitions_are_written_for_custom_model_data_materials()
+    {
+        Write("items/a.yml",
+            "s:\n  material: IRON_SWORD\n  Pack:\n    custom_model_data: 5\n" +
+            "p:\n  material: POTION\n  Pack:\n    custom_model_data: 6\n" +
+            "q:\n  material: SHIELD\n  Pack:\n    model: x:y\n" +                       // no custom_model_data
+            "b:\n  material: BONE\n  Pack:\n    custom_model_data: 7\n" +
+            "l:\n  material: SEA_LANTERN\n  Pack:\n    custom_model_data: 9\n" +
+            "f:\n  material: OAK_FENCE\n  Pack:\n    custom_model_data: 9\n");
+        Write("pack/external_packs/X/assets/minecraft/items/bone.json", "{}");      // already shipped
+        Write("pack/external_packs/X/assets/minecraft/models/item/sugar.json", "{\"parent\":\"item/generated\",\"overrides\":[]}");
+        Write("items/h.yml", "h:\n  material: PLAYER_HEAD\n  Pack:\n    custom_model_data: 8\n");
+        var ctx = Apply(new VanillaItemDefinitionsFixup(), Ctx());
+        Assert.True(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/sugar.json")));
+        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/player_head.json")));
+        Assert.Equal("minecraft:item/iron_sword", Json("pack/assets/minecraft/items/iron_sword.json")["model"]!["model"]!.GetValue<string>());
+        Assert.Equal("minecraft:potion", Json("pack/assets/minecraft/items/potion.json")["model"]!["tints"]![0]!["type"]!.GetValue<string>());
+        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/shield.json")));
+        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/bone.json")));
+        Assert.Equal("minecraft:block/sea_lantern", Json("pack/assets/minecraft/items/sea_lantern.json")["model"]!["model"]!.GetValue<string>());
+        Assert.Equal("minecraft:block/oak_fence_inventory", Json("pack/assets/minecraft/items/oak_fence.json")["model"]!["model"]!.GetValue<string>());
+        Assert.Equal(5, ctx.Records.Count);
+    }
+
+    [Fact]
+    public void Vanilla_item_definitions_are_copied_from_the_server_version_client_jar()
+    {
+        const string bow = "{\"model\":{\"type\":\"minecraft:condition\",\"property\":\"minecraft:using_item\"}}";
+        var jar = Path.Combine(Root, "1.21.11-client.jar");
+        using (var z = System.IO.Compression.ZipFile.Open(jar, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using (var w = new StreamWriter(z.CreateEntry("assets/minecraft/items/bow.json").Open())) w.Write(bow);
+            using (var w = new StreamWriter(z.CreateEntry("version.json").Open())) w.Write("{\"id\":\"1.21.11\"}");
+        }
+        Assert.Equal("1.21.11", MinecraftClientJar.Version(jar));
+        Write("items/a.yml", "b:\n  material: BOW\n  Pack:\n    custom_model_data: 5\nc:\n  material: STICK\n  Pack:\n    custom_model_data: 6\n");
+        // an earlier run's plain definition in the output is replaced, any other output file is kept
+        var output = Path.Combine(Root, "out");
+        Write("out/pack/assets/minecraft/items/bow.json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"minecraft:item/bow\"}}");
+        Write("out/pack/assets/minecraft/items/stick.json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"x:own\"}}");
+        var ctx = Apply(new VanillaItemDefinitionsFixup(), Ctx(new ConvertOptions { VanillaJar = jar }, output));
+        Assert.Equal(bow, Read("pack/assets/minecraft/items/bow.json"));
+        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/stick.json")));
         Assert.Single(ctx.Records);
     }
 
@@ -138,6 +211,73 @@ public class FixupTests : IDisposable
         var o = new ConvertOptions();
         foreach (var f in PackJsonFixes.All.Where(f => onlyIds.Length > 0 && !onlyIds.Contains(f.Id))) o.DisabledFixups.Add(f.Id);
         return Apply(new PackJsonFixup(), Ctx(o));
+    }
+
+    [Fact]
+    public void Glyphs_on_vanilla_textures_get_their_own_font()
+    {
+        Write("glyphs/itemsadder/emo/emojis.yml",
+            "apple:\n  texture: minecraft:item/apple\n  char: a\n" +
+            "own:\n  texture: minecraft:item/own\n  char: b\n" +
+            "pack:\n  texture: emo:gui/x\n  char: c\n" +
+            "set:\n  texture: minecraft:item/bread\n  font: emo:custom\n  char: d\n");
+        Png("pack/assets/minecraft/textures/item/own.png");
+        var ctx = Apply(new VanillaGlyphFontFixup(), Ctx());
+        var y = YamlIO.Load(Path.Combine(Root, "glyphs/itemsadder/emo/emojis.yml"));
+        Assert.Equal("nexo:vanilla_glyphs/item/apple", Nodes.GetString(y, null, "apple", "font"));
+        Assert.Null(Nodes.GetString(y, null, "own", "font"));       // shipped in the pack
+        Assert.Null(Nodes.GetString(y, null, "pack", "font"));      // not vanilla
+        Assert.Equal("emo:custom", Nodes.GetString(y, null, "set", "font"));
+        Assert.Single(ctx.Records);
+    }
+
+    [Fact]
+    public void Glyph_using_a_char_of_nexo_glyphs_gets_a_free_one()
+    {
+        Write("glyphs/nexo_defaults/interface.yml", "menu_items:\n  texture: required/ui/menu_items\n  char: \"\\uE001\"\n");
+        Write("glyphs/itemsadder/emo/a.yml",
+            "x:\n  texture: emo:x\n  char: \"\\uA410\"\n" +   // Nexo's auto char for menu_items
+            "y:\n  texture: emo:y\n  char: \"\\uE001\"\n" +   // menu_items in this folder
+            "z:\n  texture: emo:z\n  char: \"\\uE000\"\n");   // fine, and taken
+        var ctx = Apply(new NexoGlyphCharsFixup(), Ctx());
+        var y = YamlIO.Load(Path.Combine(Root, "glyphs/itemsadder/emo/a.yml"));
+        var x = Nodes.GetString(y, null, "x", "char")!; var yc = Nodes.GetString(y, null, "y", "char")!;
+        Assert.All(new[] { x, yc }, c => Assert.InRange(c[0], '\uE000', '\uF8FF'));
+        Assert.DoesNotContain(x, new[] { "\uE000", "\uE001", yc });
+        Assert.DoesNotContain(yc, new[] { "\uE000", "\uE001" });
+        Assert.Equal("\uE000", Nodes.GetString(y, null, "z", "char"));
+        Assert.Equal(2, ctx.Records.Count);
+        Assert.Equal("\uE001", Nodes.GetString(YamlIO.Load(Path.Combine(Root, "glyphs/nexo_defaults/interface.yml")), null, "menu_items", "char"));
+    }
+
+    [Fact]
+    public void Missing_parent_is_removed_when_the_model_has_elements()
+    {
+        Write("pack/assets/x/models/a.json", "{\"parent\":\"pixelmonpack\",\"elements\":[{\"from\":[0,0,0],\"to\":[1,1,1],\"faces\":{}}]}");
+        Write("pack/assets/x/models/b.json", "{\"parent\":\"item/handheld\",\"elements\":[]}");
+        Fixups.Run(FixupGroup.Pack, Ctx());
+        Assert.Null(Json("pack/assets/x/models/a.json")["parent"]);
+        Assert.Equal("item/handheld", Json("pack/assets/x/models/b.json")["parent"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Override_refs_get_their_namespace_or_are_removed()
+    {
+        Write("pack/assets/shaman/models/shaman_model/icon.json", "{}");
+        Write("pack/assets/shaman/models/item/coal.json",
+            "{\"parent\":\"item/generated\",\"overrides\":[{\"predicate\":{\"custom_model_data\":1},\"model\":\"shaman_model/icon\"}]}");
+        Write("pack/assets/minecraft/models/item/potion.json",
+            "{\"parent\":\"item/generated\",\"overrides\":[" +
+            "{\"predicate\":{\"custom_model_data\":1},\"model\":\"shaman_model/icon\"}," +
+            "{\"predicate\":{\"custom_model_data\":2},\"model\":\"cosmetics:body/none\"}," +
+            "{\"predicate\":{\"custom_model_data\":3},\"model\":\"item/potion\"}]}");
+        var ctx = Ctx();
+        Fixups.Run(FixupGroup.Pack, ctx);
+        Assert.Null(Json("pack/assets/shaman/models/item/coal.json")["overrides"]);
+        var ov = Json("pack/assets/minecraft/models/item/potion.json")["overrides"]!.AsArray();
+        Assert.Equal(2, ov.Count);
+        Assert.Equal("shaman:shaman_model/icon", ov[0]!["model"]!.GetValue<string>());
+        Assert.Equal("item/potion", ov[1]!["model"]!.GetValue<string>());
     }
 
     [Fact]

@@ -329,6 +329,7 @@
                             <TextBlock Text="{Binding Result.Title}" FontWeight="SemiBold" FontSize="14.5"/>
                             <TextBlock Text="{Binding Result.Line}" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                             <TextBlock Text="{Binding Result.OutputNexo}" Style="{StaticResource T.Caption}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                            <TextBox Text="{Binding Result.GlyphNotice, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource B.Warn}" Margin="0,6,0,0" Visibility="{Binding Result.HasGlyphNotice, Converter={StaticResource Vis}}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Style="{StaticResource Btn.Small}" Command="{Binding ToggleLogCommand}" Margin="0,0,6,0" Visibility="{Binding HasLog, Converter={StaticResource Vis}}">

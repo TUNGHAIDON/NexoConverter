@@ -1,6 +1,9 @@
 frost_sword:
   itemname: Frost Sword
   material: DIAMOND_SWORD
+  Components:
+    custom_model_data:
+      floats:
+      - 1001
   Pack:
     model: frost:item/frost_sword
-    custom_model_data: 1001

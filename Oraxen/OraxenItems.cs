@@ -185,8 +185,9 @@ internal sealed class OraxenItems
 
     private void ConvertItem(YMap root, string itemId, YMap item)
     {
-        // A. Pack.generate_model removed
+        // A. Pack.generate_model removed; fix: custom_model_data only as the item component (vanilla item definitions untouched)
         AsMap(item["Pack"])?.Remove("generate_model");
+        if (_fixKnownBugs) CmdComponent.MoveFromPack(item);
 
         // B. displayname -> itemname, legacy § codes -> MiniMessage
         Nodes.Rename(item, "displayname", "itemname");
@@ -500,7 +501,20 @@ internal sealed class OraxenItems
         if (barrierSet.Count > 0 && AsInt(light, 0) != 0 && hadLight)
         {
             var lights = new List<object?>();
-            foreach (var b in barrierSet) lights.Add(b + " " + JavaValueOf(light));
+            foreach (var b in barrierSet)
+            {
+                var pos = b;
+                if (_fixKnownBugs)
+                {
+                    // Nexo drops a light inside a barrier ("lights that overlap with the barrierHitboxes"): first free block above it
+                    var p = b.Split(',');
+                    int y = int.Parse(p[1], CultureInfo.InvariantCulture);
+                    do y++; while (barrierSet.Contains(p[0] + "," + y + "," + p[2]));
+                    pos = p[0] + "," + y + "," + p[2];
+                    if (lights.Any(l => Str(l)!.StartsWith(pos + " ", StringComparison.Ordinal))) continue;
+                }
+                lights.Add(pos + " " + JavaValueOf(light));
+            }
             Nodes.Set(f, lights, "lights");
         }
         // 11. seat -> seats (only with barriers and seat.height)

@@ -153,13 +153,13 @@ public sealed class Loc : INotifyPropertyChanged
         ["Q.PlainPack"] = ("Chuyển đổi Resource pack", "Convert resource packs"),
         ["Q.PlainPackSub"] = ("Pack chỉ có assets/, không kèm ItemsAdder/Oraxen (vd. pack của MMOItems, ModelEngine)", "Packs with only assets/, no ItemsAdder/Oraxen configs (e.g. MMOItems or ModelEngine packs)"),
         ["Q.PlainPackIa"] = ("Dạng ItemsAdder", "ItemsAdder"),
-        ["Q.PlainPackIaTip"] = ("Dạng ItemsAdder: mỗi model tuỳ chỉnh thành một item, model dùng custom_model_data giữ nguyên material + CMD nên MMOItems vẫn khớp. Item vào items/itemsadder/<pack>/<pack>.yml, model/texture vào pack/external_packs/ItemsAdder/assets, giống một pack ItemsAdder đã chuyển.", "ItemsAdder: every custom model becomes an item, custom_model_data models keep their material + CMD so MMOItems still matches. Items go to items/itemsadder/<pack>/<pack>.yml, models/textures to pack/external_packs/ItemsAdder/assets, like a converted ItemsAdder pack."),
+        ["Q.PlainPackIaTip"] = ("Dạng ItemsAdder: mỗi model tuỳ chỉnh thành một item, giữ material, số CMD nằm ở Components của item (Nexo không sửa item vanilla). Item vào items/itemsadder/<pack>/<pack>.yml, model/texture vào pack/external_packs/ItemsAdder/assets, giống một pack ItemsAdder đã chuyển.", "ItemsAdder: every custom model becomes an item, keeping its material; the CMD number stays in the item's Components (Nexo leaves vanilla items alone). Items go to items/itemsadder/<pack>/<pack>.yml, models/textures to pack/external_packs/ItemsAdder/assets, like a converted ItemsAdder pack."),
         ["Q.PlainPackExt"] = ("Gói bên thứ ba", "Third-party pack"),
         ["Q.PlainPackExtTip"] = ("Gói bên thứ ba: chép nguyên pack vào pack/external_packs/<pack>, không tạo item Nexo. Chọn khi plugin khác (MMOItems, ModelEngine…) tự quản lý item và chỉ cần Nexo gửi kèm pack.", "Third-party pack: the pack is copied unchanged to pack/external_packs/<pack>, no Nexo items. Pick this when another plugin (MMOItems, ModelEngine…) owns the items and Nexo only has to ship the pack."),
         ["U.Loose.OffTip"] = ("Tắt: thư mục model rời chỉ được báo khi quét, không được chuyển.", "Off: loose model folders are only reported by the scan, not converted."),
         ["Q.PlainPackGroup"] = ("Resource pack thuần", "Plain resource packs"),
         ["Q.PlainPackNexo"] = ("Dạng Nexo", "Nexo"),
-        ["Q.PlainPackNexoTip"] = ("Dạng Nexo: mỗi model tuỳ chỉnh thành một item, model dùng custom_model_data giữ nguyên material + CMD. Item vào items/<pack>.yml, model/texture vào pack/assets: cấu trúc gốc của Nexo, dễ sửa tay nhất.", "Nexo: every custom model becomes an item, custom_model_data models keep their material + CMD. Items go to items/<pack>.yml, models/textures to pack/assets: Nexo's own layout, the easiest to edit by hand."),
+        ["Q.PlainPackNexoTip"] = ("Dạng Nexo: mỗi model tuỳ chỉnh thành một item, giữ material, số CMD nằm ở Components của item. Item vào items/<pack>.yml, model/texture vào pack/assets: cấu trúc gốc của Nexo, dễ sửa tay nhất.", "Nexo: every custom model becomes an item, keeping its material; the CMD number stays in the item's Components. Items go to items/<pack>.yml, models/textures to pack/assets: Nexo's own layout, the easiest to edit by hand."),
         ["Q.Log"] = ("Nhật ký", "Log"),
         ["Q.ClearLog"] = ("Xoá", "Clear"),
         ["Q.CopyLog"] = ("Sao chép", "Copy"),
@@ -167,6 +167,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Q.ResultCancelled"] = ("Đã huỷ chuyển đổi", "Conversion cancelled"),
         ["Q.ResultFailed"] = ("Chuyển đổi thất bại", "Conversion failed"),
         ["Q.ResultLine"] = ("{0} file đã ghi · {1} bỏ qua · {2} cảnh báo · {3} lỗi · {4}", "{0} written · {1} skipped · {2} warnings · {3} errors · {4}"),
+        ["Q.GlyphChanged"] = ("{0} glyph trùng ký tự với glyph của Nexo nên đã được đổi sang ký tự ngẫu nhiên (bôi đen để chép, tìm trong file glyph). Chỗ nào gõ ký tự cũ cần sửa lại hoặc dùng <glyph:id>:", "{0} glyph(s) used a char of a Nexo glyph and got a random char instead (select to copy, search the glyph files). Texts typing the old char need updating, or use <glyph:id>:"),
         ["Q.OpenFolder"] = ("Mở thư mục", "Open folder"),
         ["Q.NeedOutput"] = ("Hãy chọn thư mục đầu ra", "Please choose an output folder"),
         ["Q.Broken"] = ("{0} file lỗi", "{0} broken"),
@@ -267,6 +268,14 @@ public sealed class Loc : INotifyPropertyChanged
         ["C.NotRun"] = ("Chọn thư mục Nexo rồi bấm Kiểm tra", "Choose a Nexo folder and press Check"),
         ["C.Clean"] = ("Không phát hiện vấn đề nào", "No issues found"),
         ["C.Fixed"] = ("Đã sửa {0} file model", "Fixed {0} model file(s)"),
+        ["C.ClientTitle"] = ("So với Minecraft của server", "Against the server's Minecraft"),
+        ["C.ClientHint"] = ("Chọn file jar server mà người chơi vào (Leaf/Paper/vanilla, tải về được): app đọc phiên bản Minecraft của nó, tải jar client cùng phiên bản từ Mojang (một lần) rồi kiểm pack.zip Nexo đã build: model, texture, font thiếu và định nghĩa item vanilla bị mất trường. Jar này cũng dùng khi chuyển đổi để chép định nghĩa item vanilla đầy đủ (trim giáp, cung kéo…). Server không báo được các lỗi này.", "Choose the server jar players join (Leaf/Paper/vanilla, downloadable): the app reads its Minecraft version, downloads the client jar of that version from Mojang (once) and checks the pack.zip Nexo built: missing models, textures, font images and vanilla item definitions that lost fields. Converting also uses it to copy full vanilla item definitions (armor trims, bow pulling…). The server cannot report these."),
+        ["C.ServerJar"] = ("Jar server (phiên bản Minecraft người chơi vào)", "Server jar (the Minecraft version players join)"),
+        ["C.ServerJarBad"] = ("File này không phải jar server Minecraft (không có version.json)", "This is not a Minecraft server jar (no version.json)"),
+        ["C.ClientServer"] = ("Kiểm pack.zip trên server", "Check pack.zip on the server"),
+        ["C.ClientZip"] = ("Chọn pack.zip…", "Choose pack.zip…"),
+        ["C.ClientSummary"] = ("{0} model · {1} định nghĩa item · Minecraft {2} (server)", "{0} models · {1} item definitions · Minecraft {2} (server)"),
+        ["C.ClientNoJar"] = ("Chưa chọn jar server: bấm nút thư mục cạnh ô Jar server và chọn file .jar của server", "No server jar: use the folder button next to Server jar and choose the server's .jar"),
         ["C.NoFolder"] = ("Thư mục không tồn tại", "Folder does not exist"),
         ["C.TabFolder"] = ("Thư mục", "Folder"),
         ["C.TabLog"] = ("Log server", "Server log"),
@@ -419,13 +428,13 @@ public sealed class Loc : INotifyPropertyChanged
             "• ItemsAdder: thư mục ItemsAdder (contents/), hoặc thư mục namespace có configs/ + resourcepack/.\n" +
             "• Oraxen: thư mục có items/ và pack/.\n" +
             "• Nexo: thư mục Nexo có sẵn trong pack được chép nguyên trạng.\n" +
-            "• Resource pack thuần (chỉ có assets/ models, textures — như pack MMOItems/ModelEngine): mỗi model thành một item Nexo, giữ nguyên material và custom_model_data.\n" +
+            "• Resource pack thuần (chỉ có assets/ models, textures — như pack MMOItems/ModelEngine): mỗi model thành một item Nexo, giữ material và số custom_model_data (trong Components).\n" +
             "• Pack có nhiều bản (ItemsAdder + Oraxen, Current/Old Version…): app chỉ giữ một bản (ưu tiên Nexo › ItemsAdder › Oraxen › resource pack), các bản còn lại hiện là \"bỏ qua (trùng…)\".\n" +
             "• MMOItems, ModelEngine, MythicMobs, cosmetics, .bbmodel: chưa hỗ trợ, app sẽ báo đã thấy gì.",
             "• ItemsAdder: an ItemsAdder folder (contents/) or a namespace folder with configs/ + resourcepack/.\n" +
             "• Oraxen: a folder with items/ and pack/.\n" +
             "• Nexo: a Nexo folder shipped with the pack is copied unchanged.\n" +
-            "• Plain resource pack (assets/ only — models, textures, e.g. MMOItems/ModelEngine packs): each model becomes a Nexo item keeping its material and custom_model_data.\n" +
+            "• Plain resource pack (assets/ only — models, textures, e.g. MMOItems/ModelEngine packs): each model becomes a Nexo item keeping its material and custom_model_data number (in Components).\n" +
             "• Packs shipped several times (ItemsAdder + Oraxen, Current/Old Version…): only one copy is kept (Nexo › ItemsAdder › Oraxen › resource pack), the others show as \"skipped (same as…)\".\n" +
             "• MMOItems, ModelEngine, MythicMobs, cosmetics plugins, .bbmodel: not supported, the app tells you what it found."),
         ["Help.Options.T"] = ("Tuỳ chọn chuyển đổi", "Conversion options"),

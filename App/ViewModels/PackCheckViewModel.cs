@@ -44,7 +44,70 @@ public sealed class PackCheckViewModel : ObservableObject
         OpenFileCommand = new RelayCommand(p => { if (p is IssueRow r) AppServices.OpenFile(r.Issue.FilePath); });
         RevealCommand = new RelayCommand(p => { if (p is IssueRow r) AppServices.OpenFolder(r.Issue.FilePath); });
         OpenFolderCommand = new RelayCommand(() => AppServices.OpenFolder(Folder));
+        BrowseJarCommand = new RelayCommand(() =>
+        {
+            var d = new OpenFileDialog { Filter = "Minecraft server jar|*.jar" };
+            if (d.ShowDialog() != true) return;
+            string? v = null;
+            try { v = MinecraftClientJar.Version(d.FileName); } catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException) { }
+            if (v == null) { AppServices.Notify(Loc.T("C.ServerJarBad")); return; }
+            ServerJar = d.FileName;
+        }, () => !IsBusy);
+        ClientZipCommand = new AsyncCommand(async () =>
+        {
+            var d = new OpenFileDialog { Filter = "pack.zip|*.zip" };
+            if (d.ShowDialog() == true) await CheckClientAsync(d.FileName);
+        }, () => !IsBusy);
+        ClientServerCommand = new AsyncCommand(async () =>
+        {
+            if (Log.SelectedSite == null) await Log.LoadSitesAsync();
+            if (Log.SelectedSite == null) { AppServices.Notify(Loc.T("P.NoSite")); return; }
+            var local = Path.Combine(SettingsService.Dir, "logs", "pack.zip");
+            var remote = (SettingsService.Current.RemoteBasePath ?? "/plugins/Nexo").TrimEnd('/') + "/pack/pack.zip";
+            IsBusy = true;
+            try { await new NixScpClient(Log.NixPath).FetchLogAsync(Log.SelectedSite.Name, local, CancellationToken.None, remote); }
+            catch (Exception e) { AppServices.Notify(e.Message); return; }
+            finally { IsBusy = false; }
+            await CheckClientAsync(local);
+        }, () => !IsBusy);
         Loc.LanguageChanged += () => { RaiseAll(); Rebuild(); };
+    }
+
+    // ------------------------------------------------------------------ pack.zip against the server's Minecraft version
+    /// <summary>Client jars downloaded for server versions (MinecraftClientJar).</summary>
+    public static string ClientJarCache => Path.Combine(ReferenceViewModel.ReferenceDir, "minecraft");
+    /// <summary>Server jar players join (remembered): its version.json picks the client jar the pack is checked against.</summary>
+    public string ServerJar
+    {
+        get => SettingsService.Current.ServerJarPath ?? "";
+        set { SettingsService.Current.ServerJarPath = value; SettingsService.Save(); OnPropertyChanged(); OnPropertyChanged(nameof(ServerJarVersion)); }
+    }
+    public string ServerJarVersion
+    {
+        get { try { return File.Exists(ServerJar) ? MinecraftClientJar.Version(ServerJar) ?? "" : ""; } catch { return ""; } }
+    }
+    /// <summary>Minecraft version of the last client check (summary names it) while the list shows one instead of a folder check.</summary>
+    private string? _checkedJar;
+    public ICommand BrowseJarCommand { get; }
+    public ICommand ClientZipCommand { get; }
+    public ICommand ClientServerCommand { get; }
+
+    private async Task CheckClientAsync(string zip)
+    {
+        if (!File.Exists(ServerJar)) { AppServices.Notify(Loc.T("C.ClientNoJar")); return; }
+        var serverJar = ServerJar;
+        IsBusy = true;
+        try
+        {
+            var jar = await MinecraftClientJar.EnsureAsync(serverJar, ClientJarCache, new ListLog(), CancellationToken.None);
+            _report = await Task.Run(() => ClientPackCheck.Check(zip, jar));
+            _checkedJar = MinecraftClientJar.Version(jar);
+        }
+        catch (Exception e) { AppServices.Notify(e.Message); return; }
+        finally { IsBusy = false; }
+        Filter = "all";
+        Rebuild();
+        RaiseAll();
     }
 
     private string _folder;
@@ -73,7 +136,9 @@ public sealed class PackCheckViewModel : ObservableObject
     public int InfoCount => _report?.Issues.Count(i => i.Severity == IssueSeverity.Info) ?? 0;
     public int ProblemCount => ErrorCount + WarningCount;
     public int FixableCount => _report?.Issues.Count(i => i.Fixable) ?? 0;
-    public string SummaryText => _report == null ? Loc.T("C.NotRun") : Loc.F("C.Summary", _report.ModelsChecked, _report.ItemConfigsChecked, _report.PackCount);
+    public string SummaryText => _report == null ? Loc.T("C.NotRun")
+        : _checkedJar != null ? Loc.F("C.ClientSummary", _report.ModelsChecked, _report.ItemConfigsChecked, _checkedJar)
+        : Loc.F("C.Summary", _report.ModelsChecked, _report.ItemConfigsChecked, _report.PackCount);
     public bool IsClean => _report != null && _report.Issues.Count == 0;
 
     public ICommand BrowseCommand { get; }
@@ -102,6 +167,7 @@ public sealed class PackCheckViewModel : ObservableObject
         {
             var folder = Folder;
             _report = await Task.Run(() => PackValidator.Validate(folder, cts.Token), cts.Token);
+            _checkedJar = null;
         }
         finally { IsBusy = false; }
         Rebuild();

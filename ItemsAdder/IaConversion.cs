@@ -614,16 +614,26 @@ internal sealed class IaConversion
         }
 
         YMap h = AsMap(iaF["hitbox"]);
+        // Nexo reads furniture block positions with toIntOrNull: "1.0" becomes 0 (barriers collapse, lights land in a
+        // barrier and are dropped), so fix mode writes whole numbers. Nexo's own converter writes doubles.
+        string P(double v) => _fix ? ((int)Math.Floor(v)).ToString(CultureInfo.InvariantCulture) : JavaFormat.Double(v);
+        var barrierSet = new HashSet<string>(StringComparer.Ordinal);
         if (Nodes.GetBool(iaF, false, "solid"))
         {
             double xo = Nodes.GetDouble(h, 0.0, "width_offset"), yo = Nodes.GetDouble(h, 0.0, "height_offset"),
                 zo = Nodes.GetDouble(h, 0.0, "length_offset");
-            int xs = Nodes.GetInt(h, 0, "width"), ys = Nodes.GetInt(h, 0, "height"), zs = Nodes.GetInt(h, 0, "length");
+            // ItemsAdder's hitbox defaults to 1x1x1; Nexo's converter uses 0 (no barrier: furniture cannot be broken or sat on)
+            int d = _fix ? 1 : 0;
+            int xs = Nodes.GetInt(h, d, "width"), ys = Nodes.GetInt(h, d, "height"), zs = Nodes.GetInt(h, d, "length");
             var barriers = new List<object?>();
             for (int x = 0; x < xs; x++)
                 for (int y = 0; y < ys; y++)
                     for (int z = 0; z < zs; z++)
-                        barriers.Add(JavaFormat.Double(x + xo) + "," + JavaFormat.Double(y + yo) + "," + JavaFormat.Double(z + zo));
+                    {
+                        var b = P(x + xo) + "," + P(y + yo) + "," + P(z + zo);
+                        barriers.Add(b);
+                        barrierSet.Add(b);
+                    }
             Nodes.Set(fn, barriers, "hitbox", "barriers");
         }
         else
@@ -637,7 +647,15 @@ internal sealed class IaConversion
         {
             double off = RoundHalfEven2(Nodes.GetDouble(h, 0.0, "height") - Nodes.GetDouble(h, 0.0, "height_offset"));
             int ll = Math.Max(0, Math.Min(15, Nodes.GetInt(iaF, 0, "light_level")));
-            fn["lights"] = new List<object?> { "0," + JavaFormat.Double(off) + ",0 " + ll.ToString(CultureInfo.InvariantCulture) };
+            string light = "0," + JavaFormat.Double(off) + ",0";
+            if (_fix)
+            {
+                // a light inside a barrier is dropped by Nexo ("lights that overlap with the barrierHitboxes"): first free block above
+                int ly = (int)Math.Floor(off);
+                while (barrierSet.Contains("0," + ly + ",0")) ly++;
+                light = "0," + ly + ",0";
+            }
+            fn["lights"] = new List<object?> { light + " " + ll.ToString(CultureInfo.InvariantCulture) };
         }
         if (Nodes.Get(iaItem, "behaviours", "furniture_sit") != null)
         {
@@ -692,7 +710,13 @@ internal sealed class IaConversion
         string? material = Nodes.GetString(iaItem, null, "resource", "material");
         if (material == null && _fix) material = "PAPER";
         bool cmdSet = false;
-        if (material != null)
+        // fix: the item renders through its item_model; Pack.custom_model_data on a vanilla material makes Nexo 1.19.1
+        // rewrite that vanilla item's definition (broken fallback = purple/black). ItemsAdder's own numbers are dropped,
+        // a model_id the pack author chose (for MMOInventory/MMOCore, other plugins) stays as the item component only.
+        if (_fix) cmdSet = true;
+        if (_fix && Nodes.Get(iaItem, "resource", "model_id") != null)
+            Nodes.Set(nexoItem, new List<object?> { Nodes.GetInt(iaItem, 0, "resource", "model_id") }, "Components", "custom_model_data", "floats");
+        if (!cmdSet && material != null)
         {
             object? cmd = ChildrenMap(_customModelDataCache[material])[ns + ":" + itemId];
             if (cmd != null) { pack["custom_model_data"] = ToInt(cmd); cmdSet = true; }

@@ -4,7 +4,12 @@
   "converterClasses": 16,
   "fixups": [
     "item.duplicate-ids",
+    "item.state-models",
     "item.armor-equippable",
+    "item.shield-no-cmd",
+    "item.vanilla-definitions",
+    "model.override-refs",
+    "model.vanilla-overrides",
     "pack.overlay-names",
     "model.invalid-parent",
     "model.empty-elements",
@@ -13,7 +18,9 @@
     "sounds.double-namespace",
     "atlas.missing-sources",
     "model.unused-broken",
-    "texture.power-of-two"
+    "texture.power-of-two",
+    "font.vanilla-glyphs",
+    "font.glyph-nexo-chars"
   ],
   "reference": {
     "paperVersion": "1.21.11",

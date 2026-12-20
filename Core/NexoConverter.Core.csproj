@@ -19,6 +19,7 @@
     <!-- Nexo version profiles: data only (fingerprint hash, fixup ids, reference server), safe to publish -->
     <EmbeddedResource Include="Profiles\nexo-*.json" />
     <EmbeddedResource Include="Utilities\default-settings.yml" />
+    <EmbeddedResource Include="Profiles\vanilla-block-items.txt" />
   </ItemGroup>
 
 </Project>

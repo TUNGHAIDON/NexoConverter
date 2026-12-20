@@ -54,10 +54,15 @@ public static class Fixups
     public static IReadOnlyList<IFixup> All { get; } = new IFixup[]
     {
         new DuplicateItemIdsFixup(),
+        new StateTextureModelsFixup(),
         new ArmorEquippableFixup(),
+        new ShieldNoCmdFixup(),
+        new VanillaItemDefinitionsFixup(),
         new OverlayNamesFixup(),
         new PackJsonFixup(),
         new UnusedBrokenModelsFixup(),
+        new NexoGlyphCharsFixup(),
+        new VanillaGlyphFontFixup(),
         new PowerOfTwoTexturesFixup(),
     };
 

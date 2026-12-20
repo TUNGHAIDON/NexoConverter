@@ -199,7 +199,7 @@ public sealed class OptionsViewModel : ObservableObject
     /// <summary>Factory defaults: fixes and cleanup on, no zip, skip existing files, loose folders left out, every content feature on.</summary>
     public void RestoreDefaults()
     {
-        FixKnownBugs = true; SanitizePack = true; PowerOfTwoTextures = false; ZipOutput = false; Conflict = ConflictMode.Skip; PlainPack = PlainPackMode.ItemsAdder; LoosePack = LoosePackMode.Off;
+        FixKnownBugs = true; SanitizePack = true; PowerOfTwoTextures = true; ZipOutput = false; Conflict = ConflictMode.Skip; PlainPack = PlainPackMode.ItemsAdder; LoosePack = LoosePackMode.Off;
         SetAllFeatures(true);
     }
 

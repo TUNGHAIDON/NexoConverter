@@ -17,6 +17,9 @@ public sealed class ResultVm
     public string Status { get; init; } = "ok";
     public bool Ok => Status == "ok";
     public string? Failure { get; init; }
+    /// <summary>Converted glyphs whose char clashed with a Nexo glyph and got a random one (header + one line each), or null.</summary>
+    public string? GlyphNotice { get; init; }
+    public bool HasGlyphNotice => !string.IsNullOrEmpty(GlyphNotice);
 }
 
 /// <summary>The result card shown after a conversion (summary + shortcuts to the output, pack check and push pages).</summary>
@@ -41,8 +44,10 @@ public sealed class ResultViewModel : ObservableObject
 
     public void Clear() => Result = null;
 
-    public void Show(HistoryEntry history) => Result = new ResultVm
+    public void Show(HistoryEntry history, IReadOnlyList<FixRecord>? fixes = null) => Result = new ResultVm
     {
+        GlyphNotice = fixes?.Where(r => r.FixId == "font.glyph-nexo-chars").Select(r => r.Message).ToList() is { Count: > 0 } g
+            ? Loc.F("Q.GlyphChanged", g.Count) + "\n" + string.Join("\n", g) : null,
         Status = history.Status,
         Entry = history,
         OutputNexo = history.OutputNexo,

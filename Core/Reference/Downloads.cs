@@ -46,11 +46,13 @@ internal static class Http
         if (sha256 != null)
         {
             string actual;
-            await using (var s = File.OpenRead(part)) actual = Convert.ToHexString(await SHA256.HashDataAsync(s, ct));
+            // Mojang publishes SHA-1 (40 hex digits), everyone else SHA-256
+            await using (var s = File.OpenRead(part))
+                actual = Convert.ToHexString(sha256.Length == 40 ? await SHA1.HashDataAsync(s, ct) : await SHA256.HashDataAsync(s, ct));
             if (!actual.Equals(sha256, StringComparison.OrdinalIgnoreCase))
             {
                 File.Delete(part);
-                throw new InvalidDataException($"{label}: SHA-256 mismatch (expected {sha256}, got {actual})");
+                throw new InvalidDataException($"{label}: checksum mismatch (expected {sha256}, got {actual})");
             }
         }
         if (File.Exists(dest)) File.Delete(dest);
@@ -145,5 +147,40 @@ public static class PaperDownload
         var dl = build["downloads"]?["server:default"] ?? throw new InvalidDataException($"PaperMC has no server jar for {version}");
         log.Info($"Downloading Paper {version} build {build["id"]} ...");
         await Http.DownloadAsync(dl["url"]!.GetValue<string>(), jar, dl["checksums"]!["sha256"]!.GetValue<string>(), log, "Paper", ct);
+    }
+}
+
+/// <summary>
+/// The Minecraft client jar of the version a server jar runs (its version.json), from Mojang's launcher metadata,
+/// SHA-1 checked and cached. Server jars (vanilla, Paper, Leaf) carry no assets: the models, textures and item
+/// definitions players of that server get come from the client of the same version.
+/// </summary>
+public static class MinecraftClientJar
+{
+    /// <summary>"id" of version.json in a server (or client) jar, e.g. "1.21.11"; null when the jar has none.</summary>
+    public static string? Version(string jar)
+    {
+        using var z = ZipFile.OpenRead(jar);
+        if (z.GetEntry("version.json") is not { } e) return null;
+        using var r = new StreamReader(e.Open());
+        return JsonNode.Parse(r.ReadToEnd())?["id"]?.GetValue<string>();
+    }
+
+    /// <summary>Client jar for the server jar's version, downloaded into <paramref name="cacheDir"/> the first time.</summary>
+    public static async Task<string> EnsureAsync(string serverJar, string cacheDir, ILog log, CancellationToken ct)
+    {
+        var version = Version(serverJar) ?? throw new InvalidDataException($"{Path.GetFileName(serverJar)}: no version.json, not a Minecraft server jar");
+        if (!Regex.IsMatch(version, @"^[\w.\- ]+$")) throw new InvalidDataException("Unexpected version id: " + version);
+        var jar = Path.Combine(cacheDir, $"{version}-client.jar");
+        if (File.Exists(jar)) return jar;
+        var manifest = await Http.Client.GetFromJsonAsync<JsonObject>("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json", ct)
+            ?? throw new InvalidDataException("Mojang: empty answer");
+        var entry = manifest["versions"]?.AsArray().FirstOrDefault(v => v?["id"]?.GetValue<string>() == version)
+            ?? throw new InvalidDataException($"Mojang has no Minecraft version {version}");
+        var meta = await Http.Client.GetFromJsonAsync<JsonObject>(entry["url"]!.GetValue<string>(), ct) ?? throw new InvalidDataException("Mojang: empty answer");
+        var dl = meta["downloads"]?["client"] ?? throw new InvalidDataException($"Mojang has no client jar for {version}");
+        log.Info($"Downloading the Minecraft {version} client jar (vanilla models, textures, item definitions) ...");
+        await Http.DownloadAsync(dl["url"]!.GetValue<string>(), jar, dl["sha1"]!.GetValue<string>(), log, "Minecraft " + version, ct);
+        return jar;
     }
 }

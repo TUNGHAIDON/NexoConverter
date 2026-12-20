@@ -88,6 +88,10 @@ public sealed class RunViewModel : ObservableObject
         RunResult? result = null;
         try
         {
+            // client jar of the server's version (Pack check > server jar): full vanilla item definitions
+            if (SettingsService.Current.ServerJarPath is { } serverJar && File.Exists(serverJar))
+                try { opts.VanillaJar = await MinecraftClientJar.EnsureAsync(serverJar, PackCheckViewModel.ClientJarCache, counter, cts.Token); }
+                catch (Exception e) when (e is not OperationCanceledException) { counter.Warn("Server jar " + Path.GetFileName(serverJar) + ": " + e.Message); }
             result = await Task.Run(() => ConversionRunner.Run(session, roots, output, opts, counter, cts.Token), cts.Token);
             history.Status = "ok";
             history.FilesWritten = result.FilesWritten; history.FilesSkipped = result.FilesSkipped; history.FilesOverwritten = result.FilesOverwritten;
@@ -120,7 +124,7 @@ public sealed class RunViewModel : ObservableObject
 
         SettingsService.AddHistory(history);
         _main.OnRunFinished(history);
-        _result.Show(history);
+        _result.Show(history, result?.Fixes);
         return result;
     }
 

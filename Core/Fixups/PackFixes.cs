@@ -108,7 +108,7 @@ public static class PackJsonFixes
 {
     public static IReadOnlyList<IPackJsonFix> All { get; } = new IPackJsonFix[]
     {
-        new InvalidParentFix(), new EmptyElementsFix(), new MissingModelTexturesFix(), new MissingFontTexturesFix(), new SoundNamespaceFix(), new AtlasMissingSourcesFix(),
+        new InvalidParentFix(), new EmptyElementsFix(), new MissingModelTexturesFix(), new VanillaOverridesFix(), new OverrideRefsFix(), new MissingFontTexturesFix(), new SoundNamespaceFix(), new AtlasMissingSourcesFix(),
     };
 }
 
@@ -175,7 +175,17 @@ public sealed class InvalidParentFix : IPackJsonFix
 
     public bool Apply(JsonObject o, PackJsonFile file, PackJsonFixContext ctx)
     {
-        if (o["parent"] is not JsonValue pv || !pv.TryGetValue<string>(out var parent) || PackSanitizer.KeyRx.IsMatch(parent)) return false;
+        if (o["parent"] is not JsonValue pv || !pv.TryGetValue<string>(out var parent)) return false;
+        if (PackSanitizer.KeyRx.IsMatch(parent))
+        {
+            // a valid name for a model that exists nowhere ("pixelmonpack"): harmless to drop when the model has its own elements
+            var full = parent.Contains(':') ? parent : "minecraft:" + parent;
+            if (!o.ContainsKey("elements") || ctx.Index.Models.Contains(full)
+                || full.StartsWith("minecraft:item/") || full.StartsWith("minecraft:block/") || full.StartsWith("minecraft:builtin/")) return false;
+            o.Remove("parent");
+            ctx.Fixup.Fixed(Id, file.FullPath, LogLevel.Warn, $"Removed parent '{parent}' (no such model) from model {file.Rel}");
+            return true;
+        }
         var lower = parent.ToLowerInvariant();
         if (o.ContainsKey("elements") || !PackSanitizer.KeyRx.IsMatch(lower))
         {
@@ -261,6 +271,79 @@ public sealed class MissingModelTexturesFix : IPackJsonFix
     }
 }
 
+/// <summary>
+/// custom_model_data overrides of legacy item models. A bare model name that only exists in one other namespace
+/// ("shaman_model/x" for shaman:shaman_model/x) gets that namespace; an override to a model that exists nowhere is
+/// removed (the client shows purple/black for it). Overrides of a vanilla item model put outside the minecraft
+/// namespace (assets/shaman/models/item/coal.json) never apply and only make Nexo build a broken shaman:coal
+/// item: they are removed.
+/// </summary>
+public sealed class OverrideRefsFix : IPackJsonFix
+{
+    public string Id => "model.override-refs";
+    public PackJsonKind Kind => PackJsonKind.Model;
+    public string Description => "Fix or remove custom_model_data overrides that point to missing models or sit outside the minecraft namespace";
+
+    public bool Apply(JsonObject o, PackJsonFile file, PackJsonFixContext ctx)
+    {
+        if (o["overrides"] is not JsonArray ov || ov.Count == 0) return false;
+        static bool IsCmd(JsonNode? n) => n is JsonObject e && e["predicate"] is JsonObject p && p.Count == 1 && p.ContainsKey("custom_model_data");
+        if (file.OwnerNs != "minecraft" && file.Rel.Replace('\\', '/').Contains("/models/item/") && ov.All(IsCmd))
+        {
+            o.Remove("overrides");
+            ctx.Fixup.Fixed(Id, file.FullPath, LogLevel.Warn, $"Removed {ov.Count} custom_model_data override(s) of {file.Rel}: overrides only work on minecraft item models");
+            return true;
+        }
+        var models = ctx.Index.Models;
+        bool changed = false;
+        for (int i = ov.Count - 1; i >= 0; i--)
+        {
+            if (!IsCmd(ov[i]) || ov[i]!["model"] is not JsonValue mv || !mv.TryGetValue<string>(out var m)) continue;
+            var full = m.Contains(':') ? m : "minecraft:" + m;
+            // vanilla models (item/bow_pulling_0) are not in the pack but exist in the game
+            if (models.Contains(full) || full.StartsWith("minecraft:item/") || full.StartsWith("minecraft:block/") || full.StartsWith("minecraft:builtin/")) continue;
+            var owners = m.Contains(':') ? new List<string>() : models.Where(k => k.EndsWith(":" + m, StringComparison.Ordinal)).ToList();
+            if (owners.Count == 1)
+            {
+                ov[i]!["model"] = owners[0];
+                ctx.Fixup.Fixed(Id, file.FullPath, LogLevel.Warn, $"Override model '{m}' of {file.Rel} does not exist, now uses '{owners[0]}'");
+            }
+            else
+            {
+                ov.RemoveAt(i);
+                ctx.Fixup.Fixed(Id, file.FullPath, LogLevel.Warn, $"Removed override of {file.Rel} to model '{m}', which does not exist in any pack");
+            }
+            changed = true;
+        }
+        return changed;
+    }
+}
+
+/// <summary>
+/// custom_model_data overrides that a converted ItemsAdder pack ships in a vanilla item model
+/// (external_packs/ItemsAdder/assets/minecraft/models/item/potion.json of HMCCosmetics' CosmeticsDefault) make Nexo
+/// 1.19.1 rewrite that vanilla item's definition with a broken fallback (plain potions purple/black). The converted
+/// items render through their own models, so the overrides are removed. Nexo folders and third-party external
+/// packs are left as they are.
+/// </summary>
+public sealed class VanillaOverridesFix : IPackJsonFix
+{
+    public string Id => "model.vanilla-overrides";
+    public PackJsonKind Kind => PackJsonKind.Model;
+    public string Description => "Remove custom_model_data overrides from vanilla item models of converted ItemsAdder packs (Nexo would rewrite the vanilla item)";
+
+    public bool Apply(JsonObject o, PackJsonFile file, PackJsonFixContext ctx)
+    {
+        if (o["overrides"] is not JsonArray ov || file.OwnerNs != "minecraft") return false;
+        var rel = file.Rel.Replace('\\', '/');
+        if (!rel.StartsWith("external_packs/ItemsAdder/", StringComparison.OrdinalIgnoreCase) || !rel.Contains("/models/item/")) return false;
+        o.Remove("overrides");
+        ctx.Fixup.Fixed(Id, file.FullPath, LogLevel.Warn,
+            $"Removed {ov.Count} override(s) of vanilla model {rel}: Nexo would rewrite the vanilla item; a plugin that shows these custom_model_data numbers (cosmetics) loses them");
+        return true;
+    }
+}
+
 /// <summary>Font bitmap providers whose "file" does not exist get the same re-pointing as model textures.</summary>
 public sealed class MissingFontTexturesFix : IPackJsonFix
 {
@@ -284,6 +367,105 @@ public sealed class MissingFontTexturesFix : IPackJsonFix
             changed = true;
         }
         return changed;
+    }
+}
+
+/// <summary>
+/// Glyphs drawn from vanilla textures the pack does not ship (an emoji pack using minecraft:item/apple) move to
+/// a font of their own per texture, nexo:vanilla_glyphs/<texture path>. The client rejects a whole font when one
+/// bitmap is missing, and newer clients drop vanilla textures (item/filled_map_markings, item/spawn_egg in 26.x):
+/// in nexo:default that would break every Nexo glyph (menu backgrounds), in one shared font every emoji.
+/// </summary>
+public sealed class VanillaGlyphFontFixup : IFixup
+{
+    public const string FontPrefix = "nexo:vanilla_glyphs/";
+    public string Id => "font.vanilla-glyphs";
+    public FixupGroup Group => FixupGroup.Pack;
+    public string Description => "Give glyphs that use vanilla textures (not in the pack) a font per texture (" + FontPrefix + "<path>) so a client missing one breaks only that glyph";
+
+    public void Apply(FixupContext ctx)
+    {
+        var glyphs = Path.Combine(ctx.Root, "glyphs");
+        if (!Directory.Exists(glyphs)) return;
+        var shipped = Directory.Exists(ctx.PackDir) ? new PackSanitizer.TextureIndex(ctx.PackDir).Keys : new HashSet<string>();
+        int moved = 0;
+        foreach (var f in Directory.EnumerateFiles(glyphs, "*.yml", SearchOption.AllDirectories))
+        {
+            ctx.Ct.ThrowIfCancellationRequested();
+            YMap y;
+            try { y = YamlIO.Load(f); } catch { continue; }
+            int before = moved;
+            foreach (var (id, g) in Nodes.ChildMaps(y))
+            {
+                var tex = Nodes.GetString(g, null, "texture");
+                if (tex == null || Nodes.Has(g, "font")) continue;
+                if (tex.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) tex = tex[..^4];
+                var key = tex.Contains(':') ? tex : "minecraft:" + tex;   // Nexo: glyph texture without namespace = minecraft
+                if (!key.StartsWith("minecraft:", StringComparison.Ordinal) || shipped.Contains(key)) continue;
+                var font = FontPrefix + key["minecraft:".Length..];
+                g["font"] = font;
+                moved++;
+                lock (ctx.Records) ctx.Records.Add(new FixRecord(Id, FileUtil.Rel(ctx.Root, f), $"{id}: vanilla texture {key}, font {font}"));
+            }
+            if (moved > before) YamlIO.Save(y, f);
+        }
+        if (moved > 0) ctx.Log.Warn($"Gave {moved} glyph(s) using vanilla textures a font per texture ({FontPrefix}...): a client without one of those textures would otherwise reject nexo:default (Nexo menus)");
+    }
+}
+
+/// <summary>
+/// Nexo's own glyphs come first: a converted glyph whose char is one Nexo's glyphs use (glyphs/nexo_defaults,
+/// or the chars Nexo assigns them itself: exit_icon U+A40F, then U+A410.. in file order) gets a free private-use
+/// char instead (random, easy to search for), with a warning so the user can update texts that type the old char.
+/// </summary>
+public sealed class NexoGlyphCharsFixup : IFixup
+{
+    public string Id => "font.glyph-nexo-chars";
+    public FixupGroup Group => FixupGroup.Pack;
+    public string Description => "Give converted glyphs that use a char of Nexo's own glyphs (menu backgrounds, exit icon) a free char";
+
+    // Glyph.REQUIRED_CHAR and what Glyph.calculateGlyphUnicodes hands menu_items, menu_items_search, brewing_stand_recipe_builder
+    private static readonly int[] NexoAutoChars = { 0xA40F, 0xA410, 0xA411, 0xA412 };
+
+    public void Apply(FixupContext ctx)
+    {
+        var glyphs = Path.Combine(ctx.Root, "glyphs");
+        if (!Directory.Exists(glyphs)) return;
+        static bool IsNexo(string f) => f.Replace('\\', '/').Contains("/glyphs/nexo_defaults/", StringComparison.OrdinalIgnoreCase);
+        var dirs = new[] { glyphs, ctx.OutputNexo == null ? null : Path.Combine(ctx.OutputNexo, "glyphs") }
+            .Where(d => d != null && Directory.Exists(d)).Distinct(StringComparer.OrdinalIgnoreCase);
+        var all = dirs.SelectMany(d => Directory.EnumerateFiles(d!, "*.yml", SearchOption.AllDirectories)).ToList();
+
+        var nexo = NexoAutoChars.Select(c => ((char)c).ToString()).ToHashSet();
+        var used = new HashSet<string>(nexo);
+        foreach (var f in all)
+        {
+            YMap y;
+            try { y = YamlIO.Load(f); } catch { continue; }
+            foreach (var (_, g) in Nodes.ChildMaps(y))
+                if (Nodes.GetString(g, null, "char") is { Length: > 0 } c) { used.Add(c); if (IsNexo(f)) nexo.Add(c); }
+        }
+        var free = Enumerable.Range(0xE000, 0xF900 - 0xE000).Where(c => !used.Contains(((char)c).ToString())).ToList();
+        foreach (var f in all.Where(f => !IsNexo(f) && f.StartsWith(glyphs + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+        {
+            ctx.Ct.ThrowIfCancellationRequested();
+            YMap y;
+            try { y = YamlIO.Load(f); } catch { continue; }
+            bool changed = false;
+            foreach (var (id, g) in Nodes.ChildMaps(y))
+            {
+                // shortcut: only "char" is checked, not rows/unicodes grids (IA converts to single chars)
+                if (Nodes.GetString(g, null, "char") is not { Length: > 0 } c || !nexo.Contains(c)) continue;
+                if (free.Count == 0) { ctx.Log.Warn($"Glyph {id} uses a char of a Nexo glyph and no free private-use char is left"); continue; }
+                // random rather than the next free one: a distinctive char is easier to search for in configs
+                int i = Random.Shared.Next(free.Count), next = free[i];
+                free.RemoveAt(i);
+                g["char"] = ((char)next).ToString();
+                changed = true;
+                ctx.Fixed(Id, f, LogLevel.Warn, $"Glyph {id} ({FileUtil.Rel(ctx.Root, f)}): U+{(int)c[0]:X4} -> U+{next:X4} {(char)next}");
+            }
+            if (changed) YamlIO.Save(y, f);
+        }
     }
 }
 

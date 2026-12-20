@@ -7,7 +7,7 @@ using NexoConverter.Oraxen;
 //   converts every ItemsAdder/Oraxen root with the app (--literal) and with Nexo's own converter on a local
 //   test server, then compares the outputs. Exit 0 = no real differences, 4 = differences.
 // an option that takes a value must not be the last argument (args[++i] would crash)
-string[] valueOptions = { "--jar", "--work", "--nexo", "--site", "--nixscp", "--remote", "--save", "--mode", "--loose", "--plain-pack", "--skip-fix", "--prefer", "--lang" };
+string[] valueOptions = { "--jar", "--server-jar", "--work", "--nexo", "--site", "--nixscp", "--remote", "--save", "--mode", "--loose", "--plain-pack", "--skip-fix", "--prefer", "--lang" };
 if (args.Length > 0 && valueOptions.Contains(args[^1])) { Console.Error.WriteLine("Missing value for " + args[^1]); return 2; }
 
 if (args.Length >= 1 && args[0] == "--reference")
@@ -64,6 +64,49 @@ if (args.Length >= 1 && args[0] == "check")
     int err = rep.Issues.Count(i => i.Severity == IssueSeverity.Error), warn = rep.Issues.Count(i => i.Severity == IssueSeverity.Warning);
     Console.WriteLine($"models={rep.ModelsChecked} itemFiles={rep.ItemConfigsChecked} packs={rep.PackCount} errors={err} warnings={warn} info={rep.Issues.Count - err - warn}");
     return err > 0 ? 5 : 0;
+}
+// nexoconv client-check <pack.zip> --server-jar <server.jar> [--lang vi|en]
+// nexoconv client-check --site <NixSCP site> --server-jar <server.jar> [--nixscp <exe>] [--remote /plugins/Nexo/pack/pack.zip]
+//   checks the pack Nexo built against the client of the server jar's Minecraft version (downloaded from Mojang once).
+//   Exit 0 = no errors, 5 = errors.
+if (args.Length >= 1 && args[0] == "client-check")
+{
+    string? zip = null, jar = null, site = null;
+    string exe = NixScpClient.DefaultExe, remote = "/plugins/Nexo/pack/pack.zip";
+    for (int i = 1; i < args.Length; i++)
+    {
+        switch (args[i])
+        {
+            case "--server-jar": jar = args[++i]; break;
+            case "--site": site = args[++i]; break;
+            case "--nixscp": exe = args[++i]; break;
+            case "--remote": remote = args[++i]; break;
+            case "--lang": i++; break;
+            default:
+                if (args[i].StartsWith("--") || zip != null) { Console.Error.WriteLine("Unknown option " + args[i]); return 2; }
+                zip = args[i]; break;
+        }
+    }
+    var lang = Cli.Lang(args);
+    try
+    {
+        if (site != null)
+        {
+            zip = Path.Combine(Path.GetTempPath(), "nexoconv-pack.zip");
+            await new NixScpClient(exe).FetchLogAsync(site, zip, CancellationToken.None, remote);
+            Console.WriteLine($"fetched {remote} -> {zip}");
+        }
+        if (zip == null || jar == null) { Console.Error.WriteLine("Usage: nexoconv client-check <pack.zip> --server-jar <server.jar>  |  nexoconv client-check --site <name> --server-jar <server.jar>"); return 2; }
+        jar = await MinecraftClientJar.EnsureAsync(jar, Cli.ClientJarCache, new ConsoleLog(), CancellationToken.None);
+        Console.WriteLine("client: " + jar);
+        var rep = ClientPackCheck.Check(zip, jar);
+        foreach (var i in rep.Issues)
+            Console.WriteLine($"{i.Severity.ToString().ToUpperInvariant(),-7} {i.Code,-27} {i.RelPath}\n        {i.Message(lang)}");
+        int err = rep.Issues.Count(i => i.Severity == IssueSeverity.Error);
+        Console.WriteLine($"models={rep.ModelsChecked} itemDefinitions={rep.ItemConfigsChecked} errors={err} warnings={rep.Issues.Count - err}");
+        return err > 0 ? 5 : 0;
+    }
+    catch (Exception e) { Console.Error.WriteLine("[ERROR] " + e.Message); return 1; }
 }
 // nexoconv log <latest.log> [--nexo <Nexo folder>] [--all] [--lang vi|en]
 // nexoconv log --site <NixSCP site> [--nixscp <exe>] [--remote /logs/latest.log] [--save <file>] [--nexo <folder>]
@@ -204,12 +247,14 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
           --literal          reproduce Nexo's converter output exactly (no bug fixes, no sanitize)
           --no-fix           do not fix known Nexo converter bugs
           --no-sanitize      do not repair model JSON
-          --pow2-textures    resize flat item textures to power-of-two sides (Nexo "bad resolution-ratio")
+          --no-pow2-textures keep flat item textures whose sides are not powers of two (default: resized, Nexo "bad resolution-ratio")
+          --server-jar <jar> server jar players join: vanilla item definitions copied from the client of its version
           --skip-fix <id>    leave out one fix (repeatable); nexoconv --list-fixes shows the ids
           --zip              also write Nexo.zip
           --overwrite | --rename   when a file already exists (default: skip)
         Other: nexoconv --jar-info <nexo.jar> | nexoconv --list-fixes
                nexoconv check <Nexo folder>                     (pack checker)
+               nexoconv client-check <pack.zip> --server-jar <server.jar>   (pack.zip against the client of the server's version)
                nexoconv log <latest.log> --nexo <Nexo folder>   (server log: problems from the app's files)
                nexoconv log --site <NixSCP site> --nexo <Nexo folder>   (fetch /logs/latest.log first)
                nexoconv push <Nexo folder> --site <NixSCP site> [--remote /plugins/Nexo]   (upload, converter.yml merged)
@@ -241,6 +286,7 @@ if (args[0] is "--jar-info" or "--jar-baseline")
 var o = new ConvertOptions();
 string? only = null;
 string prefer = "ItemsAdder";
+string? serverJar = null;
 for (int i = 2; i < args.Length; i++)
 {
     switch (args[i])
@@ -269,7 +315,9 @@ for (int i = 2; i < args.Length; i++)
         case "--no-fix": o.FixKnownBugs = false; break;
         case "--literal": o.FixKnownBugs = false; o.SanitizePack = false; break;
         case "--no-sanitize": o.SanitizePack = false; break;
-        case "--pow2-textures": o.PowerOfTwoTextures = true; break;
+        case "--pow2-textures": o.PowerOfTwoTextures = true; break;   // the default; kept for old scripts
+        case "--no-pow2-textures": o.PowerOfTwoTextures = false; break;
+        case "--server-jar": serverJar = args[++i]; break;
         case "--skip-fix": o.DisabledFixups.Add(args[++i]); break;
         case "--zip": o.ZipOutput = true; break;
         case "--overwrite": o.Conflict = ConflictMode.Overwrite; break;
@@ -282,6 +330,7 @@ IConverter[] converters = { new NexoPassthroughConverter(), new OraxenConverter(
 try
 {
     using var session = InputSession.Open(args[0], converters, only, prefer, loose: o.LoosePackMode);
+    if (serverJar != null) o.VanillaJar = await MinecraftClientJar.EnsureAsync(serverJar, Cli.ClientJarCache, new ConsoleLog(), CancellationToken.None);
     var r = ConversionRunner.Run(session, session.Roots, args[1], o, new ConsoleLog());
     Console.WriteLine($"written={r.FilesWritten} skipped={r.FilesSkipped} overwritten={r.FilesOverwritten} renamed={r.FilesRenamed} warnings={r.Warnings} errors={r.Errors}");
     return r.Errors > 0 ? 3 : 0;
@@ -294,6 +343,8 @@ catch (Exception e)
 
 static class Cli
 {
+    /// <summary>Client jars per Minecraft version, shared with the app (non-portable install).</summary>
+    public static string ClientJarCache => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexoConverter", "reference", "minecraft");
     /// <summary>--lang vi|en (default vi, like the app); also switches the console to UTF-8 for Vietnamese text.</summary>
     public static string Lang(string[] args)
     {

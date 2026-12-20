@@ -276,4 +276,36 @@ public class DiagnosticsTests : IDisposable
         Assert.Equal(22, sites[1].Port);
         Assert.Equal("", sites[1].Approval);
     }
+
+    // ------------------------------------------------------------------------------------- client check
+
+    [Fact]
+    public void Client_check_finds_what_the_client_lacks()
+    {
+        string Zip(string name, params (string Path, string Text)[] files)
+        {
+            var p = Path.Combine(Root, name);
+            using var z = System.IO.Compression.ZipFile.Open(p, System.IO.Compression.ZipArchiveMode.Create);
+            foreach (var (path, text) in files)
+                using (var w = new StreamWriter(z.CreateEntry(path).Open())) w.Write(text);
+            return p;
+        }
+        var jar = Zip("client.jar",
+            ("assets/minecraft/models/item/iron_sword.json", "{}"),
+            ("assets/minecraft/textures/item/apple.png", "png"),
+            ("assets/minecraft/items/shield.json", "{\"model\":{\"type\":\"minecraft:special\",\"base\":\"minecraft:item/iron_sword\",\"transformation\":{\"scale\":[1,-1,-1]}}}"));
+        var pack = Zip("pack.zip",
+            ("pack.mcmeta", "{\"pack\":{},\"overlays\":{\"entries\":[{\"formats\":[1,99],\"directory\":\"ov\"}]}}"),
+            ("ov/assets/x/models/in_overlay.json", "{}"),
+            ("assets/minecraft/items/iron_sword.json", "{\"model\":{\"type\":\"range_dispatch\",\"entries\":[{\"model\":{\"type\":\"model\",\"model\":\"x:in_overlay\"}}],\"fallback\":{\"type\":\"model\",\"model\":\"iron_sword\"}}}"),
+            ("assets/minecraft/items/shield.json", "{\"model\":{\"type\":\"special\",\"base\":\"item/iron_sword\"}}"),
+            ("assets/x/models/a.json", "{\"parent\":\"pixelmonpack\",\"textures\":{\"0\":\"x:gone\",\"1\":\"#0\",\"2\":\"item/apple\"}}"),
+            ("assets/x/font/f.json", "{\"providers\":[{\"type\":\"bitmap\",\"file\":\"item/filled_map_markings.png\",\"chars\":[\"a\"]},{\"type\":\"bitmap\",\"file\":\"item/apple.png\",\"chars\":[\"b\"]}]}"));
+        var rep = ClientPackCheck.Check(pack, jar);
+        string[] Codes(string code) => rep.Issues.Where(i => i.Code == code).Select(i => string.Join(" ", i.Args)).ToArray();
+        Assert.Equal(new[] { "iron_sword", "pixelmonpack" }, Codes("client.model-missing").OrderBy(s => s).ToArray());
+        Assert.Equal(new[] { "0 x:gone" }, Codes("client.texture-missing"));
+        Assert.Equal(new[] { "item/filled_map_markings.png" }, Codes("client.font-texture-missing"));
+        Assert.Equal(new[] { "transformation, scale" }, Codes("client.item-fields-lost"));
+    }
 }
