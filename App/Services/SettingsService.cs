@@ -54,8 +54,6 @@ public sealed class AppSettings
     /// <summary>Pack checks › Server log: last analysed log file.</summary>
     public string? LastServerLog { get; set; }
     public string? LastSite { get; set; }
-    /// <summary>Utilities: install into the server (NixSCP) instead of a local Nexo folder.</summary>
-    public bool UtilityOnServer { get; set; } = true;
     /// <summary>Utilities: local Nexo folder (null = last output\Nexo).</summary>
     public string? UtilityNexoFolder { get; set; }
     /// <summary>Utilities › Text Effects: TEXT_EFFECT lines written into the pack (null = the pack's own).</summary>

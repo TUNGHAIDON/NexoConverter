@@ -2,55 +2,43 @@ using System.Text.RegularExpressions;
 
 namespace NexoConverter.Core;
 
-/// <summary>Merges itemsadderConverter.changedItemIds of a local converter.yml into a remote copy, keeping comments when possible.</summary>
+/// <summary>
+/// Merges a new converter.yml into an existing one: only what the existing file lacks is added (new
+/// itemsadderConverter.changedItemIds lines, missing keys); existing values and comments are kept as they are.
+/// </summary>
 public static class ConverterYmlMerger
 {
-    /// <returns>Merged text and how many ids were added/changed.</returns>
-    public static (string Text, int Changed) Merge(string remoteText, string localPath)
+    /// <returns>Merged text and how many ids were added.</returns>
+    public static (string Text, int Changed) Merge(string existingText, string newPath)
     {
-        var local = YamlIO.Load(localPath);
-        var localIds = Nodes.Map(local, "itemsadderConverter", "changedItemIds");
-        if (localIds == null || localIds.Count == 0) return (remoteText, 0);
+        var incoming = YamlIO.Load(newPath);
+        YMap existing;
+        try { existing = YamlIO.Parse(existingText); }
+        catch (Exception e) { throw new InvalidDataException("existing converter.yml could not be read, not replaced: " + e.Message); }
 
-        YMap remote;
-        try { remote = YamlIO.Parse(remoteText); }
-        catch (Exception e) { throw new InvalidDataException("server converter.yml could not be read, not replaced: " + e.Message); }
-        var remoteIds = Nodes.Map(remote, "itemsadderConverter", "changedItemIds");
+        var existingIds = Nodes.Map(existing, "itemsadderConverter", "changedItemIds");
+        var toAdd = (Nodes.Map(incoming, "itemsadderConverter", "changedItemIds") ?? new YMap())
+            .Where(kv => existingIds == null || !existingIds.ContainsKey(kv.Key)).ToList();
+        if (toAdd.Count == 0 && Complete(existing, incoming)) return (existingText, 0);
 
-        var toAdd = new List<KeyValuePair<string, object?>>();
-        bool needsRewrite = false;
-        foreach (var kv in localIds)
+        var text = toAdd.Count == 0 ? existingText : TryTextInsert(existingText, toAdd);
+        if (text != null)
         {
-            if (remoteIds != null && remoteIds.TryGetValue(kv.Key, out var existing))
-            {
-                if (!Equals(Nodes.Str(existing), Nodes.Str(kv.Value))) needsRewrite = true; // changed value -> fallback
-            }
-            else toAdd.Add(kv);
-        }
-        if (toAdd.Count == 0 && !needsRewrite) return (remoteText, 0);
-
-        if (!needsRewrite)
-        {
-            var text = TryTextInsert(remoteText, toAdd);
-            if (text != null)
-            {
-                try
-                {
-                    // verify the edit parses and contains every id
-                    var check = Nodes.Map(YamlIO.Parse(text), "itemsadderConverter", "changedItemIds");
-                    if (check != null && toAdd.All(kv => check.ContainsKey(kv.Key))) return (text, toAdd.Count);
-                }
-                catch { }
-            }
+            try { if (Complete(YamlIO.Parse(text), incoming)) return (text, toAdd.Count); }
+            catch { }
         }
 
-        // fallback: structured merge (comments of the remote file are lost)
-        var ids = Nodes.MapOrCreate(remote, "itemsadderConverter", "changedItemIds");
-        int changed = 0;
-        foreach (var kv in localIds) { if (!Equals(Nodes.Str(ids[kv.Key]), Nodes.Str(kv.Value))) changed++; ids[kv.Key] = kv.Value; }
-        return (YamlIO.Dump(remote), changed);
+        // fallback: structured merge, existing values win (comments of the existing file are lost)
+        Nodes.MergeKeepExisting(existing, incoming);
+        return (YamlIO.Dump(existing), toAdd.Count);
     }
 
+    /// <summary>True when <paramref name="existing"/> already has every key of <paramref name="incoming"/>.</summary>
+    private static bool Complete(YMap existing, YMap incoming)
+    {
+        var before = YamlIO.Dump(existing);
+        return YamlIO.Dump((YMap)Nodes.MergeKeepExisting(YamlIO.Parse(before), incoming)!) == before;
+    }
     private static string? TryTextInsert(string text, List<KeyValuePair<string, object?>> add)
     {
         var nl = text.Contains("\r\n") ? "\r\n" : "\n";

@@ -233,6 +233,19 @@ public class DiagnosticsTests : IDisposable
     }
 
     [Fact]
+    public void ConverterYml_merge_keeps_existing_values()
+    {
+        Write("converter.yml", "itemsadderConverter:\n  changedItemIds:\n    a: new\n    c: d\n");
+        var local = Path.Combine(Root, "converter.yml");
+        var (text, n) = ConverterYmlMerger.Merge("# mine\nitemsadderConverter:\n  changedItemIds:\n    a: old\n", local);
+        Assert.Equal(1, n);
+        Assert.StartsWith("# mine\n", text);
+        var ids = Nodes.Map(YamlIO.Parse(text), "itemsadderConverter", "changedItemIds")!;
+        Assert.Equal("old", Nodes.Str(ids["a"]));
+        Assert.Equal("d", Nodes.Str(ids["c"]));
+    }
+
+    [Fact]
     public void Upload_list_leaves_out_app_metadata()
     {
         var nexo = MakeOutput();

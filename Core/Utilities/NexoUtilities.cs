@@ -53,7 +53,9 @@ public sealed class ServerNexoTarget : INexoTarget
     {
         var local = Path.Combine(_temp, Guid.NewGuid().ToString("N") + ".txt");
         var r = await _nix.GetAsync(_site, R(rel), local, ct);
-        if (!r.Ok || !File.Exists(local)) return null;
+        // only a missing file is "none": any other failure must not let a caller replace the server's file
+        if (!r.Ok && ServerUpload.IsNotFound(r.Message)) return null;
+        if (!r.Ok || !File.Exists(local)) throw new InvalidOperationException($"nixscp --get {R(rel)}: {r.Message}");
         try { return await File.ReadAllTextAsync(local, ct); } finally { File.Delete(local); }
     }
     public async Task WriteTextAsync(string rel, string text, CancellationToken ct)
@@ -82,6 +84,18 @@ public static class NexoUtilities
 
     public enum PackSquashPlatform { LinuxX64, LinuxArm64, Windows }
 
+    /// <summary>Nexo 1.19.1's settings.yml (from a server, secrets blanked): used when the target has none yet.</summary>
+    public static string DefaultSettings
+    {
+        get
+        {
+            var asm = typeof(NexoUtilities).Assembly;
+            var name = asm.GetManifestResourceNames().First(n => n.EndsWith("default-settings.yml"));
+            using var r = new StreamReader(asm.GetManifestResourceStream(name)!, Encoding.UTF8);
+            return r.ReadToEnd();
+        }
+    }
+
     /// <summary>Current state read from settings.yml (null values = key missing or no settings.yml).</summary>
     public sealed record State(bool HasSettings, bool PackSquashOn, string? ServerType);
 
@@ -96,8 +110,12 @@ public static class NexoUtilities
 
     private static async Task<string> LoadSettingsAsync(INexoTarget t, string backupDir, ILog log, CancellationToken ct)
     {
-        var s = await t.ReadTextAsync(SettingsFile, ct)
-                ?? throw new FileNotFoundException("settings.yml not found in " + t.Describe + " (start the server once with Nexo, or pick the server's Nexo folder)");
+        var s = await t.ReadTextAsync(SettingsFile, ct);
+        if (s == null)
+        {
+            log.Info("settings.yml not found in " + t.Describe + ": created from Nexo's default settings.yml");
+            return DefaultSettings;
+        }
         Directory.CreateDirectory(backupDir);
         var bak = Path.Combine(backupDir, $"settings-{DateTime.Now:yyyyMMdd-HHmmss}.yml");
         await File.WriteAllTextAsync(bak, s, ct);

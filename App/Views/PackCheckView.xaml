@@ -50,6 +50,10 @@
                         <TextBlock Text="{Binding SummaryText}" FontSize="13" Foreground="{DynamicResource B.Text2}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="16,0,0,2">
+                        <!-- list what Auto-fix all would change -->
+                        <Button Style="{StaticResource Btn.Secondary}" Command="{Binding ShowFixableCommand}" Margin="0,0,6,0" ToolTip="{s:T C.ShowFixable}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8FD;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{Binding FixableCount}" Margin="8,0,0,1" FontWeight="Bold"/></StackPanel>
+                        </Button>
                         <Button Style="{StaticResource Btn.Secondary}" Command="{Binding FixAllCommand}" Margin="0,0,10,0">
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE90F;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{s:T C.FixAll}" Margin="9,0,0,1"/></StackPanel>
                         </Button>
@@ -66,6 +70,13 @@
                     </Button>
                 </Grid>
                 <ProgressBar Style="{StaticResource Progress.Thin}" IsIndeterminate="True" Height="3" Margin="0,14,0,0" Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
+                <!-- what Check and Auto-fix do -->
+                <Border CornerRadius="10" Padding="12,9" Margin="0,14,0,0" Background="{DynamicResource B.AccentSoft}">
+                    <DockPanel>
+                        <TextBlock Text="&#xE946;" FontFamily="{StaticResource F.Icons}" Foreground="{DynamicResource B.AccentText}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                        <TextBlock Text="{s:T C.What}" TextWrapping="Wrap" FontSize="12" LineHeight="18" Foreground="{DynamicResource B.AccentText}"/>
+                    </DockPanel>
+                </Border>
             </StackPanel>
         </Border>
 
@@ -84,6 +95,10 @@
                     </RadioButton>
                     <RadioButton Style="{StaticResource Seg.Item}" GroupName="CF" IsChecked="{Binding Filter, Converter={StaticResource Eq}, ConverterParameter=info}">
                         <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="{DynamicResource B.Info}" VerticalAlignment="Center"/><TextBlock Margin="7,0,0,0"><Run Text="{s:T C.Infos}"/><Run Text="  "/><Run Text="{Binding InfoCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock></StackPanel>
+                    </RadioButton>
+                    <!-- only what Auto-fix all would change -->
+                    <RadioButton Style="{StaticResource Seg.Item}" GroupName="CF" IsChecked="{Binding Filter, Converter={StaticResource Eq}, ConverterParameter=fixable}">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE90F;" FontFamily="{StaticResource F.Icons}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource B.Accent}"/><TextBlock Margin="7,0,0,0"><Run Text="{s:T C.Fixable}"/><Run Text="  "/><Run Text="{Binding FixableCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock></StackPanel>
                     </RadioButton>
                 </StackPanel>
             </Border>

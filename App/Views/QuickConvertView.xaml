@@ -358,13 +358,6 @@
                 <Border Margin="0,14,0,0" CornerRadius="12" Padding="16,11" Background="{DynamicResource B.AccentSoft}"
                         Visibility="{Binding Status, Converter={StaticResource Vis}}">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Link}" Command="{Binding CancelScanCommand}" Margin="8,-4,-8,-4"
-                                Visibility="{Binding IsScanning, Converter={StaticResource Vis}}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE711;" FontFamily="{StaticResource F.Icons}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource B.Error}"/>
-                                <TextBlock Text="{s:T Q.CancelScan}" Margin="7,0,0,1" Foreground="{DynamicResource B.Error}" FontWeight="SemiBold"/>
-                            </StackPanel>
-                        </Button>
                         <TextBlock Text="&#xE946;" FontFamily="{StaticResource F.Icons}" Foreground="{DynamicResource B.AccentText}" VerticalAlignment="Center"/>
                         <TextBlock Text="{Binding Status}" Margin="10,0,0,1" Foreground="{DynamicResource B.AccentText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </DockPanel>
@@ -531,14 +524,14 @@
                                     <DataTemplate>
                                         <StackPanel Margin="0,6,0,0">
                                             <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource B.Muted}" Margin="2,4,0,4"/>
-                                            <ItemsControl ItemsSource="{Binding Features}" Focusable="False">
-                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <!-- one list per group: rows split by a hairline; the last row's line is clipped -->
+                                            <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource B.Border}" Background="{DynamicResource B.SubCard}" Margin="0,0,8,6" ClipToBounds="True">
+                                            <ItemsControl ItemsSource="{Binding Features}" Focusable="False" Margin="0,0,0,-1">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Border Margin="0,0,8,8" Padding="12,9,10,9" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource B.Border}">
+                                                        <Border Padding="12,8,10,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource B.Border}">
                                                             <Border.Style>
                                                                 <Style TargetType="Border">
-                                                                    <Setter Property="Background" Value="{DynamicResource B.SubCard}"/>
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding IsAvailable}" Value="False"><Setter Property="Opacity" Value="0.55"/></DataTrigger>
                                                                     </Style.Triggers>
@@ -546,7 +539,7 @@
                                                             </Border.Style>
                                                             <Grid>
                                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                                <Border Width="28" Height="28" CornerRadius="8" VerticalAlignment="Top" Margin="0,1,0,0">
+                                                                <Border Width="28" Height="28" CornerRadius="8" VerticalAlignment="Center">
                                                                     <Border.Style>
                                                                         <Style TargetType="Border">
                                                                             <Setter Property="Background" Value="{DynamicResource B.AccentSoft}"/>
@@ -562,17 +555,17 @@
                                                                     </Image>
                                                                 </Border>
                                                                 <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
-                                                                    <StackPanel Orientation="Horizontal">
-                                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                                                    <WrapPanel Orientation="Horizontal">
+                                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
                                                                         <Button Style="{StaticResource Btn.Icon}" Width="20" Height="20" FontSize="10.5" Content="&#xE946;" Margin="4,-1,0,-1"
                                                                                 Command="{Binding DataContext.OpenDocsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                                                 ToolTip="{Binding DocTip}" Visibility="{Binding HasDoc, Converter={StaticResource Vis}}"/>
-                                                                    </StackPanel>
+                                                                        <Border CornerRadius="6" Padding="6,0,6,1" Margin="8,0,0,0" VerticalAlignment="Center" Background="{DynamicResource B.WarnSoft}"
+                                                                                Visibility="{Binding HasNote, Converter={StaticResource Vis}}">
+                                                                            <TextBlock Text="{Binding Note}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource B.Warn}"/>
+                                                                        </Border>
+                                                                    </WrapPanel>
                                                                     <TextBlock Text="{Binding Description}" Style="{StaticResource T.Caption}" FontSize="11.5" TextWrapping="Wrap" Margin="0,1,0,0"/>
-                                                                    <Border HorizontalAlignment="Left" CornerRadius="6" Padding="6,0,6,1" Margin="0,4,0,0" Background="{DynamicResource B.WarnSoft}"
-                                                                            Visibility="{Binding HasNote, Converter={StaticResource Vis}}">
-                                                                        <TextBlock Text="{Binding Note}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource B.Warn}"/>
-                                                                    </Border>
                                                                 </StackPanel>
                                                                 <CheckBox Grid.Column="2" Style="{StaticResource Toggle.Switch}" IsChecked="{Binding IsOn}" VerticalAlignment="Center"
                                                                           IsEnabled="{Binding DataContext.IsRunning, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={x:Static c:NotConverter.Instance}}"/>
@@ -581,6 +574,7 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
+                                            </Border>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

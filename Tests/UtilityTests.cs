@@ -26,6 +26,40 @@ public class UtilityTests
         """;
 
     [Fact]
+    public async Task LobFile_creates_settings_from_the_default_when_missing()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "nexoconv-lob-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            await NexoUtilities.ApplyLobFileAsync(new LocalNexoTarget(dir), "key123", Path.Combine(dir, "work"), new ListLog(), CancellationToken.None);
+            var s = File.ReadAllText(Path.Combine(dir, NexoUtilities.SettingsFile));
+            Assert.Equal("LOBFILE", YamlPatch.Get(s, "Pack", "server", "type"));
+            Assert.Equal("key123", YamlPatch.Get(s, "Pack", "server", "lobfile", "api_key"));
+            Assert.Equal("english", YamlPatch.Get(s, "Plugin", "language"));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task Server_read_error_is_not_treated_as_a_missing_settings_file()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "nexoconv-nix-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // fake nixscp: every call is logged; --get fails like a dropped connection
+            var calls = Path.Combine(dir, "calls.txt");
+            var exe = Path.Combine(dir, "nixscp.cmd");
+            File.WriteAllText(exe, $"@echo %1>>\"{calls}\"\r\n@echo connection reset by peer 1>&2\r\n@exit /b 1\r\n");
+            var t = new ServerNexoTarget(new NixScpClient(exe), "site", "/plugins/Nexo", Path.Combine(dir, "tmp"));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                NexoUtilities.ApplyLobFileAsync(t, "key123", Path.Combine(dir, "work"), new ListLog(), CancellationToken.None));
+            Assert.DoesNotContain("--put", File.ReadAllText(calls));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void Get_reads_nested_scalars()
     {
         Assert.Equal("false", YamlPatch.Get(Settings, "Pack", "generation", "packsquash", "enabled"));

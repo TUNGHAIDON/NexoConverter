@@ -32,7 +32,14 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid Margin="0,18,0,0">
+                <!-- nixscp.exe (moved here from the Utilities page) -->
+                <TextBlock Text="{s:T P.Exe}" Style="{StaticResource T.Caption}" Margin="2,18,0,5"/>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox Style="{StaticResource Input}" Text="{Binding NixPath, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource F.Mono}"/>
+                    <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding BrowseNixCommand}" Content="{s:T Q.Browse}"/>
+                </Grid>
+                <Grid Margin="0,12,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition/>
                         <ColumnDefinition Width="14"/>

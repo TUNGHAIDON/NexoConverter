@@ -16,12 +16,6 @@ public sealed class SettingsViewModel : ObservableObject
     public SettingsViewModel(MainViewModel main)
     {
         _main = main;
-        BrowseNixCommand = new RelayCommand(() =>
-        {
-            var d = new OpenFileDialog { Filter = "nixscp.exe|nixscp.exe|*.exe|*.exe" };
-            if (File.Exists(NixPath)) d.InitialDirectory = Path.GetDirectoryName(NixPath);
-            if (d.ShowDialog() == true) NixPath = d.FileName;
-        });
         ClearHistoryCommand = new RelayCommand(() => { _main.History.Clear(); AppServices.Notify(Loc.T("S.HistoryCleared")); });
         OpenSettingsFolderCommand = new RelayCommand(() => AppServices.OpenFolder(File.Exists(SettingsService.FilePath) ? SettingsService.FilePath : SettingsService.Dir));
         BrowseJarCommand = new RelayCommand(async () =>
@@ -134,8 +128,6 @@ public sealed class SettingsViewModel : ObservableObject
         get => S.Theme;
         set { if (S.Theme == value) return; S.Theme = value; AppServices.ApplyTheme(value); SettingsService.Save(); OnPropertyChanged(); }
     }
-    public string NixPath { get => S.NixScpPath; set { S.NixScpPath = value; Save(); _main.Push.RefreshNix(); } }
-    public string RemotePath { get => _main.Push.RemoteBase; set => _main.Push.RemoteBase = value; }
     public string SettingsFile => SettingsService.FilePath;
     public string Version => MainViewModel.AppVersionDisplay;
     public UpdateViewModel Updates => _main.Updates;
@@ -149,7 +141,6 @@ public sealed class SettingsViewModel : ObservableObject
     public ICommand ShowLicenseCommand => _main.ShowLicenseCommand;
     public ICommand ShowNoticesCommand => _main.ShowNoticesCommand;
 
-    public ICommand BrowseNixCommand { get; }
     public ICommand ClearHistoryCommand { get; }
     public ICommand OpenSettingsFolderCommand { get; }
 

@@ -45,12 +45,23 @@ public sealed class PushViewModel : ObservableObject
         RetryCommand = new AsyncCommand(() => UploadAsync(true), () => !IsUploading && SelectedSite != null && Files.Any(f => f.Status == PushStatus.Failed));
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsUploading);
         OpenLocalCommand = new RelayCommand(() => AppServices.OpenFolder(LocalFolder));
+        BrowseNixCommand = new RelayCommand(() =>
+        {
+            var d = new OpenFileDialog { Filter = "nixscp.exe|nixscp.exe|*.exe|*.exe" };
+            if (File.Exists(NixPath)) d.InitialDirectory = Path.GetDirectoryName(NixPath);
+            if (d.ShowDialog() == true) { NixPath = d.FileName; _ = LoadSitesAsync(); }
+        }, () => !IsUploading);
         Loc.LanguageChanged += () => { RaiseAll(); foreach (var f in Files) f.RaiseAll(); };
         UseLastRun();
     }
 
-    public string NixPath => SettingsService.Current.NixScpPath;
+    public string NixPath
+    {
+        get => SettingsService.Current.NixScpPath;
+        set { SettingsService.Current.NixScpPath = value; SettingsService.Save(); RefreshNix(); }
+    }
     public bool NixExists => File.Exists(NixPath);
+    public ICommand BrowseNixCommand { get; }
 
     private NixSite? _site;
     public NixSite? SelectedSite

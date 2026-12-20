@@ -18,6 +18,7 @@
     <EmbeddedResource Include="nexo-1.19.1-converter.txt" Condition="Exists('nexo-1.19.1-converter.txt')" />
     <!-- Nexo version profiles: data only (fingerprint hash, fixup ids, reference server), safe to publish -->
     <EmbeddedResource Include="Profiles\nexo-*.json" />
+    <EmbeddedResource Include="Utilities\default-settings.yml" />
   </ItemGroup>
 
 </Project>

@@ -38,17 +38,18 @@
                 <RowDefinition/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <StackPanel Margin="10,58,0,28">
-                <StackPanel Orientation="Horizontal">
-                    <Image c:AuthorLink.IsLink="True" Source="pack://application:,,,/NexoConverter;component/Assets/logo.png" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <TextBlock Text="Nexo Converter" FontFamily="{StaticResource F.Display}" FontSize="16.5" FontWeight="Bold" Margin="11,0,0,1" VerticalAlignment="Center"/>
-                </StackPanel>
-                <TextBlock c:AuthorLink.IsLink="True" Text="by Tùng Hài Dón" FontSize="12" FontWeight="Bold" Foreground="#FF4D5E" Margin="37,3,0,0" HorizontalAlignment="Left">
+            <!-- the logo spans the title and the "by" line -->
+            <Grid Margin="10,58,0,28" HorizontalAlignment="Left">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Image Grid.RowSpan="2" c:AuthorLink.IsLink="True" Source="pack://application:,,,/NexoConverter;component/Assets/logo.png" Width="42" Height="42" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Grid.Column="1" Text="Nexo Converter" FontFamily="{StaticResource F.Display}" FontSize="16.5" FontWeight="Bold" Margin="10,0,0,0"/>
+                <TextBlock Grid.Column="1" Grid.Row="1" c:AuthorLink.IsLink="True" Text="by Tùng Hài Dón" FontSize="12" FontWeight="Bold" Foreground="#FF4D5E" Margin="10,2,0,0" HorizontalAlignment="Left">
                     <TextBlock.Effect>
                         <DropShadowEffect Color="#FF2D44" ShadowDepth="0" BlurRadius="9" Opacity="0.75"/>
                     </TextBlock.Effect>
                 </TextBlock>
-            </StackPanel>
+            </Grid>
             <StackPanel Grid.Row="1">
                 <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE945;" Content="{s:T Nav.Quick}"
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=quick}"/>

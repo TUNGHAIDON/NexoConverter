@@ -40,6 +40,7 @@ public sealed class PackCheckViewModel : ObservableObject
         ValidateCommand = new AsyncCommand(ValidateAsync, () => !IsBusy && Directory.Exists(Folder));
         FixCommand = new AsyncCommand(p => FixAsync(p as IssueRow), _ => !IsBusy);
         FixAllCommand = new AsyncCommand(() => FixAsync(null), () => !IsBusy && FixableCount > 0);
+        ShowFixableCommand = new RelayCommand(() => Filter = "fixable", () => FixableCount > 0);
         OpenFileCommand = new RelayCommand(p => { if (p is IssueRow r) AppServices.OpenFile(r.Issue.FilePath); });
         RevealCommand = new RelayCommand(p => { if (p is IssueRow r) AppServices.OpenFolder(r.Issue.FilePath); });
         OpenFolderCommand = new RelayCommand(() => AppServices.OpenFolder(Folder));
@@ -79,6 +80,7 @@ public sealed class PackCheckViewModel : ObservableObject
     public ICommand ValidateCommand { get; }
     public ICommand FixCommand { get; }
     public ICommand FixAllCommand { get; }
+    public ICommand ShowFixableCommand { get; }
     public ICommand OpenFileCommand { get; }
     public ICommand RevealCommand { get; }
     public ICommand OpenFolderCommand { get; }
@@ -135,8 +137,9 @@ public sealed class PackCheckViewModel : ObservableObject
         var list = new List<object>();
         foreach (var sev in new[] { IssueSeverity.Error, IssueSeverity.Warning, IssueSeverity.Info })
         {
-            if (Filter != "all" && !Filter.Equals(sev.ToString(), StringComparison.OrdinalIgnoreCase)) continue;
-            var items = _report.Issues.Where(i => i.Severity == sev).ToList();
+            bool fixable = Filter == "fixable";
+            if (Filter != "all" && !fixable && !Filter.Equals(sev.ToString(), StringComparison.OrdinalIgnoreCase)) continue;
+            var items = _report.Issues.Where(i => i.Severity == sev && (!fixable || i.Fixable)).ToList();
             if (items.Count == 0) continue;
             list.Add(new IssueHeaderRow
             {

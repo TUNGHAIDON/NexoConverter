@@ -204,14 +204,9 @@ public sealed class MergeStep : IPipelineStep
         if (!File.Exists(src) || !File.Exists(dst)) return false;
         try
         {
-            var s = YamlIO.Load(src);
-            var d = YamlIO.Load(dst);
-            var sIds = Nodes.Map(s, "itemsadderConverter", "changedItemIds");
-            var dIds = Nodes.MapOrCreate(d, "itemsadderConverter", "changedItemIds");
-            int added = 0;
-            if (sIds != null) foreach (var kv in sIds) { if (!Equals(dIds[kv.Key], kv.Value)) added++; dIds[kv.Key] = kv.Value; }
-            Nodes.MergeKeepExisting(d, s);
-            YamlIO.Save(d, dst);
+            var old = FileUtil.ReadText(dst);
+            var (text, added) = ConverterYmlMerger.Merge(old, src);
+            if (text != old) File.WriteAllText(dst, text, FileUtil.Utf8NoBom);
             File.Delete(src);
             if (added > 0) log.Info($"Merged {added} changed item id(s) into existing converter.yml");
             return true;

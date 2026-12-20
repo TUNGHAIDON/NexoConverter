@@ -10,10 +10,10 @@ using NexoConverter.Core;
 namespace NexoConverter.App.ViewModels;
 
 /// <summary>
-/// The Utilities page: Nexo extras (PackSquash, LobFile, Text Effects by Akis) installed into a local Nexo folder or
-/// straight onto the server through NixSCP, plus the tool cards that used to be in Settings (NixSCP, Nexo plugin jar,
-/// reference check, data folder) — those bind to <see cref="Settings"/> — and the conversion options card
-/// (fixes &amp; cleanup, output, loose model folders), bound to <see cref="Options"/>.
+/// The Utilities page: Nexo extras (PackSquash, LobFile, Text Effects by Akis), each installed into a local Nexo
+/// folder (follows Quick convert's output) or straight onto the server through NixSCP, plus the tool cards that used
+/// to be in Settings (Nexo plugin jar, reference check, data folder) — those bind to <see cref="Settings"/> — and the
+/// conversion options card (fixes &amp; cleanup, output, loose model folders), bound to <see cref="Options"/>.
 /// </summary>
 public sealed class UtilitiesViewModel : ObservableObject
 {
@@ -25,12 +25,16 @@ public sealed class UtilitiesViewModel : ObservableObject
     /// <summary>Conversion options shown on this page (fixes, cleanup, output, loose folders); shared with Quick convert.</summary>
     public OptionsViewModel Options => _main.Quick.Options;
 
+    /// <summary>Where each tool installs to (folder or NixSCP), chosen on its own card.</summary>
+    public TargetChoice PsTarget { get; }
+    public TargetChoice LobTarget { get; }
+    public TargetChoice TeTarget { get; }
+
     public UtilitiesViewModel(MainViewModel main)
     {
         _main = main;
-        _local = SettingsService.Current.UtilityNexoFolder
-                 ?? (SettingsService.Current.LastOutputDir is { } o ? Path.Combine(o, "Nexo") : "");
-        _onServer = SettingsService.Current.UtilityOnServer;
+        _local = SettingsService.Current.UtilityNexoFolder ?? FromOutput(Options.OutputDir);
+        PsTarget = new TargetChoice(this); LobTarget = new TargetChoice(this); TeTarget = new TargetChoice(this);
 
         BrowseLocalCommand = new RelayCommand(() =>
         {
@@ -38,15 +42,14 @@ public sealed class UtilitiesViewModel : ObservableObject
             if (Directory.Exists(LocalFolder)) d.InitialDirectory = LocalFolder;
             if (d.ShowDialog() == true) LocalFolder = d.FolderName;
         }, () => !IsBusy);
-        LoadSitesCommand = new AsyncCommand(Push.LoadSitesAsync, () => !IsBusy);
-        RefreshCommand = new AsyncCommand(RefreshStateAsync, () => !IsBusy && TargetReady);
-        InstallPackSquashCommand = new AsyncCommand(() => RunAsync(Loc.T("U.PS.Title"),
+        GoNixCommand = new RelayCommand(() => { _main.Navigate("push"); AppServices.Notify(Loc.T("U.NeedNix")); });
+        InstallPackSquashCommand = new AsyncCommand(p => RunAsync((TargetChoice)p!, Loc.T("U.PS.Title"),
             (t, w, l, ct) => NexoUtilities.InstallPackSquashAsync(t, Platform, w, l, ct)), CanRun);
-        DisablePackSquashCommand = new AsyncCommand(() => RunAsync(Loc.T("U.PS.Title"), NexoUtilities.DisablePackSquashAsync), CanRun);
-        ApplyLobFileCommand = new AsyncCommand(() => RunAsync(Loc.T("U.Lob.Title"),
-            (t, w, l, ct) => NexoUtilities.ApplyLobFileAsync(t, LobKey, w, l, ct)), () => CanRun() && !string.IsNullOrWhiteSpace(LobKey));
-        InstallTextEffectsCommand = new AsyncCommand(() => RunAsync(Loc.T("U.TE.Title"),
-            (t, w, l, ct) => NexoUtilities.InstallTextEffectsAsync(t, SettingsService.Current.TextEffectsConfig, w, l, ct)), () => CanRun() && EffectsError == null);
+        DisablePackSquashCommand = new AsyncCommand(p => RunAsync((TargetChoice)p!, Loc.T("U.PS.Title"), NexoUtilities.DisablePackSquashAsync), CanRun);
+        ApplyLobFileCommand = new AsyncCommand(p => RunAsync((TargetChoice)p!, Loc.T("U.Lob.Title"),
+            (t, w, l, ct) => NexoUtilities.ApplyLobFileAsync(t, LobKey, w, l, ct)), p => CanRun(p) && !string.IsNullOrWhiteSpace(LobKey));
+        InstallTextEffectsCommand = new AsyncCommand(p => RunAsync((TargetChoice)p!, Loc.T("U.TE.Title"),
+            (t, w, l, ct) => NexoUtilities.InstallTextEffectsAsync(t, SettingsService.Current.TextEffectsConfig, w, l, ct)), p => CanRun(p) && EffectsError == null);
         ResetEffectsCommand = new RelayCommand(() => EffectsConfig = NexoUtilities.DefaultTextEffectsConfig, () => SettingsService.Current.TextEffectsConfig != null);
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy);
         OpenUrlCommand = new RelayCommand(p => AppServices.OpenUrl(p?.ToString()));
@@ -60,14 +63,18 @@ public sealed class UtilitiesViewModel : ObservableObject
         Loc.LanguageChanged += RebuildEffects;
         Push.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(PushViewModel.SelectedSite)) { OnPropertyChanged(nameof(TargetReady)); OnPropertyChanged(nameof(TargetText)); }
+            if (e.PropertyName is nameof(PushViewModel.SelectedSite) or nameof(PushViewModel.NixExists) or nameof(PushViewModel.RemoteBase))
+            { OnPropertyChanged(nameof(ServerReady)); OnPropertyChanged(nameof(ServerText)); CommandManager.InvalidateRequerySuggested(); }
         };
+        // the folder follows Quick convert's output folder
+        Options.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(OptionsViewModel.OutputDir)) LocalFolder = FromOutput(Options.OutputDir); };
         Loc.LanguageChanged += RaiseAll;
     }
 
+    private static string FromOutput(string? output) => string.IsNullOrWhiteSpace(output) ? "" : Path.Combine(output, "Nexo");
+
     public ICommand BrowseLocalCommand { get; }
-    public ICommand LoadSitesCommand { get; }
-    public ICommand RefreshCommand { get; }
+    public ICommand GoNixCommand { get; }
     public ICommand InstallPackSquashCommand { get; }
     public ICommand DisablePackSquashCommand { get; }
     public ICommand ApplyLobFileCommand { get; }
@@ -120,28 +127,13 @@ public sealed class UtilitiesViewModel : ObservableObject
         ["#E6D7FE"] = ("Nảy", "Bounce"),
     };
 
-    /// <summary>Called when the page is shown: loads the server sites once.</summary>
+    /// <summary>Called when the page is shown: loads the server sites once, so the NixSCP choice can be used.</summary>
     public void OnShown()
     {
-        if (OnServer && Push.Sites.Count == 0) _ = Push.LoadSitesAsync();
+        if (Push.Sites.Count == 0 && Push.NixExists) _ = Push.LoadSitesAsync();
     }
 
     // ------------------------------------------------------------------ target
-    private bool _onServer;
-    public bool OnServer
-    {
-        get => _onServer;
-        set
-        {
-            if (!Set(ref _onServer, value)) return;
-            SettingsService.Current.UtilityOnServer = value; SettingsService.Save();
-            OnPropertyChanged(nameof(OnLocal)); OnPropertyChanged(nameof(TargetReady)); OnPropertyChanged(nameof(TargetText));
-            State = null;
-            if (value) OnShown();
-        }
-    }
-    public bool OnLocal { get => !OnServer; set => OnServer = !value; }
-
     private string _local;
     public string LocalFolder
     {
@@ -150,42 +142,20 @@ public sealed class UtilitiesViewModel : ObservableObject
         {
             if (!Set(ref _local, value)) return;
             SettingsService.Current.UtilityNexoFolder = value; SettingsService.Save();
-            OnPropertyChanged(nameof(TargetReady)); OnPropertyChanged(nameof(TargetText));
-            State = null;
+            CommandManager.InvalidateRequerySuggested();
         }
     }
 
-    public bool TargetReady => OnServer ? Push.SelectedSite != null && File.Exists(Push.NixPath) : Directory.Exists(LocalFolder);
-    public string TargetText => OnServer
-        ? (Push.SelectedSite is { } s ? $"{s.Name}:{Push.RemoteBase}" : Loc.T("U.NoSite"))
-        : (string.IsNullOrEmpty(LocalFolder) ? Loc.T("U.NoFolder") : LocalFolder);
+    /// <summary>NixSCP is set up (nixscp.exe found and a site picked on the NixSCP page).</summary>
+    public bool ServerReady => Push.SelectedSite != null && Push.NixExists;
+    public string ServerText => Push.SelectedSite is { } s ? $"{s.Name}:{Push.RemoteBase}" : Loc.T("U.NeedNix");
 
-    private INexoTarget MakeTarget() => OnServer
+    private INexoTarget MakeTarget(TargetChoice c) => c.OnServer
         ? new ServerNexoTarget(new NixScpClient(Push.NixPath), Push.SelectedSite!.Name, Push.RemoteBase,
             Path.Combine(WorkDir, "tmp"))
         : new LocalNexoTarget(LocalFolder);
 
     private static string WorkDir => Path.Combine(SettingsService.Dir, "utilities");
-
-    // ------------------------------------------------------------------ state of settings.yml
-    private NexoUtilities.State? _state;
-    public NexoUtilities.State? State
-    {
-        get => _state;
-        private set { if (Set(ref _state, value)) { OnPropertyChanged(nameof(StateText)); OnPropertyChanged(nameof(HasState)); } }
-    }
-    public bool HasState => State != null;
-    public string StateText => State == null ? ""
-        : !State.HasSettings ? Loc.T("U.NoSettings")
-        : Loc.F("U.StateLine", State.PackSquashOn ? Loc.T("U.On") : Loc.T("U.Off"), State.ServerType ?? "—");
-
-    private async Task RefreshStateAsync()
-    {
-        IsBusy = true;
-        try { State = await NexoUtilities.ReadStateAsync(MakeTarget(), CancellationToken.None); }
-        catch (Exception e) { Status = e.Message; StatusIsError = true; }
-        finally { IsBusy = false; }
-    }
 
     // ------------------------------------------------------------------ options
     public NexoUtilities.PackSquashPlatform Platform
@@ -210,9 +180,9 @@ public sealed class UtilitiesViewModel : ObservableObject
     public ObservableCollection<LogLine> Log { get; } = new();
     public bool HasLog => Log.Count > 0;
 
-    private bool CanRun() => !IsBusy && TargetReady;
+    private bool CanRun(object? p) => !IsBusy && p is TargetChoice c && (c.OnServer ? ServerReady : !string.IsNullOrWhiteSpace(LocalFolder));
 
-    private async Task RunAsync(string title, Func<INexoTarget, string, ILog, CancellationToken, Task> action)
+    private async Task RunAsync(TargetChoice choice, string title, Func<INexoTarget, string, ILog, CancellationToken, Task> action)
     {
         var cts = _cts = new CancellationTokenSource();
         IsBusy = true; Progress = 0; StatusIsError = false;
@@ -221,11 +191,10 @@ public sealed class UtilitiesViewModel : ObservableObject
         var log = new UtilLog(this);
         try
         {
-            var target = MakeTarget();
+            var target = MakeTarget(choice);
             log.Log(LogLevel.Info, "→ " + target.Describe);
             await Task.Run(() => action(target, WorkDir, log, cts.Token), cts.Token);
-            Status = title + " · " + Loc.T(OnServer ? "U.DoneServer" : "U.DoneLocal");
-            try { State = await NexoUtilities.ReadStateAsync(target, CancellationToken.None); } catch { /* installed; only the state read failed */ }
+            Status = title + " · " + Loc.T(choice.OnServer ? "U.DoneServer" : "U.DoneLocal");
         }
         catch (OperationCanceledException) { Status = Loc.T("U.Cancelled"); StatusIsError = true; }
         catch (Exception e) { Status = title + " · " + e.Message; StatusIsError = true; log.Log(LogLevel.Error, e.Message); }
@@ -249,17 +218,24 @@ public sealed class UtilitiesViewModel : ObservableObject
 
 public sealed class TextEffectVm
 {
-    public TextEffectVm(string hex, string name, string calls) { Hex = hex; Name = name; Calls = calls; Swatch = Frozen(hex); }
+    public TextEffectVm(string hex, string name, string calls) { Hex = hex; Name = name; Calls = calls; }
     public string Hex { get; }
     public string Name { get; }
-    /// <summary>The effect functions of the line (tooltip).</summary>
+    /// <summary>The effect functions of the line (tooltip, animated preview).</summary>
     public string Calls { get; }
     public string Tag => $"<{Hex}>";
-    public System.Windows.Media.Brush Swatch { get; }
-    private static System.Windows.Media.Brush Frozen(string hex)
+}
+
+/// <summary>Folder or NixSCP, for one tool card.</summary>
+public sealed class TargetChoice : ObservableObject
+{
+    public TargetChoice(UtilitiesViewModel vm) => Vm = vm;
+    public UtilitiesViewModel Vm { get; }
+    private bool _server;
+    public bool OnServer
     {
-        var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
-        b.Freeze();
-        return b;
+        get => _server;
+        set { if (Set(ref _server, value)) { OnPropertyChanged(nameof(OnLocal)); CommandManager.InvalidateRequerySuggested(); } }
     }
+    public bool OnLocal { get => !OnServer; set => OnServer = !value; }
 }
