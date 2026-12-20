@@ -92,7 +92,7 @@ public static class LogAnalyzer
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex KeyRef = new(@"(?<![\w/.\-])([a-z0-9_.\-]+:[a-z0-9_./\-]+)", RegexOptions.Compiled);
     private static readonly Regex FileRef = new(
-        @"(?:[A-Za-z]:)?[\w .\-\\/]*?(?:plugins[\\/]Nexo[\\/])?(?<rel>(?:items|pack|glyphs|recipes|sounds|dialogs|paintings)[\\/][^\s'"",;()\[\]]+?\.(?:ya?ml|json|png|mcmeta|ogg))",
+        @"(?:[A-Za-z]:)?[\w .\-\\/]*?(?:plugins[\\/]Nexo[\\/])?(?<rel>(?:items|pack|glyphs|recipes|sounds|dialogs|paintings|assets)[\\/][^\s'"",;()\[\]]+?\.(?:ya?ml|json|png|mcmeta|ogg))",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Word = new(@"[a-z0-9_\-]+", RegexOptions.Compiled);
 
@@ -273,6 +273,8 @@ public static class LogAnalyzer
                 if (hit != null) { SetApp(e, index, hit); goto done; }
                 stale ??= index.StaleGuess(c);
             }
+            // a model Nexo generates from an item's texture list (pulling_textures…) is no file: blame that item config
+            if (kind == "model" && index.ItemYmlFor(PackValidator.NormKey(val)) is string yml) { SetApp(e, index, yml); goto done; }
         }
         done:
         if (e.Origin == LogOrigin.Other && stale != null && kindIsNotTextureOnly(e))
@@ -365,6 +367,23 @@ public static class LogAnalyzer
                 foreach (var id in e.Ids) ix.ItemFile.TryAdd(id, p);
             }
             return ix;
+        }
+
+        private Dictionary<string, string>? _keyYml;
+        /// <summary>App item config (manifest path) whose text names this "ns:path" key, or null.</summary>
+        public string? ItemYmlFor(string key)
+        {
+            if (_keyYml == null)
+            {
+                _keyYml = new(StringComparer.Ordinal);
+                foreach (var p in _files.Where(p => p.StartsWith("items/", StringComparison.Ordinal) && p.EndsWith(".yml", StringComparison.Ordinal)))
+                {
+                    var full = NexoDir == null ? null : Path.Combine(NexoDir, p.Replace('/', Path.DirectorySeparatorChar));
+                    if (full == null || !System.IO.File.Exists(full)) continue;
+                    foreach (Match m in KeyRef.Matches(System.IO.File.ReadAllText(full))) _keyYml.TryAdd(PackValidator.NormKey(m.Groups[1].Value), p);
+                }
+            }
+            return _keyYml.TryGetValue(key, out var f) ? f : null;
         }
 
         /// <summary>Manifest path for a Nexo-relative path or an "assets/..." suffix, or null.</summary>

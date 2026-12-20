@@ -665,7 +665,9 @@ internal sealed class IaConversion
         else if (t == "REAL_WIRE") pack["parent_model"] = "block/cross";
 
         bool modelRan = false;
-        if (Nodes.Get(iaItem, "resource", "model_path") != null)
+        // fix: with generate: true IA builds the model from textures, model_path is only its name (no such file in the pack)
+        bool generated = _fix && Nodes.GetBool(iaItem, false, "resource", "generate") && Nodes.Get(iaItem, "resource", "textures") != null;
+        if (!generated && Nodes.Get(iaItem, "resource", "model_path") != null)
         {
             modelRan = true;
             string mp = Nodes.GetString(iaItem, null, "resource", "model_path")
@@ -707,6 +709,8 @@ internal sealed class IaConversion
             var tx = Nodes.StringList(pack, "textures");
             raw = tx.Count == 0 ? itemId : tx[0];
         }
+        // fix: Nexo names bow/crossbow states after the item id; IA's generated states follow the texture (catastrophe_0.png)
+        else if (_fix && pack["texture"] is string single) raw = single;
         else raw = itemId;
         string path = raw != null ? RemoveSuffix(PrependIfMissing(raw, ns + ":"), ".png") : PrependIfMissing(itemId, ns + ":");
         switch (JavaString(nexoItem["material"]))

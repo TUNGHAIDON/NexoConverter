@@ -74,7 +74,7 @@ public sealed class OverlayNamesFixup : IFixup
     }
 }
 
-public enum PackJsonKind { Model, Font }
+public enum PackJsonKind { Model, Font, Sounds, Atlas }
 
 /// <summary>A model/font JSON file being repaired.</summary>
 public sealed record PackJsonFile(string FullPath, string Rel, string OwnerNs, PackJsonKind Kind);
@@ -95,6 +95,12 @@ public sealed class PackJsonFixContext
     internal PackSanitizer.TextureIndex Index { get; }
     /// <summary>Replacement for a texture reference that does not exist in any pack, or null (see <see cref="PackSanitizer.ResolveTexture"/>).</summary>
     public string? ResolveTexture(string reference, string ownerNs) => Index.Resolve(reference, ownerNs);
+    /// <summary>True when the texture ("ns:path" or "path" = minecraft) is in some pack or is a vanilla one.</summary>
+    public bool TextureExists(string reference)
+    {
+        var full = reference.Contains(':') ? reference : "minecraft:" + reference;
+        return Index.Keys.Contains(full) || PackSanitizer.IsVanillaTexture(full);
+    }
 }
 
 /// <summary>The per-file model/font fixes in the order they are applied to each file.</summary>
@@ -102,7 +108,7 @@ public static class PackJsonFixes
 {
     public static IReadOnlyList<IPackJsonFix> All { get; } = new IPackJsonFix[]
     {
-        new InvalidParentFix(), new EmptyElementsFix(), new MissingModelTexturesFix(), new MissingFontTexturesFix(),
+        new InvalidParentFix(), new EmptyElementsFix(), new MissingModelTexturesFix(), new MissingFontTexturesFix(), new SoundNamespaceFix(), new AtlasMissingSourcesFix(),
     };
 }
 
@@ -140,9 +146,9 @@ public sealed class PackJsonFixup : IFixup
             ctx.Ct.ThrowIfCancellationRequested();
             var p = f.Replace('\\', '/');
             if (!p.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) continue;
-            bool isModel = p.Contains("/models/"), isFont = p.Contains("/font/");
-            if (!isModel && !isFont) continue;
-            var file = new PackJsonFile(f, FileUtil.Rel(packDir, f), PackSanitizer.OwnerNs(p), isModel ? PackJsonKind.Model : PackJsonKind.Font);
+            bool isModel = p.Contains("/models/"), isFont = p.Contains("/font/"), isSounds = p.EndsWith("/sounds.json", StringComparison.OrdinalIgnoreCase), isAtlas = p.Contains("/atlases/");
+            if (!isModel && !isFont && !isSounds && !isAtlas) continue;
+            var file = new PackJsonFile(f, FileUtil.Rel(packDir, f), PackSanitizer.OwnerNs(p), isModel ? PackJsonKind.Model : isFont ? PackJsonKind.Font : isAtlas ? PackJsonKind.Atlas : PackJsonKind.Sounds);
             try
             {
                 if (PackJson.Parse(FileUtil.ReadText(f), PackSanitizer.ReadOpts) is not JsonObject o) continue;
@@ -153,7 +159,7 @@ public sealed class PackJsonFixup : IFixup
             }
             catch (Exception e)
             {
-                ctx.Log.Warn($"Could not check {(isModel ? "model" : "font")} {file.Rel}: {e.Message}");
+                ctx.Log.Warn($"Could not check {file.Kind.ToString().ToLowerInvariant()} {file.Rel}: {e.Message}");
             }
         }
         return fixedCount;
@@ -237,6 +243,13 @@ public sealed class MissingModelTexturesFix : IPackJsonFix
                 else { ctx.Fixup.Log.Warn($"Model {file.Rel} has an invalid texture reference '{v}' (left unchanged)"); continue; }
             }
             var fix = ctx.ResolveTexture(v, file.OwnerNs);
+            // "particle": "x" next to "0": "folder/x": the one texture of this model with that file name
+            if (fix == null && !v.Contains('/') && !ctx.TextureExists(v))
+            {
+                var same = tex.Select(kv => kv.Value is JsonValue ov && ov.TryGetValue<string>(out var s) ? s : null)
+                              .Where(s => s != null && s.EndsWith("/" + v.Split(':')[^1]) && ctx.TextureExists(s)).Distinct().ToList();
+                if (same.Count == 1) fix = same[0];
+            }
             if (fix != null)
             {
                 tex[key] = fix;
@@ -374,5 +387,61 @@ public sealed class UnusedBrokenModelsFixup : IFixup
             catch (Exception e) { ctx.Log.Warn($"Could not remove unused model {key}: {e.Message}"); }
         }
         return removed;
+    }
+}
+
+/// <summary>Sound names with the namespace written twice ("shaman:shaman:x") make Nexo drop the whole sounds.json.</summary>
+public sealed class SoundNamespaceFix : IPackJsonFix
+{
+    public string Id => "sounds.double-namespace";
+    public PackJsonKind Kind => PackJsonKind.Sounds;
+    public string Description => "Sound names with a repeated namespace (\"ns:ns:path\") keep one namespace";
+
+    public bool Apply(JsonObject o, PackJsonFile file, PackJsonFixContext ctx)
+    {
+        int n = 0;
+        foreach (var (_, ev) in o)
+        {
+            if (ev is not JsonObject e || e["sounds"] is not JsonArray sounds) continue;
+            for (int i = 0; i < sounds.Count; i++)
+            {
+                if (sounds[i] is JsonObject so) { if (Fix(so["name"]) is string s) { so["name"] = s; n++; } }
+                else if (Fix(sounds[i]) is string s) { sounds[i] = s; n++; }
+            }
+        }
+        if (n > 0) ctx.Fixup.Fixed(Id, file.FullPath, LogLevel.Warn, $"{n} sound name(s) in {file.Rel} had the namespace twice");
+        return n > 0;
+
+        static string? Fix(JsonNode? v)
+        {
+            if (v is not JsonValue jv || !jv.TryGetValue<string>(out var s)) return null;
+            var parts = s.Split(':');
+            return parts.Length > 2 ? parts[^2] + ":" + parts[^1] : null;
+        }
+    }
+}
+
+/// <summary>
+/// Atlas "single" sources pointing to a custom texture no pack has (e.g. a cosmetics pack shipped without its
+/// textures) are dropped: Nexo logs each one and the client would stitch a missing texture.
+/// minecraft: sources are left alone (the game's own assets are not indexed).
+/// </summary>
+public sealed class AtlasMissingSourcesFix : IPackJsonFix
+{
+    public string Id => "atlas.missing-sources";
+    public PackJsonKind Kind => PackJsonKind.Atlas;
+    public string Description => "Remove atlas sources whose custom texture does not exist in any pack";
+
+    public bool Apply(JsonObject o, PackJsonFile file, PackJsonFixContext ctx)
+    {
+        if (o["sources"] is not JsonArray sources) return false;
+        var dead = sources.OfType<JsonObject>().Where(s =>
+            s["type"]?.GetValueKind() == System.Text.Json.JsonValueKind.String && (string?)s["type"] is "single" or "minecraft:single"
+            && s["resource"] is JsonValue rv && rv.TryGetValue<string>(out var r) && r.Contains(':') && !r.StartsWith("minecraft:")
+            && !ctx.TextureExists(r)).ToList();
+        foreach (var s in dead) sources.Remove(s);
+        if (dead.Count > 0)
+            ctx.Fixup.Fixed(Id, file.FullPath, LogLevel.Warn, $"Removed {dead.Count} source(s) from atlas {file.Rel}: their textures do not exist in any pack");
+        return dead.Count > 0;
     }
 }

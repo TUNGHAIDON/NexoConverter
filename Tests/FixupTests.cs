@@ -35,7 +35,7 @@ public class FixupTests : IDisposable
     {
         var ids = Fixups.Catalog().Select(c => c.Id).ToList();
         Assert.Equal(ids.Count, ids.Distinct().Count());
-        Assert.All(ids, id => Assert.Matches(@"^(item|pack|model|font)\.[a-z-]+$", id));
+        Assert.All(ids, id => Assert.Matches(@"^(item|pack|model|font|sounds|atlas)\.[a-z-]+$", id));
         Assert.Contains("model.empty-elements", ids);
         Assert.DoesNotContain("pack.json", ids); // container only, its fixes are listed instead
     }
@@ -141,6 +141,37 @@ public class FixupTests : IDisposable
     }
 
     [Fact]
+    public void Sound_name_with_the_namespace_twice_keeps_one()
+    {
+        Write("pack/assets/s/sounds.json", """{"a":{"sounds":["x:x:boom",{"name":"x:ok/y"}]}}""");
+        var ctx = RunJson("sounds.double-namespace");
+        var sounds = Json("pack/assets/s/sounds.json")["a"]!["sounds"]!;
+        Assert.Equal("x:boom", sounds[0]!.GetValue<string>());
+        Assert.Equal("x:ok/y", sounds[1]!["name"]!.GetValue<string>());
+        Assert.Single(ctx.Records);
+    }
+
+    [Fact]
+    public void Atlas_source_without_texture_is_removed()
+    {
+        Png("pack/assets/ok/textures/a.png");
+        Write("pack/assets/minecraft/atlases/blocks.json",
+            """{"sources":[{"type":"single","resource":"gone:b"},{"type":"single","resource":"ok:a"},{"type":"single","resource":"minecraft:c"}]}""");
+        RunJson("atlas.missing-sources");
+        var s = Json("pack/assets/minecraft/atlases/blocks.json")["sources"]!.AsArray();
+        Assert.Equal(new[] { "ok:a", "minecraft:c" }, s.Select(x => x!["resource"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void Bare_texture_name_uses_the_same_file_of_the_model()
+    {
+        Png("pack/assets/minecraft/textures/tree/path.png");
+        Write("pack/assets/ns/models/a.json", """{"textures":{"0":"tree/path","particle":"path"}}""");
+        RunJson("model.missing-textures");
+        Assert.Equal("tree/path", Json("pack/assets/ns/models/a.json")["textures"]!["particle"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void Invalid_parent_is_removed_when_the_model_has_elements()
     {
         Write("pack/assets/ns/models/a.json", """{"parent":"Pixelmonpack","elements":[{"from":[0,0,0],"to":[1,1,1],"faces":{}}]}""");
@@ -242,5 +273,42 @@ public class FixReportTests
         using var tmp = new TempDir();
         var r = Convert.Run(TestPaths.Fixture("itemsadder"), tmp.Path, Convert.Literal());
         Assert.Empty(r.Fixes);
+    }
+}
+
+public class IaGenerateTests
+{
+    [Fact]
+    public void Generate_true_with_model_path_uses_the_texture()
+    {
+        using var input = new TempDir();
+        using var output = new TempDir();
+        var c = Path.Combine(input.Path, "ItemsAdder", "contents", "dq");
+        Directory.CreateDirectory(Path.Combine(c, "configs"));
+        File.WriteAllText(Path.Combine(c, "configs", "dq.yml"),
+            "info:\n  namespace: dq\nitems:\n  badge:\n    resource:\n      material: SUGAR\n      generate: true\n      model_path: legend_badge\n      textures:\n      - legend_badge.png\n");
+        var tex = Path.Combine(c, "resourcepack", "assets", "dq", "textures");
+        Directory.CreateDirectory(tex);
+        File.WriteAllBytes(Path.Combine(tex, "legend_badge.png"), new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+
+        Convert.Run(Path.Combine(input.Path, "ItemsAdder"), output.Path);
+        var yml = File.ReadAllText(Directory.GetFiles(Path.Combine(output.Path, "Nexo", "items"), "dq.yml", SearchOption.AllDirectories).Single());
+        Assert.Contains("texture: dq:legend_badge", yml);
+        Assert.DoesNotContain("model: dq:legend_badge", yml);
+    }
+
+    [Fact]
+    public void Bow_states_follow_the_texture_not_the_item_id()
+    {
+        using var input = new TempDir();
+        using var output = new TempDir();
+        var c = Path.Combine(input.Path, "ItemsAdder", "contents", "dq");
+        Directory.CreateDirectory(Path.Combine(c, "configs"));
+        File.WriteAllText(Path.Combine(c, "configs", "dq.yml"),
+            "info:\n  namespace: dq\nitems:\n  bow1:\n    resource:\n      material: BOW\n      generate: true\n      textures:\n      - bow/cat\n");
+        Convert.Run(Path.Combine(input.Path, "ItemsAdder"), output.Path);
+        var yml = File.ReadAllText(Directory.GetFiles(Path.Combine(output.Path, "Nexo", "items"), "dq.yml", SearchOption.AllDirectories).Single());
+        Assert.Contains("- dq:bow/cat_0", yml);
+        Assert.DoesNotContain("dq:bow1_0", yml);
     }
 }

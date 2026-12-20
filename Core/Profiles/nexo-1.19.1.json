@@ -10,6 +10,8 @@
     "model.empty-elements",
     "model.missing-textures",
     "font.missing-textures",
+    "sounds.double-namespace",
+    "atlas.missing-sources",
     "model.unused-broken"
   ],
   "reference": {
