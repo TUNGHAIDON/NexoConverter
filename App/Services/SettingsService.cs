@@ -9,6 +9,7 @@ public sealed class DefaultOptions
 {
     public bool FixKnownBugs { get; set; } = true;
     public bool SanitizePack { get; set; } = true;
+    public bool PowerOfTwoTextures { get; set; }
     public bool ZipOutput { get; set; }
     public ConflictMode Conflict { get; set; } = ConflictMode.Skip;
     public PlainPackMode PlainPack { get; set; } = PlainPackMode.ItemsAdder;

@@ -12,7 +12,8 @@
     "font.missing-textures",
     "sounds.double-namespace",
     "atlas.missing-sources",
-    "model.unused-broken"
+    "model.unused-broken",
+    "texture.power-of-two"
   ],
   "reference": {
     "paperVersion": "1.21.11",
@@ -39,10 +40,12 @@
         "regex": "Item (?<item>\\S+) does not have an equippable-component set" },
       { "id": "item-equippable-invalid", "severity": "warning", "fixup": "item.armor-equippable", "args": ["item"],
         "regex": "Item (?<item>\\S+) does not have an equippable-component configured properly" },
+      { "id": "texture-bad-resolution", "severity": "warning", "fixup": "texture.power-of-two", "args": ["texture", "w", "h"],
+        "regex": "Texture (?<texture>\\S+?)(\\.png)? has bad resolution-ratio (?<w>\\d+)x(?<h>\\d+)" },
       { "id": "failed-deserialize", "severity": "error", "args": ["what"],
         "regex": "Failed to deserialize (?<what>.+)" },
       { "id": "skip", "severity": "skip",
-        "regex": "Nexo has been configured to use Components for custom-armor|Custom Armor will not work unless|Configured Components\\.equippable\\.model to" }
+        "regex": "Nexo has been configured to use Components for custom-armor|Custom Armor will not work unless|Configured Components\\.equippable\\.model to|Textures not using \\^2 will lower mipmap-level|Recommend converting it to a resolution in \\^2" }
     ]
   }
 }

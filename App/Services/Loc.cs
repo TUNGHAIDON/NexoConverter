@@ -141,6 +141,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Q.FixBugsSub"] = ("Áp dụng hành vi đúng ở những chỗ converter Nexo 1.19.1 bị lỗi", "Apply the intended behaviour where Nexo 1.19.1's converter is buggy"),
         ["Q.Sanitize"] = ("Làm sạch model JSON", "Sanitize model JSON"),
         ["Q.SanitizeSub"] = ("Sửa parent/texture không hợp lệ khiến Nexo bỏ qua model", "Repair invalid parent/texture keys that make Nexo drop models"),
+        ["Q.Pow2"] = ("Đổi texture về cỡ 2ⁿ", "Power-of-two textures"),
+        ["Q.Pow2Sub"] = ("Phóng ảnh item phẳng có cạnh không phải 2, 4, 8, 16… (Nexo báo \"bad resolution-ratio\", item bị mờ) lên cỡ 2ⁿ, giữ nét pixel. Không đụng texture model 3D, font, ảnh động", "Scales flat item textures whose sides are not 2, 4, 8, 16… (Nexo: \"bad resolution-ratio\", blurry items) up to power-of-two sizes, keeping pixels crisp. 3D-model, font and animated textures are left alone"),
         ["Q.Zip"] = ("Tạo Nexo.zip", "Create Nexo.zip"),
         ["Q.ZipSub"] = ("Nén thư mục Nexo đầu ra thành một file zip", "Also pack the output Nexo folder into a zip"),
         ["Q.Conflict"] = ("Khi file đã tồn tại", "When a file already exists"),

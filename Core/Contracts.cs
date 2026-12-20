@@ -139,6 +139,8 @@ public sealed class ConvertOptions
     public bool FixKnownBugs { get; set; } = true;
     /// <summary>Repair model JSON that Nexo's pack reader rejects (e.g. invalid "parent"). Needs FixKnownBugs? No — independent.</summary>
     public bool SanitizePack { get; set; } = true;
+    /// <summary>Resize flat item textures whose sides are not powers of two (Nexo: "bad resolution-ratio"). Off by default: it changes the artwork.</summary>
+    public bool PowerOfTwoTextures { get; set; }
     /// <summary>Also write Nexo.zip next to the output Nexo folder.</summary>
     public bool ZipOutput { get; set; }
     public ConflictMode Conflict { get; set; } = ConflictMode.Skip;

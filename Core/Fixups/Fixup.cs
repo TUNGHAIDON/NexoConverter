@@ -58,6 +58,7 @@ public static class Fixups
         new OverlayNamesFixup(),
         new PackJsonFixup(),
         new UnusedBrokenModelsFixup(),
+        new PowerOfTwoTexturesFixup(),
     };
 
     /// <summary>Every fixup id with its description, including the per-file model/font fixes run by <see cref="PackJsonFixup"/>.</summary>
@@ -81,10 +82,12 @@ public static class Fixups
     /// <summary>Runs the fixups of one group (skipping disabled ids). A failing fixup is logged and the others still run.</summary>
     public static void Run(FixupGroup group, FixupContext ctx)
     {
-        if (!GroupEnabled(group, ctx.Options)) return;
+        bool on = GroupEnabled(group, ctx.Options);
         foreach (var f in All.Where(f => f.Group == group))
         {
             ctx.Ct.ThrowIfCancellationRequested();
+            // its own switch (ConvertOptions.PowerOfTwoTextures): runs even with model cleanup off
+            if (f is PowerOfTwoTexturesFixup ? !ctx.Options.ConvertResourcePack : !on) continue;
             // pack.json is only a container: its model/font fixes are checked one by one
             if (f is not PackJsonFixup && ctx.IsDisabled(f.Id)) continue;
             f.Apply(ctx);

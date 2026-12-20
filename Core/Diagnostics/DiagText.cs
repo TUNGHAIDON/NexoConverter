@@ -44,6 +44,7 @@ public static class DiagText
         ["log.item-no-equippable"] = ("Item {0} chưa có equippable; Nexo đã tự gán khi nạp", "Item {0} has no equippable component; Nexo assigned one while loading"),
         ["log.item-equippable-invalid"] = ("Item {0} chưa có equippable đúng: giáp sẽ không hiện", "Item {0} has no valid equippable component: the armor will not render"),
         ["log.failed-deserialize"] = ("Nexo không đọc được: {0}", "Nexo failed to read: {0}"),
+        ["log.texture-bad-resolution"] = ("Texture {0} cỡ {1}x{2} không phải 2ⁿ: item bị mờ", "Texture {0} is {1}x{2}, not a power of two: blurry item"),
         ["log.generic"] = ("{0}", "{0}"),
 
         // ---- log origins / hints
@@ -52,6 +53,7 @@ public static class DiagText
         ["log.origin.other"] = ("Không do app tạo (bỏ qua)", "Not made by the app (ignored)"),
         ["log.hint.stale"] = ("File không còn trong đầu ra hiện tại: xoá {0} trên server (panel), vì SFTP không xoá được", "No longer in the current output: delete {0} on the server (panel); SFTP cannot delete it"),
         ["log.hint.fixup"] = ("Bật bản sửa {0} rồi chuyển đổi lại", "Enable fix {0} and convert again"),
+        ["log.hint.pow2"] = ("Bật Tiện ích › Tuỳ chọn chuyển đổi › Đổi texture về cỡ 2ⁿ (CLI --pow2-textures) rồi chuyển đổi lại", "Turn on Utilities › Conversion options › Power-of-two textures (CLI --pow2-textures) and convert again"),
         ["log.hint.nexo-auto"] = ("Không cần làm gì: Nexo tự xử lý", "Nothing to do: Nexo handles it"),
     };
 }

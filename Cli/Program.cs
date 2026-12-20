@@ -204,6 +204,7 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
           --literal          reproduce Nexo's converter output exactly (no bug fixes, no sanitize)
           --no-fix           do not fix known Nexo converter bugs
           --no-sanitize      do not repair model JSON
+          --pow2-textures    resize flat item textures to power-of-two sides (Nexo "bad resolution-ratio")
           --skip-fix <id>    leave out one fix (repeatable); nexoconv --list-fixes shows the ids
           --zip              also write Nexo.zip
           --overwrite | --rename   when a file already exists (default: skip)
@@ -268,6 +269,7 @@ for (int i = 2; i < args.Length; i++)
         case "--no-fix": o.FixKnownBugs = false; break;
         case "--literal": o.FixKnownBugs = false; o.SanitizePack = false; break;
         case "--no-sanitize": o.SanitizePack = false; break;
+        case "--pow2-textures": o.PowerOfTwoTextures = true; break;
         case "--skip-fix": o.DisabledFixups.Add(args[++i]); break;
         case "--zip": o.ZipOutput = true; break;
         case "--overwrite": o.Conflict = ConflictMode.Overwrite; break;

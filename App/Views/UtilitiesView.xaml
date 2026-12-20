@@ -119,6 +119,9 @@
                                 <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding SanitizePack}" Margin="0,6">
                                     <StackPanel><TextBlock Text="{s:T Q.Sanitize}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.SanitizeSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
                                 </CheckBox>
+                                <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding PowerOfTwoTextures}" Margin="0,6">
+                                    <StackPanel><TextBlock Text="{s:T Q.Pow2}" FontWeight="SemiBold"/><TextBlock Text="{s:T Q.Pow2Sub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap"/></StackPanel>
+                                </CheckBox>
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="2" Style="{StaticResource OptBox}">

@@ -304,7 +304,8 @@ public static class LogAnalyzer
     private static void Finish(LogEntry e, bool nexoHandles)
     {
         if (nexoHandles) { e.HintKey = "log.hint.nexo-auto"; return; }
-        if (e.Origin == LogOrigin.App && e.FixupId != null) { e.HintKey = "log.hint.fixup"; e.HintArgs.Add(e.FixupId); }
+        if (e.Origin == LogOrigin.App && e.FixupId == "texture.power-of-two") e.HintKey = "log.hint.pow2"; // an option, not a fix to enable
+        else if (e.Origin == LogOrigin.App && e.FixupId != null) { e.HintKey = "log.hint.fixup"; e.HintArgs.Add(e.FixupId); }
     }
 
     /// <summary>"ns:path" → "assets/ns/&lt;folder&gt;/path&lt;ext&gt;" (no namespace = minecraft).</summary>

@@ -88,6 +88,7 @@ nexoconv <input folder|zip> <output folder> [options]
                                   skip a part of the conversion
   --literal                       convert literally: no known-bug fixes, no pack sanitizing
   --no-sanitize                   do not clean the resource pack
+  --pow2-textures                 resize flat item textures to power-of-two sides (Nexo "bad resolution-ratio")
   --zip                           write a .zip instead of a folder
   --overwrite | --rename          what to do with files that already exist in the output
 

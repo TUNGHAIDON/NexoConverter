@@ -35,7 +35,7 @@ public class FixupTests : IDisposable
     {
         var ids = Fixups.Catalog().Select(c => c.Id).ToList();
         Assert.Equal(ids.Count, ids.Distinct().Count());
-        Assert.All(ids, id => Assert.Matches(@"^(item|pack|model|font|sounds|atlas)\.[a-z-]+$", id));
+        Assert.All(ids, id => Assert.Matches(@"^(item|pack|model|font|sounds|atlas|texture)\.[a-z-]+$", id));
         Assert.Contains("model.empty-elements", ids);
         Assert.DoesNotContain("pack.json", ids); // container only, its fixes are listed instead
     }
@@ -310,5 +310,68 @@ public class IaGenerateTests
         var yml = File.ReadAllText(Directory.GetFiles(Path.Combine(output.Path, "Nexo", "items"), "dq.yml", SearchOption.AllDirectories).Single());
         Assert.Contains("- dq:bow/cat_0", yml);
         Assert.DoesNotContain("dq:bow1_0", yml);
+    }
+}
+
+public class PowerOfTwoTextureTests : IDisposable
+{
+    private readonly TempDir _tmp = new();
+    public void Dispose() => _tmp.Dispose();
+
+    private string P(string rel) { var p = Path.Combine(_tmp.Path, rel); Directory.CreateDirectory(Path.GetDirectoryName(p)!); return p; }
+
+    private static Png.Image Checker(int w, int h)
+    {
+        var px = new byte[w * h * 4];
+        for (int i = 0; i < w * h; i++) { px[i * 4] = (byte)(i * 7); px[i * 4 + 1] = (byte)(i % w); px[i * 4 + 2] = 200; px[i * 4 + 3] = (byte)(i % 3 == 0 ? 0 : 255); }
+        return new Png.Image(w, h, px);
+    }
+
+    [Fact]
+    public void Png_round_trips()
+    {
+        var img = Checker(20, 12);
+        var back = Png.Decode(Png.Encode(img))!;
+        Assert.Equal((20, 12), (back.Width, back.Height));
+        Assert.Equal(img.Rgba, back.Rgba);
+    }
+
+    [Theory]
+    [InlineData(20, 128)]
+    [InlineData(48, 256)]
+    [InlineData(100, 256)]
+    [InlineData(300, 512)]
+    public void Target_is_a_power_of_two_at_least_four_times_larger(int side, int target) =>
+        Assert.Equal(target, PowerOfTwoTexturesFixup.Target(side));
+
+    [Fact]
+    public void Only_flat_textures_are_resized_and_only_with_the_option()
+    {
+        var bytes = Png.Encode(Checker(20, 20));
+        foreach (var t in new[] { "flat", "cfg", "uv", "anim", "item/x", "glyph", "gui" })
+            File.WriteAllBytes(P($"pack/assets/ns/textures/{t}.png"), bytes);
+        File.WriteAllText(P("pack/assets/ns/textures/anim.png.mcmeta"), "{}");
+        File.WriteAllText(P("pack/assets/ns/models/m.json"), """{"textures":{"0":"ns:uv"},"elements":[]}""");
+        File.WriteAllText(P("pack/assets/ns/models/f.json"),
+            """{"parent":"minecraft:item/generated","textures":{"layer0":"ns:flat","layer1":"ns:anim","layer2":"ns:item/x","layer3":"ns:glyph"}}""");
+        File.WriteAllText(P("items/a.yml"), "a:\n  Pack:\n    texture: ns:cfg\n");
+        File.WriteAllText(P("glyphs/g.yml"), "g:\n  texture: ns:glyph.png\n");
+        File.WriteAllText(P("pack/assets/ns/font/default.json"), """{"providers":[{"type":"bitmap","file":"ns:glyph.png","chars":["a"]}]}""");
+        FixupContext Ctx(bool on) => new() { Root = _tmp.Path, PackDir = Path.Combine(_tmp.Path, "pack"), Options = new ConvertOptions { PowerOfTwoTextures = on }, Log = new ListLog() };
+
+        new PowerOfTwoTexturesFixup().Apply(Ctx(false));
+        Assert.Equal((20, 20), Png.Size(P("pack/assets/ns/textures/flat.png")));
+
+        var ctx = Ctx(true);
+        new PowerOfTwoTexturesFixup().Apply(ctx);
+        Assert.Equal((128, 128), Png.Size(P("pack/assets/ns/textures/flat.png")));
+        Assert.Equal((128, 128), Png.Size(P("pack/assets/ns/textures/cfg.png")));
+        // 3D model, animated, items atlas, glyph (also used flat), unreferenced GUI image
+        foreach (var t in new[] { "uv", "anim", "item/x", "glyph", "gui" })
+            Assert.Equal((20, 20), Png.Size(P($"pack/assets/ns/textures/{t}.png")));
+        Assert.Equal(2, ctx.Records.Count);
+        // nearest-neighbour: the top-left source pixel fills the top-left 6x6 block
+        var img = Png.Decode(File.ReadAllBytes(P("pack/assets/ns/textures/flat.png")))!;
+        Assert.Equal(img.Rgba.AsSpan(0, 4).ToArray(), img.Rgba.AsSpan((5 * 128 + 5) * 4, 4).ToArray());
     }
 }
