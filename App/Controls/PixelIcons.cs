@@ -328,6 +328,27 @@ public static class PixelIcons
             "................",
         }, P(('b', "#4A2511"), ('B', "#9B4422"), ('g', "#E2BC50"), ('w', "#EFE8D8"))),
 
+        // a steaming cup, for the entries about .jar files
+        ["java"] = new(new[]
+        {
+            "......r.........",
+            ".......r..r.....",
+            "......rr.r......",
+            ".....rr..rr.....",
+            ".....r....r.....",
+            "......r..r......",
+            "................",
+            "..bbbbbbbbbbb...",
+            "..bBBBBBBBBBbbb.",
+            "..bBBBBBBBBBb.b.",
+            "..bBBBBBBBBBb.b.",
+            "..bBBBBBBBBBbbb.",
+            "...bBBBBBBBb....",
+            "....bbbbbbb.....",
+            ".ssssssssssssss.",
+            "...ssssssssss...",
+        }, P(('r', "#E76F00"), ('b', "#2F5F85"), ('B', "#5382A1"), ('s', "#8FB4CC"))),
+
         ["chest"] = new(new[]
         {
             "................",
@@ -356,4 +377,11 @@ public static class UtilityIcons
     public static ImageSource? Bundle => PixelIcons.Pick("bundle");
     public static ImageSource? Link => PixelIcons.Pick("disc");
     public static ImageSource? Glyph => PixelIcons.Pick("glyph");
+    public static ImageSource? Settings => PixelIcons.Pick("settings");
+    public static ImageSource? Crafting => PixelIcons.Pick("crafting");
+    public static ImageSource? Chest => PixelIcons.Pick("chest");
+    public static ImageSource? Note => PixelIcons.Pick("note");
+    public static ImageSource? Block => PixelIcons.Pick("block");
+    public static ImageSource? Book => PixelIcons.Pick("book");
+    public static ImageSource? Java => PixelIcons.Pick("java");
 }

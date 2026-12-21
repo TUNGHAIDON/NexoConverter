@@ -150,7 +150,7 @@ public sealed class OptionsViewModel : ObservableObject
     }
 
     // ------------------------------------------------------------------ fixes, cleanup and output
-    private bool _fix, _sanitize, _pow2, _zip; private ConflictMode _conflict; private PlainPackMode _plainPack; private LoosePackMode _loosePack;
+    private bool _fix, _sanitize, _pow2, _zip; private ConflictMode _conflict; private PlainPackMode _plainPack; private SoundFormat _sounds; private LoosePackMode _loosePack;
     // remembered for the next start (the Settings page no longer has its own copy of these options)
     public bool FixKnownBugs { get => _fix; set { if (Set(ref _fix, value)) SaveDefaults(); } }
     public bool SanitizePack { get => _sanitize; set { if (Set(ref _sanitize, value)) SaveDefaults(); } }
@@ -158,6 +158,7 @@ public sealed class OptionsViewModel : ObservableObject
     public bool ZipOutput { get => _zip; set { if (Set(ref _zip, value)) SaveDefaults(); } }
     public ConflictMode Conflict { get => _conflict; set { if (Set(ref _conflict, value)) SaveDefaults(); } }
     public PlainPackMode PlainPack { get => _plainPack; set { if (Set(ref _plainPack, value)) SaveDefaults(); } }
+    public SoundFormat SoundFormat { get => _sounds; set { if (Set(ref _sounds, value)) SaveDefaults(); } }
     public LoosePackMode LoosePack
     {
         get => _loosePack;
@@ -168,7 +169,7 @@ public sealed class OptionsViewModel : ObservableObject
     {
         if (_loadingDefaults) return;
         var d = SettingsService.Current.Defaults;
-        d.FixKnownBugs = _fix; d.SanitizePack = _sanitize; d.PowerOfTwoTextures = _pow2; d.ZipOutput = _zip; d.Conflict = _conflict; d.PlainPack = _plainPack; d.LoosePack = _loosePack;
+        d.FixKnownBugs = _fix; d.SanitizePack = _sanitize; d.PowerOfTwoTextures = _pow2; d.ZipOutput = _zip; d.Conflict = _conflict; d.PlainPack = _plainPack; d.SoundFormat = _sounds; d.LoosePack = _loosePack;
         SettingsService.Save();
     }
     private bool _optionsOpen;
@@ -192,14 +193,14 @@ public sealed class OptionsViewModel : ObservableObject
     {
         var d = SettingsService.Current.Defaults;
         _loadingDefaults = true;
-        FixKnownBugs = d.FixKnownBugs; SanitizePack = d.SanitizePack; PowerOfTwoTextures = d.PowerOfTwoTextures; ZipOutput = d.ZipOutput; Conflict = d.Conflict; PlainPack = d.PlainPack; LoosePack = d.LoosePack;
+        FixKnownBugs = d.FixKnownBugs; SanitizePack = d.SanitizePack; PowerOfTwoTextures = d.PowerOfTwoTextures; ZipOutput = d.ZipOutput; Conflict = d.Conflict; PlainPack = d.PlainPack; SoundFormat = d.SoundFormat; LoosePack = d.LoosePack;
         _loadingDefaults = false;
     }
 
     /// <summary>Factory defaults: fixes and cleanup on, no zip, skip existing files, loose folders left out, every content feature on.</summary>
     public void RestoreDefaults()
     {
-        FixKnownBugs = true; SanitizePack = true; PowerOfTwoTextures = true; ZipOutput = false; Conflict = ConflictMode.Skip; PlainPack = PlainPackMode.ItemsAdder; LoosePack = LoosePackMode.Off;
+        FixKnownBugs = true; SanitizePack = true; PowerOfTwoTextures = true; ZipOutput = false; Conflict = ConflictMode.Skip; PlainPack = PlainPackMode.ItemsAdder; SoundFormat = SoundFormat.ItemsAdder; LoosePack = LoosePackMode.Off;
         SetAllFeatures(true);
     }
 
@@ -213,6 +214,7 @@ public sealed class OptionsViewModel : ObservableObject
             ZipOutput = ZipOutput,
             Conflict = Conflict,
             PlainPackMode = PlainPack,
+            SoundFormat = SoundFormat,
             LoosePackMode = LoosePack,
             // only the fixups the target Nexo version's profile lists
             Profile = NexoProfile.Active,

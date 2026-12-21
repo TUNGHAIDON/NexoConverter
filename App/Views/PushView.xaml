@@ -1,7 +1,8 @@
 <UserControl x:Class="NexoConverter.App.Views.PushView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:s="clr-namespace:NexoConverter.App.Services">
+             xmlns:s="clr-namespace:NexoConverter.App.Services"
+             xmlns:c="clr-namespace:NexoConverter.App.Controls">
     <Grid Margin="10,22,22,16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -16,7 +17,7 @@
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="{s:T P.Title}" FontFamily="{StaticResource F.Display}" FontSize="24" FontWeight="Bold"/>
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="{s:T P.Title}" FontFamily="{StaticResource F.Display}" FontSize="24" FontWeight="Bold"/><c:InfoMark Key="Push"/></StackPanel>
                         <TextBlock Text="{s:T P.Sub}" FontSize="13" Foreground="{DynamicResource B.Text2}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="16,0,0,0">
@@ -102,8 +103,8 @@
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal">
                 <CheckBox Style="{StaticResource Check.Round}" Content="{s:T Q.SelectAll}" IsChecked="{Binding AllChecked}" Margin="8,0,16,0"/>
-                <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding MergeConverterYml}" ToolTip="{s:T P.MergeSub}">
-                    <TextBlock Text="{s:T P.Merge}" FontWeight="SemiBold"/>
+                <CheckBox Style="{StaticResource Toggle.Switch}" IsChecked="{Binding MergeConverterYml}">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="{s:T P.Merge}" FontWeight="SemiBold"/><c:InfoMark Key="Merge"/></StackPanel>
                 </CheckBox>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">

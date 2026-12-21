@@ -215,7 +215,19 @@ public partial class App : Application
                 await Shot("05d-log-ignored-open");
                 report.AppendLine($"log: app={vm.Check.Log.AppCount} stale={vm.Check.Log.StaleCount} ignored={vm.Check.Log.IgnoredCount}");
             }
+            vm.Check.Tab = "client";
+            await Shot("05e-check-client");
             vm.Check.Tab = "folder";
+            vm.Check.FixListCommand.Execute(null);
+            await Shot("05f-fix-list");
+            vm.Check.FixListCommand.Execute(null);
+            // smallest window: the result list must stay readable
+            (w.Width, w.Height) = (900, 600);
+            await Shot("05g-check-small");
+            (w.Width, w.Height) = (1100, 720);
+            vm.Navigate("clean");
+            while (vm.Clean.IsBusy) await Settle();
+            await Shot("33-clean");
             vm.Navigate("push");
             await vm.Push.LoadSitesAsync();
             await Shot("06-push");
@@ -240,6 +252,9 @@ public partial class App : Application
             vm.Updates.FakeAvailable("1.3.0");
             vm.Navigate("quick");
             await Shot("12-update-card");
+            (w.Width, w.Height) = (900, 600);
+            await Shot("12b-update-card-small");
+            (w.Width, w.Height) = (1100, 720);
             vm.IsDonateOpen = true;
             await Shot("13-donate");
             vm.Donate.Options[3].IsSelected = true;

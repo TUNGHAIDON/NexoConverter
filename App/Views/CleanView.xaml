@@ -1,0 +1,53 @@
+<UserControl x:Class="NexoConverter.App.Views.CleanView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:NexoConverter.App.Services"
+             xmlns:c="clr-namespace:NexoConverter.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="10,22,22,24">
+            <DockPanel Margin="4,4,0,18">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource Btn.Secondary}" Command="{Binding RefreshCommand}" Margin="0,0,10,0" ToolTip="{s:T Cl.Refresh}">
+                        <TextBlock Text="&#xE72C;" FontFamily="{StaticResource F.Icons}" FontSize="14"/>
+                    </Button>
+                    <Button Style="{StaticResource Btn.Primary}" Command="{Binding CleanCommand}">
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{s:T Cl.Clean}" Margin="9,0,0,1"/></StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{s:T Nav.Clean}" Style="{StaticResource T.Title}" FontSize="26" FontWeight="Bold"/>
+                        <c:InfoMark Key="Clean"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding TotalText}" Foreground="{DynamicResource B.Text2}" Margin="0,3,0,0"/>
+                </StackPanel>
+            </DockPanel>
+            <ProgressBar Style="{StaticResource Progress.Thin}" IsIndeterminate="True" Height="3" Margin="0,0,0,12" Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
+            <Border Style="{StaticResource Card}" Padding="24,32" Visibility="{Binding IsEmpty, Converter={StaticResource Vis}}">
+                <TextBlock Text="{s:T Cl.Empty}" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center"/>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{DynamicResource B.Card}" CornerRadius="14" Padding="18,12" Margin="0,0,0,10">
+                            <DockPanel>
+                                <CheckBox DockPanel.Dock="Left" Style="{StaticResource Check.Round}" IsChecked="{Binding IsChecked}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}"/>
+                                <Image DockPanel.Dock="Left" Source="{Binding Image}" Width="24" Height="24" Margin="8,0,14,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" Content="&#xE838;" Width="30" Height="30" FontSize="13" ToolTip="{s:T Q.OpenFolder}" VerticalAlignment="Center"
+                                        Visibility="{Binding Path, Converter={StaticResource Vis}}"
+                                        Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" Margin="12,0,8,0" Foreground="{DynamicResource B.AccentText}"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14"/>
+                                    <TextBlock Text="{Binding Sub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{Binding Path}" Style="{StaticResource T.Caption}" FontFamily="{StaticResource F.Mono}" FontSize="11.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"
+                                               Visibility="{Binding Path, Converter={StaticResource Vis}}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

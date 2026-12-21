@@ -16,7 +16,6 @@ public sealed class SettingsViewModel : ObservableObject
     public SettingsViewModel(MainViewModel main)
     {
         _main = main;
-        ClearHistoryCommand = new RelayCommand(() => { _main.History.Clear(); AppServices.Notify(Loc.T("S.HistoryCleared")); });
         OpenSettingsFolderCommand = new RelayCommand(() => AppServices.OpenFolder(File.Exists(SettingsService.FilePath) ? SettingsService.FilePath : SettingsService.Dir));
         BrowseJarCommand = new RelayCommand(async () =>
         {
@@ -141,7 +140,6 @@ public sealed class SettingsViewModel : ObservableObject
     public ICommand ShowLicenseCommand => _main.ShowLicenseCommand;
     public ICommand ShowNoticesCommand => _main.ShowNoticesCommand;
 
-    public ICommand ClearHistoryCommand { get; }
     public ICommand OpenSettingsFolderCommand { get; }
 
     private void Save([System.Runtime.CompilerServices.CallerMemberName] string? n = null) { SettingsService.Save(); OnPropertyChanged(n); }

@@ -7,7 +7,7 @@ using NexoConverter.Oraxen;
 //   converts every ItemsAdder/Oraxen root with the app (--literal) and with Nexo's own converter on a local
 //   test server, then compares the outputs. Exit 0 = no real differences, 4 = differences.
 // an option that takes a value must not be the last argument (args[++i] would crash)
-string[] valueOptions = { "--jar", "--server-jar", "--work", "--nexo", "--site", "--nixscp", "--remote", "--save", "--mode", "--loose", "--plain-pack", "--skip-fix", "--prefer", "--lang" };
+string[] valueOptions = { "--jar", "--server-jar", "--work", "--nexo", "--site", "--nixscp", "--remote", "--save", "--mode", "--loose", "--plain-pack", "--sounds", "--skip-fix", "--prefer", "--lang" };
 if (args.Length > 0 && valueOptions.Contains(args[^1])) { Console.Error.WriteLine("Missing value for " + args[^1]); return 2; }
 
 if (args.Length >= 1 && args[0] == "--reference")
@@ -240,6 +240,7 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
           --no-music-discs   custom music discs (jukebox_playable items and sounds.yml entries)
           --no-dialogs       dialogs (dialogs/)
           --no-recipes       recipes (recipes/)
+          --sounds ia|nexo   custom sounds: keep sounds.json (default) or write Nexo's sounds.yml + pack/assets/<ns>/sounds
           --plain-pack ia|nexo|external   plain resource packs: as an ItemsAdder namespace (default), Nexo items or a third-party pack
           --loose off|nexo|ia        folders of loose model .json + .png (no assets/): leave out (default) or build a pack
                                      in the Nexo layout or as an ItemsAdder namespace
@@ -308,6 +309,10 @@ for (int i = 2; i < args.Length; i++)
             LoosePackMode? lm = args[++i].ToLowerInvariant() switch { "off" => LoosePackMode.Off, "nexo" => LoosePackMode.Nexo, "ia" or "itemsadder" => LoosePackMode.ItemsAdder, _ => null };
             if (lm == null) { Console.Error.WriteLine("--loose: off, nexo or ia"); return 2; }
             o.LoosePackMode = lm.Value; break;
+        case "--sounds":
+            SoundFormat? sf = args[++i].ToLowerInvariant() switch { "ia" or "itemsadder" => SoundFormat.ItemsAdder, "nexo" => SoundFormat.Nexo, _ => null };
+            if (sf == null) { Console.Error.WriteLine("--sounds: ia or nexo"); return 2; }
+            o.SoundFormat = sf.Value; break;
         case "--plain-pack":
             PlainPackMode? pm = args[++i].ToLowerInvariant() switch { "ia" or "itemsadder" => PlainPackMode.ItemsAdder, "nexo" => PlainPackMode.Nexo, "external" or "third-party" => PlainPackMode.External, _ => null };
             if (pm == null) { Console.Error.WriteLine("--plain-pack: ia, nexo or external"); return 2; }

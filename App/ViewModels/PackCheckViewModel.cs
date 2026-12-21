@@ -25,9 +25,14 @@ public sealed class IssueRow
     public string Glyph => Issue.Severity switch { IssueSeverity.Error => "", IssueSeverity.Warning => "", _ => "" };
 }
 
+/// <summary>One line of the "what the app can fix" list.</summary>
+public sealed record FixInfo(string Text, string Where);
+
 public sealed class PackCheckViewModel : ObservableObject
 {
-    private ValidationReport? _report;
+    // the folder tab and the "server's Minecraft" tab each keep their own result
+    private ValidationReport? _folderReport, _clientReport;
+    private ValidationReport? _report => IsClient ? _clientReport : _folderReport;
     private CancellationTokenSource? _cts;
     public BulkObservableCollection<object> Rows { get; } = new();
 
@@ -40,7 +45,7 @@ public sealed class PackCheckViewModel : ObservableObject
         ValidateCommand = new AsyncCommand(ValidateAsync, () => !IsBusy && Directory.Exists(Folder));
         FixCommand = new AsyncCommand(p => FixAsync(p as IssueRow), _ => !IsBusy);
         FixAllCommand = new AsyncCommand(() => FixAsync(null), () => !IsBusy && FixableCount > 0);
-        ShowFixableCommand = new RelayCommand(() => Filter = "fixable", () => FixableCount > 0);
+        FixListCommand = new RelayCommand(() => IsFixListOpen = !IsFixListOpen);
         OpenFileCommand = new RelayCommand(p => { if (p is IssueRow r) AppServices.OpenFile(r.Issue.FilePath); });
         RevealCommand = new RelayCommand(p => { if (p is IssueRow r) AppServices.OpenFolder(r.Issue.FilePath); });
         OpenFolderCommand = new RelayCommand(() => AppServices.OpenFolder(Folder));
@@ -100,7 +105,7 @@ public sealed class PackCheckViewModel : ObservableObject
         try
         {
             var jar = await MinecraftClientJar.EnsureAsync(serverJar, ClientJarCache, new ListLog(), CancellationToken.None);
-            _report = await Task.Run(() => ClientPackCheck.Check(zip, jar));
+            _clientReport = await Task.Run(() => ClientPackCheck.Check(zip, jar));
             _checkedJar = MinecraftClientJar.Version(jar);
         }
         catch (Exception e) { AppServices.Notify(e.Message); return; }
@@ -120,12 +125,29 @@ public sealed class PackCheckViewModel : ObservableObject
     public ServerLogViewModel Log { get; }
 
     private string _tab = "folder";
-    /// <summary>"folder" | "log".</summary>
+    /// <summary>"folder" | "client" | "log".</summary>
     public string Tab
     {
         get => _tab;
-        set { if (Set(ref _tab, value) && value == "log" && Log.Sites.Count == 0 && File.Exists(Log.NixPath)) _ = Log.LoadSitesAsync(); }
+        set
+        {
+            if (!Set(ref _tab, value)) return;
+            IsFixListOpen = false;
+            Rebuild();
+            RaiseAll();
+            if (value == "log" && Log.Sites.Count == 0 && File.Exists(Log.NixPath)) _ = Log.LoadSitesAsync();
+        }
     }
+    public bool IsClient => _tab == "client";
+    public bool IsLog => _tab == "log";
+
+    private bool _fixList;
+    public bool IsFixListOpen { get => _fixList; set { if (Set(ref _fixList, value)) OnPropertyChanged(nameof(ShowResults)); } }
+    public bool ShowResults => !IsLog && !IsFixListOpen;
+    /// <summary>Every repair the app knows, readable before anything was scanned or converted.</summary>
+    public IReadOnlyList<FixInfo> FixList => Fixups.Catalog()
+        .Select(f => (Auto: PackSanitizer.AutoFixIds.Contains(f.Id), f.Id)).OrderByDescending(f => f.Auto)
+        .Select(f => new FixInfo(DiagText.Get(Loc.I.Language, "fix." + f.Id), Loc.T(f.Auto ? "C.FixWhereAuto" : "C.FixWhereConvert"))).ToList();
 
     private string _filter = "all";
     public string Filter { get => _filter; set { if (Set(ref _filter, value)) Rebuild(); } }
@@ -136,8 +158,8 @@ public sealed class PackCheckViewModel : ObservableObject
     public int InfoCount => _report?.Issues.Count(i => i.Severity == IssueSeverity.Info) ?? 0;
     public int ProblemCount => ErrorCount + WarningCount;
     public int FixableCount => _report?.Issues.Count(i => i.Fixable) ?? 0;
-    public string SummaryText => _report == null ? Loc.T("C.NotRun")
-        : _checkedJar != null ? Loc.F("C.ClientSummary", _report.ModelsChecked, _report.ItemConfigsChecked, _checkedJar)
+    public string SummaryText => _report == null ? Loc.T(IsClient ? "C.ClientNotRun" : "C.NotRun")
+        : IsClient ? Loc.F("C.ClientSummary", _report.ModelsChecked, _report.ItemConfigsChecked, _checkedJar)
         : Loc.F("C.Summary", _report.ModelsChecked, _report.ItemConfigsChecked, _report.PackCount);
     public bool IsClean => _report != null && _report.Issues.Count == 0;
 
@@ -145,7 +167,7 @@ public sealed class PackCheckViewModel : ObservableObject
     public ICommand ValidateCommand { get; }
     public ICommand FixCommand { get; }
     public ICommand FixAllCommand { get; }
-    public ICommand ShowFixableCommand { get; }
+    public ICommand FixListCommand { get; }
     public ICommand OpenFileCommand { get; }
     public ICommand RevealCommand { get; }
     public ICommand OpenFolderCommand { get; }
@@ -166,8 +188,7 @@ public sealed class PackCheckViewModel : ObservableObject
         try
         {
             var folder = Folder;
-            _report = await Task.Run(() => PackValidator.Validate(folder, cts.Token), cts.Token);
-            _checkedJar = null;
+            _folderReport = await Task.Run(() => PackValidator.Validate(folder, cts.Token), cts.Token);
         }
         finally { IsBusy = false; }
         Rebuild();
@@ -203,9 +224,8 @@ public sealed class PackCheckViewModel : ObservableObject
         var list = new List<object>();
         foreach (var sev in new[] { IssueSeverity.Error, IssueSeverity.Warning, IssueSeverity.Info })
         {
-            bool fixable = Filter == "fixable";
-            if (Filter != "all" && !fixable && !Filter.Equals(sev.ToString(), StringComparison.OrdinalIgnoreCase)) continue;
-            var items = _report.Issues.Where(i => i.Severity == sev && (!fixable || i.Fixable)).ToList();
+            if (Filter != "all" && !Filter.Equals(sev.ToString(), StringComparison.OrdinalIgnoreCase)) continue;
+            var items = _report.Issues.Where(i => i.Severity == sev).ToList();
             if (items.Count == 0) continue;
             list.Add(new IssueHeaderRow
             {

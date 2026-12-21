@@ -42,6 +42,26 @@ public static class DiagText
         ["item.texture-missing"] = ("{0}: {1} \"{2}\" → không tìm thấy texture", "{0}: {1} \"{2}\" → texture not found"),
         ["model.unreferenced"] = ("Model \"{0}\" không được item hay model nào dùng", "model \"{0}\" is not referenced by any item or model"),
 
+        // ---- fixups (Fixups.Catalog), for the "what the app can fix" list
+        ["fix.item.duplicate-ids"] = ("Hai item trùng id, hoặc trùng id item mặc định của Nexo: đổi tên item sau để Nexo nạp đủ", "Two items with the same id, or an id of Nexo's default items: the later one is renamed so Nexo loads both"),
+        ["fix.item.state-models"] = ("Cung, nỏ, cần câu tím đen khi kéo/lên dây/quăng: tạo model cho từng trạng thái", "Bows, crossbows, fishing rods purple/black while pulled, charged or cast: writes a model for each state"),
+        ["fix.item.armor-equippable"] = ("Giáp không hiện khi mặc: thêm equippable (vị trí mặc + bộ texture)", "Armor invisible when worn: adds the equippable component (slot + texture set)"),
+        ["fix.item.cmd-component"] = ("Item vanilla (kiếm, giấy, khiên…) bị tím đen hoặc lật ngược: chuyển số custom_model_data sang Components, không cần thư mục minecraft/items", "Vanilla items (swords, paper, shields…) purple/black or upside down: moves custom_model_data to Components, no minecraft/items folder needed"),
+        ["fix.item.vanilla-definitions"] = ("Gói bên thứ ba có override trên item vanilla: thêm định nghĩa item gốc vào chính gói đó để item vanilla không tím đen", "Third-party packs overriding vanilla items: adds the original item definition inside that pack so vanilla items are not purple/black"),
+        ["fix.pack.overlay-names"] = ("Tên thư mục overlay có ký tự lạ làm Nexo bỏ cả pack.mcmeta: đổi tên hợp lệ", "Overlay folder names with odd characters make Nexo reject pack.mcmeta: renamed"),
+        ["fix.model.invalid-parent"] = ("Model có parent sai hoặc không tồn tại: bỏ parent để Nexo đọc được", "Models with an invalid or missing parent: parent removed so Nexo can read them"),
+        ["fix.model.empty-elements"] = ("Model có khối rỗng (thiếu from/to/faces) làm Nexo không đọc được: xoá khối rỗng", "Models with empty elements (no from/to/faces) Nexo cannot read: the empty ones are removed"),
+        ["fix.model.missing-textures"] = ("Model trỏ sai texture (thiếu namespace, gõ thiếu tên): trỏ lại đúng file có trong pack", "Models pointing at the wrong texture (missing namespace, cut-off name): pointed at the file in the pack"),
+        ["fix.model.vanilla-overrides"] = ("Pack ItemsAdder ghi đè model item vanilla (potion, paper…): bỏ phần ghi đè để item vanilla bình thường", "ItemsAdder packs overriding vanilla item models (potion, paper…): overrides removed so vanilla items stay normal"),
+        ["fix.model.override-refs"] = ("Override custom_model_data trỏ tới model không có: sửa namespace hoặc bỏ mục hỏng", "custom_model_data overrides pointing at missing models: namespace fixed or the broken entry removed"),
+        ["fix.font.missing-textures"] = ("Glyph/font trỏ sai ảnh: trỏ lại đúng file có trong pack", "Glyphs/fonts pointing at the wrong image: pointed at the file in the pack"),
+        ["fix.sounds.double-namespace"] = ("Tên âm thanh lặp namespace (a:a:b) làm Nexo bỏ cả sounds.json: sửa lại tên", "Sound names with the namespace twice (a:a:b) make Nexo drop sounds.json: names fixed"),
+        ["fix.atlas.missing-sources"] = ("Atlas liệt kê texture không tồn tại: bỏ các dòng đó", "Atlases listing textures that do not exist: those lines are removed"),
+        ["fix.model.unused-broken"] = ("Model hỏng mà không item nào dùng: bỏ ra để log Nexo sạch", "Broken models no item uses: left out so Nexo's log is clean"),
+        ["fix.font.glyph-nexo-chars"] = ("Glyph trùng ký tự với glyph của Nexo (hỏng menu Nexo): đổi sang ký tự khác và báo lại", "Glyphs using a character of Nexo's own glyphs (breaks Nexo menus): given another character, and reported"),
+        ["fix.font.vanilla-glyphs"] = ("Glyph dùng ảnh Minecraft đã bị xoá làm hỏng mọi emoji: tách ra font riêng", "Glyphs using images Minecraft removed break every emoji: moved to their own font"),
+        ["fix.texture.power-of-two"] = ("Texture item cỡ lẻ (vd. 20x20) bị mờ: phóng lên cỡ 2ⁿ, giữ nét pixel", "Item textures of odd sizes (e.g. 20x20) look blurry: scaled to a power of two, pixels stay crisp"),
+
         // ---- server log patterns (ids from the Nexo profile's logPatterns)
         ["log.model-missing-texture"] = ("Model {0} dùng texture {1} nhưng texture không có trong pack", "Model {0} uses texture {1}, which is not in the pack"),
         ["log.atlas-missing-texture"] = ("Atlas {0} dùng texture {1} không có trong pack (thường do Nexo/vanilla)", "Atlas {0} uses texture {1}, which is not in the pack (usually Nexo/vanilla)"),

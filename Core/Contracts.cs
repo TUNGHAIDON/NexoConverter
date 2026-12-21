@@ -52,6 +52,15 @@ public enum PlainPackMode
     Nexo,
 }
 
+/// <summary>Where the custom sounds of converted packs end up.</summary>
+public enum SoundFormat
+{
+    /// <summary>sounds.json and .ogg files stay in the pack folder they came with.</summary>
+    ItemsAdder,
+    /// <summary>Nexo's sounds.yml + pack/assets/&lt;ns&gt;/sounds (see <see cref="SoundsConverter"/>).</summary>
+    Nexo,
+}
+
 /// <summary>User-selectable options (Nexo's converter.yml flags plus app extras).</summary>
 public sealed class ConvertOptions
 {
@@ -73,6 +82,8 @@ public sealed class ConvertOptions
     public bool ConvertPlayerArmor { get; set; } = true;
     /// <summary>sounds.yml + sound files / sounds.json in the pack.</summary>
     public bool ConvertSounds { get; set; } = true;
+    /// <summary>How sounds are written.</summary>
+    public SoundFormat SoundFormat { get; set; } = SoundFormat.ItemsAdder;
     /// <summary>paintings.yml, painting_variant items, textures/painting.</summary>
     public bool ConvertPaintings { get; set; } = true;
     /// <summary>jukebox_playable items (music discs) and the jukebox_playable part of sounds.yml.</summary>

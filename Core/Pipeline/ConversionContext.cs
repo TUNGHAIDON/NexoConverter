@@ -44,6 +44,8 @@ public sealed class ConversionContext
 
     /// <summary>Staging-relative path (forward slashes) → index in <see cref="Roots"/> of the root whose converter wrote it first.</summary>
     public Dictionary<string, int> StagedBy { get; } = new(StringComparer.Ordinal);
+    /// <summary>Paths this run no longer writes because the content moved (sounds): an earlier run's copy is removed.</summary>
+    public HashSet<string> Replaced { get; } = new(StringComparer.Ordinal);
     /// <summary>Resource pack names already used in this run (duplicates get _2, _3 ...).</summary>
     public HashSet<string> UsedPackNames { get; } = new(StringComparer.OrdinalIgnoreCase);
 }

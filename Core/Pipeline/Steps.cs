@@ -123,6 +123,21 @@ public sealed class SanitizeStep : FixupGroupStep
     protected override FixupGroup Group => FixupGroup.Pack;
 }
 
+/// <summary>Turns sounds.json into Nexo's sounds.yml when <see cref="ConvertOptions.SoundFormat"/> asks for it.</summary>
+public sealed class SoundsStep : IPipelineStep
+{
+    public string Id => "sounds";
+    public void Run(ConversionContext ctx)
+    {
+        if (ctx.Options.SoundFormat != SoundFormat.Nexo || !ctx.Options.ConvertSounds || !ctx.Options.ConvertResourcePack) return;
+        foreach (var (from, to) in SoundsConverter.Run(ctx.Staging, ctx.Counting))
+        {
+            ctx.Replaced.Add(from);
+            if (to != null && ctx.StagedBy.TryGetValue(from, out var root)) ctx.StagedBy.TryAdd(to, root);
+        }
+    }
+}
+
 /// <summary>Merges staging into the output Nexo folder following <see cref="ConvertOptions.Conflict"/>.</summary>
 public sealed class MergeStep : IPipelineStep
 {
@@ -136,6 +151,9 @@ public sealed class MergeStep : IPipelineStep
         Directory.CreateDirectory(nexo);
         // a merged converter.yml is still part of this run's output (the push page must upload/merge it)
         if (MergeConverterYml(staging, nexo, log)) Produced(result, "converter.yml", "converter.yml");
+        if (ctx.Options.Conflict != ConflictMode.Overwrite && MergeSoundsYml(staging, nexo, log)) Produced(result, "sounds.yml", "sounds.yml");
+        var manifest = OutputManifest.Load(nexo);
+        int updated = 0;
         foreach (var f in FileUtil.WalkFiles(staging))
         {
             var rel = FileUtil.Rel(staging, f);
@@ -172,6 +190,22 @@ public sealed class MergeStep : IPipelineStep
                 }
                 if (ctx.Options.Conflict == ConflictMode.Skip)
                 {
+                    if (FileUtil.SameContent(f, target))
+                    {
+                        Skipped(result, rel);
+                        continue;
+                    }
+                    // the app's own file from an earlier run on the same source, not edited since: bring it up to date,
+                    // or the output would keep what an older app version got wrong
+                    if (manifest != null && manifest.Files.TryGetValue(rel, out var own)
+                        && own.SourcePath == OutputManifest.SourceOf(ctx, rel).Path && OutputManifest.IsUnchanged(nexo, own))
+                    {
+                        File.Copy(f, target, true);
+                        result.FilesOverwritten++;
+                        updated++;
+                        Produced(result, rel, rel);
+                        continue;
+                    }
                     Skipped(result, rel);
                     log.Warn($"Skipping copying of <gold>{rel}</gold> as it already exists...");
                     continue;
@@ -181,6 +215,26 @@ public sealed class MergeStep : IPipelineStep
             File.Copy(f, target, true);
             Produced(result, rel, rel);
         }
+        if (manifest != null && Fixups.GroupEnabled(FixupGroup.Items, ctx.Options) && !ctx.Options.DisabledFixups.Contains("item.cmd-component"))
+            foreach (var rel in CmdComponentFixup.UpdateOld(nexo, manifest, result.ProducedFiles.ToHashSet(StringComparer.Ordinal)))
+            {
+                updated++;
+                result.FilesOverwritten++;
+                result.FilesWritten++;
+                result.ProducedFiles.Add(rel);
+            }
+        if (updated > 0) log.Info($"Updated {updated} file(s) that an earlier run wrote and nobody edited");
+        if (manifest == null) return;
+        var produced = result.ProducedFiles.ToHashSet(StringComparer.Ordinal);
+        var gone = VanillaItemDefinitionsFixup.RemoveOld(nexo, manifest, produced);
+        foreach (var rel in ctx.Replaced)
+            if (!produced.Contains(rel) && manifest.Files.TryGetValue(rel, out var e) && OutputManifest.IsUnchanged(nexo, e))
+            {
+                OutputManifest.DeleteFile(nexo, rel);
+                gone.Add(rel);
+            }
+        if (gone.Count > 0)
+            log.Warn($"Removed {gone.Count} file(s) of an earlier run that are no longer needed; delete them on the server too: {string.Join(", ", gone.Take(60))}{(gone.Count > 60 ? " ..." : "")}");
     }
 
     private static void Produced(RunResult r, string rel, string stagedRel)
@@ -194,6 +248,25 @@ public sealed class MergeStep : IPipelineStep
     {
         r.FilesSkipped++;
         r.SkippedFiles.Add(rel);
+    }
+
+    /// <summary>Nexo reads one sounds.yml: sounds of other packs already in the output stay, new ids are added.</summary>
+    private static bool MergeSoundsYml(string staging, string nexo, ILog log)
+    {
+        string src = Path.Combine(staging, "sounds.yml"), dst = Path.Combine(nexo, "sounds.yml");
+        if (!File.Exists(src) || !File.Exists(dst)) return false;
+        try
+        {
+            var (text, added) = SoundsConverter.Merge(FileUtil.ReadText(dst), src);
+            if (added > 0)
+            {
+                File.WriteAllText(dst, text, FileUtil.Utf8NoBom);
+                log.Info($"Added {added} sound(s) to the existing sounds.yml");
+            }
+        }
+        catch (Exception e) { log.Error("Failed to merge sounds.yml", e); }
+        File.Delete(src);
+        return true;
     }
 
     /// <summary>converter.yml is merged at YAML level so changedItemIds are never lost to the Skip policy.</summary>

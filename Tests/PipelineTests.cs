@@ -10,7 +10,7 @@ public class PipelineTests
     public void Default_pipeline_has_the_planned_order()
     {
         var ids = ConversionPipeline.Default().Steps.Select(s => s.Id);
-        Assert.Equal(new[] { "prepare", "convert", "filter", "fixups", "sanitize", "merge", "manifest", "zip" }, ids);
+        Assert.Equal(new[] { "prepare", "convert", "filter", "fixups", "sanitize", "sounds", "merge", "manifest", "zip" }, ids);
     }
 
     [Fact]

@@ -56,7 +56,7 @@ public static class Fixups
         new DuplicateItemIdsFixup(),
         new StateTextureModelsFixup(),
         new ArmorEquippableFixup(),
-        new ShieldNoCmdFixup(),
+        new CmdComponentFixup(),
         new VanillaItemDefinitionsFixup(),
         new OverlayNamesFixup(),
         new PackJsonFixup(),

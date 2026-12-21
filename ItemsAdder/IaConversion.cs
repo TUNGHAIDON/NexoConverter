@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using NexoConverter.Core;
 using static NexoConverter.ItemsAdder.IaUtil;
@@ -88,6 +89,7 @@ internal sealed class IaConversion
             try
             {
                 ConvertResourcePack(nexoIaPack);
+                if (_fix && _opt.ConvertSounds) WriteSoundsJson(configFiles, Path.Combine(nexoIaPack, "assets"));
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception e)
@@ -899,6 +901,44 @@ internal sealed class IaConversion
     // =====================================================================================================
     // 3. resource pack
     // =====================================================================================================
+
+    /// <summary>
+    /// fix: ItemsAdder 4.0.12+ generates sounds.json from the "sounds:" sections of the configs; Nexo's converter
+    /// ignores them, so the sound files would have no ids.
+    /// </summary>
+    private void WriteSoundsJson(List<string> configFiles, string assets)
+    {
+        foreach (var file in configFiles)
+        {
+            YMap y;
+            try { y = YamlIO.Load(file); } catch { continue; } // reported by ConvertFile
+            var ns = Nodes.GetString(y, null, "info", "namespace");
+            if (ns == null || !Regex.IsMatch(ns, "^[a-z0-9_.-]+$") || ns.Trim('.').Length == 0 || Nodes.Map(y, "sounds") is not { } sounds) continue;
+            var target = Path.Combine(assets, ns, "sounds.json");
+            JsonObject json;
+            try { json = File.Exists(target) ? (JsonObject)JsonNode.Parse(FileUtil.ReadText(target))! : new JsonObject(); }
+            catch (Exception e) { _log.Warn($"{ns}/sounds.json could not be read, sounds of {FileUtil.Rel(_iaFolder, file)} left out: {e.Message}"); continue; }
+            foreach (var (id, sound) in Nodes.ChildMaps(sounds))
+            {
+                if (json.ContainsKey(id) || Nodes.GetString(sound, null, "path") is not { } path) continue;
+                if (path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase)) path = path[..^4];
+                var entry = new JsonObject { ["name"] = path.Contains(':') ? path : ns + ":" + path };
+                var settings = Nodes.Map(sound, "settings");
+                foreach (var k in new[] { "volume", "pitch", "weight", "attenuation_distance" })
+                    if (Nodes.TryDouble(Nodes.Get(settings, k), out var d)) entry[k] = d;
+                foreach (var k in new[] { "stream", "preload" })
+                    if (Nodes.GetBool(settings, false, k)) entry[k] = true;
+                var ev = new JsonObject { ["sounds"] = new JsonArray(entry) };
+                if (Nodes.GetString(settings, null, "subtitle") is { } sub) ev["subtitle"] = sub;
+                json[id] = ev;
+                if (Nodes.GetBool(sound, false, "jukebox", "enabled"))
+                    _log.Warn($"Sound {ns}:{id}: jukebox settings are not converted, add jukebox_playable to it in Nexo's sounds.yml");
+            }
+            if (json.Count == 0) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            FileUtil.WriteText(target, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        }
+    }
 
     private void ConvertResourcePack(string nexoIaPack)
     {

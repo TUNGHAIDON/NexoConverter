@@ -113,7 +113,7 @@ public class FixupTests : IDisposable
     }
 
     [Fact]
-    public void Shield_items_lose_their_custom_model_data()
+    public void Custom_model_data_moves_to_the_components()
     {
         Write("items/a.yml",
             "s:\n  material: SHIELD\n  Pack:\n    model: x:s\n    custom_model_data: 5\n    blocking_model: x:sb\n" +
@@ -122,34 +122,28 @@ public class FixupTests : IDisposable
         Fixups.Run(FixupGroup.Items, ctx);
         var y = YamlIO.Load(Path.Combine(Root, "items/a.yml"));
         Assert.False(Nodes.Has(y, "s", "Pack", "custom_model_data"));
+        Assert.False(Nodes.Has(y, "w", "Pack", "custom_model_data"));
         Assert.Equal("x:sb", Nodes.GetString(y, null, "s", "Pack", "blocking_model"));
-        Assert.True(Nodes.Has(y, "w", "Pack", "custom_model_data"));
-        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/shield.json")));
+        Assert.Equal("6", Nodes.Str(Nodes.List(y, "w", "Components", "custom_model_data", "floats")![0]));
+        Assert.False(Directory.Exists(Path.Combine(Root, "pack/assets/minecraft/items")));
     }
 
     [Fact]
-    public void Vanilla_item_definitions_are_written_for_custom_model_data_materials()
+    public void Vanilla_item_definitions_are_written_next_to_third_party_overrides()
     {
-        Write("items/a.yml",
-            "s:\n  material: IRON_SWORD\n  Pack:\n    custom_model_data: 5\n" +
-            "p:\n  material: POTION\n  Pack:\n    custom_model_data: 6\n" +
-            "q:\n  material: SHIELD\n  Pack:\n    model: x:y\n" +                       // no custom_model_data
-            "b:\n  material: BONE\n  Pack:\n    custom_model_data: 7\n" +
-            "l:\n  material: SEA_LANTERN\n  Pack:\n    custom_model_data: 9\n" +
-            "f:\n  material: OAK_FENCE\n  Pack:\n    custom_model_data: 9\n");
-        Write("pack/external_packs/X/assets/minecraft/items/bone.json", "{}");      // already shipped
-        Write("pack/external_packs/X/assets/minecraft/models/item/sugar.json", "{\"parent\":\"item/generated\",\"overrides\":[]}");
-        Write("items/h.yml", "h:\n  material: PLAYER_HEAD\n  Pack:\n    custom_model_data: 8\n");
+        void Override(string m) => Write($"pack/external_packs/X/assets/minecraft/models/item/{m}.json", "{\"parent\":\"item/generated\",\"overrides\":[]}");
+        foreach (var m in new[] { "sugar", "potion", "bone", "sea_lantern", "oak_fence", "player_head" }) Override(m);
+        Write("pack/external_packs/Y/assets/minecraft/items/bone.json", "{}");      // already shipped
         var ctx = Apply(new VanillaItemDefinitionsFixup(), Ctx());
-        Assert.True(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/sugar.json")));
-        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/player_head.json")));
-        Assert.Equal("minecraft:item/iron_sword", Json("pack/assets/minecraft/items/iron_sword.json")["model"]!["model"]!.GetValue<string>());
-        Assert.Equal("minecraft:potion", Json("pack/assets/minecraft/items/potion.json")["model"]!["tints"]![0]!["type"]!.GetValue<string>());
-        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/shield.json")));
-        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/bone.json")));
-        Assert.Equal("minecraft:block/sea_lantern", Json("pack/assets/minecraft/items/sea_lantern.json")["model"]!["model"]!.GetValue<string>());
-        Assert.Equal("minecraft:block/oak_fence_inventory", Json("pack/assets/minecraft/items/oak_fence.json")["model"]!["model"]!.GetValue<string>());
-        Assert.Equal(5, ctx.Records.Count);
+        const string dir = "pack/external_packs/X/assets/minecraft/items/";
+        Assert.Equal("minecraft:item/sugar", Json(dir + "sugar.json")["model"]!["model"]!.GetValue<string>());
+        Assert.Equal("minecraft:potion", Json(dir + "potion.json")["model"]!["tints"]![0]!["type"]!.GetValue<string>());
+        Assert.Equal("minecraft:block/sea_lantern", Json(dir + "sea_lantern.json")["model"]!["model"]!.GetValue<string>());
+        Assert.Equal("minecraft:block/oak_fence_inventory", Json(dir + "oak_fence.json")["model"]!["model"]!.GetValue<string>());
+        Assert.False(File.Exists(Path.Combine(Root, dir + "bone.json")));
+        Assert.False(File.Exists(Path.Combine(Root, dir + "player_head.json")));
+        Assert.False(Directory.Exists(Path.Combine(Root, "pack/assets/minecraft")));
+        Assert.Equal(4, ctx.Records.Count);
     }
 
     [Fact]
@@ -163,15 +157,9 @@ public class FixupTests : IDisposable
             using (var w = new StreamWriter(z.CreateEntry("version.json").Open())) w.Write("{\"id\":\"1.21.11\"}");
         }
         Assert.Equal("1.21.11", MinecraftClientJar.Version(jar));
-        Write("items/a.yml", "b:\n  material: BOW\n  Pack:\n    custom_model_data: 5\nc:\n  material: STICK\n  Pack:\n    custom_model_data: 6\n");
-        // an earlier run's plain definition in the output is replaced, any other output file is kept
-        var output = Path.Combine(Root, "out");
-        Write("out/pack/assets/minecraft/items/bow.json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"minecraft:item/bow\"}}");
-        Write("out/pack/assets/minecraft/items/stick.json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"x:own\"}}");
-        var ctx = Apply(new VanillaItemDefinitionsFixup(), Ctx(new ConvertOptions { VanillaJar = jar }, output));
-        Assert.Equal(bow, Read("pack/assets/minecraft/items/bow.json"));
-        Assert.False(File.Exists(Path.Combine(Root, "pack/assets/minecraft/items/stick.json")));
-        Assert.Single(ctx.Records);
+        Write("pack/external_packs/X/assets/minecraft/models/item/bow.json", "{\"overrides\":[]}");
+        Apply(new VanillaItemDefinitionsFixup(), Ctx(new ConvertOptions { VanillaJar = jar }));
+        Assert.Equal(bow, Read("pack/external_packs/X/assets/minecraft/items/bow.json"));
     }
 
     [Fact]

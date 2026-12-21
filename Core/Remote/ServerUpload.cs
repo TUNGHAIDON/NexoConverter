@@ -1,7 +1,7 @@
 namespace NexoConverter.Core;
 
 /// <summary>
-/// Uploads a Nexo output folder through NixSCP: one file per call, converter.yml merged with the server copy
+/// Uploads a Nexo output folder through NixSCP: one file per call, converter.yml and sounds.yml merged with the server copy
 /// (changedItemIds kept). Used by the push page and by <c>nexoconv push</c>.
 /// </summary>
 public static class ServerUpload
@@ -30,7 +30,7 @@ public static class ServerUpload
         message.Contains("not found", StringComparison.OrdinalIgnoreCase) || message.Contains("no such file", StringComparison.OrdinalIgnoreCase)
         || message.Contains("does not exist", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Uploads one file to <paramref name="remoteBase"/>/<paramref name="rel"/>; converter.yml is merged when <paramref name="mergeConverterYml"/>.</summary>
+    /// <summary>Uploads one file to <paramref name="remoteBase"/>/<paramref name="rel"/>; converter.yml and sounds.yml are merged when <paramref name="mergeConverterYml"/>.</summary>
     public static async Task<FileResult> UploadFileAsync(NixScpClient client, string site, string local, string rel, string remoteBase,
         bool mergeConverterYml, CancellationToken ct)
     {
@@ -40,25 +40,26 @@ public static class ServerUpload
         string? message = null;
         try
         {
-            if (mergeConverterYml && rel.Equals("converter.yml", StringComparison.OrdinalIgnoreCase))
+            bool sounds = rel.Equals("sounds.yml", StringComparison.OrdinalIgnoreCase);
+            if (mergeConverterYml && (sounds || rel.Equals("converter.yml", StringComparison.OrdinalIgnoreCase)))
             {
                 var dl = Path.Combine(Path.GetTempPath(), "nexoconv-remote-" + Guid.NewGuid().ToString("N")[..8] + ".yml");
                 var get = await client.GetAsync(site, remote, dl, ct);
                 if (get.Ok && File.Exists(dl))
                 {
                     var remoteText = FileUtil.ReadText(dl);
-                    var (text, changed) = ConverterYmlMerger.Merge(remoteText, local);
+                    var (text, changed) = sounds ? SoundsConverter.Merge(remoteText, local) : ConverterYmlMerger.Merge(remoteText, local);
                     temp = dl;
                     File.WriteAllText(temp, text, FileUtil.Utf8NoBom);
                     local = temp;
                     merged = true;
-                    message = $"+{changed} changedItemIds";
+                    message = $"+{changed} {(sounds ? "sounds" : "changedItemIds")}";
                 }
                 else
                 {
                     try { File.Delete(dl); } catch { }
-                    // only a missing file may be replaced: any other failure would wipe the server's changedItemIds
-                    if (!IsNotFound(get.Message)) return new FileResult(rel, false, false, "could not read the server converter.yml: " + get.Message);
+                    // only a missing file may be replaced: any other failure would wipe the server's changedItemIds / sounds
+                    if (!IsNotFound(get.Message)) return new FileResult(rel, false, false, $"could not read the server {rel}: " + get.Message);
                 }
             }
             var r = await client.PutAsync(site, local, remote, ct);

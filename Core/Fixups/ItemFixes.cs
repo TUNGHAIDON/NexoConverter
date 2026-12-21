@@ -149,15 +149,14 @@ public sealed class DuplicateItemIdsFixup : IFixup
 }
 
 /// <summary>
-/// Shields keep no custom_model_data: with one, Nexo rewrites assets/minecraft/items/shield.json and its pack
-/// library drops the "transformation" the 26.x shield needs, so every vanilla shield is held upside down. Without
-/// it Nexo gives the item its own item_model (blocking_model kept) and the client's shield.json stays untouched.
+/// No item keeps Pack.custom_model_data, Nexo folders shipped with a pack included: the number moves to
+/// Components.custom_model_data (see <see cref="CmdComponent"/>), so no assets/minecraft/items file is needed.
 /// </summary>
-public sealed class ShieldNoCmdFixup : IFixup
+public sealed class CmdComponentFixup : IFixup
 {
-    public string Id => "item.shield-no-cmd";
+    public string Id => "item.cmd-component";
     public FixupGroup Group => FixupGroup.Items;
-    public string Description => "Remove custom_model_data from SHIELD items so Nexo leaves the vanilla shield definition alone";
+    public string Description => "Move Pack.custom_model_data to Components.custom_model_data so Nexo leaves the vanilla item definitions alone";
 
     public void Apply(FixupContext ctx)
     {
@@ -165,32 +164,39 @@ public sealed class ShieldNoCmdFixup : IFixup
         foreach (var f in ItemFixUtil.ItemFiles(Path.Combine(ctx.Root, "items")))
         {
             ctx.Ct.ThrowIfCancellationRequested();
-            YMap y;
-            try { y = YamlIO.Load(f); } catch { continue; }
-            bool changed = false;
-            foreach (var (id, item) in Nodes.ChildMaps(y))
-            {
-                if (!string.Equals(Nodes.GetString(item, null, "material"), "SHIELD", StringComparison.OrdinalIgnoreCase)
-                    || Nodes.Pop(item, "Pack", "custom_model_data") is not { } cmd) continue;
-                changed = true;
-                ctx.Fixed(Id, f, LogLevel.Warn, $"Removed custom_model_data {cmd} from shield {id}: Nexo would rewrite the vanilla shield (held upside down on 26.x clients)");
-            }
-            if (changed) YamlIO.Save(y, f);
+            if (MoveAll(f) is not (> 0 and var moved)) continue;
+            ctx.Fixed(Id, f, LogLevel.Info, $"Moved custom_model_data of {moved} item(s) in {FileUtil.Rel(ctx.Root, f)} to Components: Nexo would rewrite the vanilla items");
         }
+    }
+
+    /// <summary>The same for item files earlier runs left in the output from other sources, unless the user edited them. Returns the changed files.</summary>
+    internal static List<string> UpdateOld(string nexo, OutputManifest.Manifest manifest, IReadOnlyCollection<string> produced) =>
+        manifest.Files.Values.Where(e => e.Path.StartsWith("items/", StringComparison.Ordinal) && !produced.Contains(e.Path)
+                                         && OutputManifest.IsUnchanged(nexo, e) && MoveAll(Path.Combine(nexo, e.Path)) > 0)
+            .Select(e => e.Path).ToList();
+
+    private static int MoveAll(string file)
+    {
+        YMap y;
+        try { y = YamlIO.Load(file); } catch { return 0; }
+        var items = Nodes.ChildMaps(y).Select(kv => kv.Value).Where(item => Nodes.Has(item, "Pack", "custom_model_data")).ToList();
+        items.ForEach(CmdComponent.MoveFromPack);
+        if (items.Count > 0) YamlIO.Save(y, file);
+        return items.Count;
     }
 }
 
 /// <summary>
-/// Nexo 1.19.1 turns the custom_model_data overrides of a vanilla material into assets/minecraft/items/&lt;m&gt;.json
-/// with fallback "minecraft:&lt;m&gt;" (no item/) when the pack has no item definition for &lt;m&gt;: on 1.21.4+ clients
-/// the plain vanilla item is then missing (purple/black). An item definition in the pack makes Nexo keep its
-/// model as the fallback, so one is written for every such material that has none.
+/// Third-party packs kept as they are may ship custom_model_data overrides in a vanilla item model. Nexo 1.19.1 turns
+/// those into assets/minecraft/items/&lt;m&gt;.json with fallback "minecraft:&lt;m&gt;" (no item/): on 1.21.4+ clients the
+/// plain vanilla item is then missing (purple/black). A definition next to the overrides, in that same pack, makes
+/// Nexo keep the vanilla model as the fallback. Converted packs have no such overrides and get no file.
 /// </summary>
 public sealed class VanillaItemDefinitionsFixup : IFixup
 {
     public string Id => "item.vanilla-definitions";
     public FixupGroup Group => FixupGroup.Items;
-    public string Description => "Write assets/minecraft/items/<material>.json for vanilla materials with custom_model_data items, so Nexo keeps the vanilla model as fallback";
+    public string Description => "Give third-party packs with custom_model_data overrides the vanilla item definition of that material, so Nexo keeps the vanilla model as fallback";
 
     // vanilla definitions that are not a plain model (tints / special renderer); defaults as in the client jar
     private const string PotionTint = "\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]";
@@ -222,60 +228,69 @@ public sealed class VanillaItemDefinitionsFixup : IFixup
 
     public void Apply(FixupContext ctx)
     {
-        if (!ItemFixUtil.HasItems(ctx) || !ctx.Options.ConvertResourcePack) return;
-        var materials = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var dir in new[] { ctx.Root, ctx.OutputNexo }.Where(d => d != null))
-            foreach (var f in ItemFixUtil.ItemFiles(Path.Combine(dir!, "items")))
-            {
-                ctx.Ct.ThrowIfCancellationRequested();
-                // an output file this run writes again counts as the new staged copy only
-                if (dir == ctx.OutputNexo && File.Exists(Path.Combine(ctx.Root, Path.GetRelativePath(dir!, f)))) continue;
-                YMap y;
-                try { y = YamlIO.Load(f); } catch { continue; }
-                foreach (var (_, item) in Nodes.ChildMaps(y))
-                    if (Nodes.Has(item, "Pack", "custom_model_data") && Nodes.GetString(item, null, "material") is { Length: > 0 } m)
-                        materials.Add(m.ToLowerInvariant());
-            }
-        // shortcut: an item definition already shipped by any pack (staged or output, external packs included) wins
-        var packs = new[] { ctx.PackDir, ctx.OutputNexo == null ? null : Path.Combine(ctx.OutputNexo, "pack") }.Where(p => p != null && Directory.Exists(p)).ToList();
-        // legacy vanilla models with overrides shipped by a pack (potion.json of an ItemsAdder pack) are converted the same way
-        foreach (var p in packs)
-            foreach (var root in new[] { p! }.Concat(Directory.Exists(Path.Combine(p!, "external_packs")) ? Directory.EnumerateDirectories(Path.Combine(p!, "external_packs")) : []))
-            {
-                // the sanitize step removes these overrides (model.vanilla-overrides): no definition needed for them
-                if (p == ctx.PackDir && root.EndsWith(Path.Combine("external_packs", "ItemsAdder"), StringComparison.OrdinalIgnoreCase)
-                    && ctx.Options.SanitizePack && !ctx.IsDisabled("model.vanilla-overrides")) continue;
-                var dir = Path.Combine(root, "assets", "minecraft", "models", "item");
-                if (!Directory.Exists(dir)) continue;
-                foreach (var f in Directory.EnumerateFiles(dir, "*.json"))
-                    if (FileUtil.ReadText(f).Contains("\"overrides\"")) materials.Add(Path.GetFileNameWithoutExtension(f));
-            }
-        materials.Remove("player_head");   // Nexo builds its own player_head definition
-        // an output file holding the plain definition an earlier run wrote is replaced (now possibly the full one)
-        bool Ours(string f, string m) => f.StartsWith(Path.Combine(ctx.OutputNexo ?? "\0", "pack"), StringComparison.OrdinalIgnoreCase) && FileUtil.ReadText(f) == Definition(m);
-        bool Exists(string m) => packs.Any(p =>
-            File.Exists(Path.Combine(p!, "assets", "minecraft", "items", m + ".json")) && !Ours(Path.Combine(p!, "assets", "minecraft", "items", m + ".json"), m)
-            || Directory.Exists(Path.Combine(p!, "external_packs"))
-               && Directory.EnumerateDirectories(Path.Combine(p!, "external_packs")).Any(e => File.Exists(Path.Combine(e, "assets", "minecraft", "items", m + ".json"))));
+        if (!ctx.Options.ConvertResourcePack || !Directory.Exists(ctx.PackDir)) return;
+        var ext = Path.Combine(ctx.PackDir, "external_packs");
+        var roots = new[] { ctx.PackDir }.Concat(Directory.Exists(ext) ? Directory.EnumerateDirectories(ext) : []).ToList();
         // the full vanilla definitions of the server's version (trim cases, bow pulling, ...) when its client jar is known
         using var jar = ctx.Options.VanillaJar is { } vj && File.Exists(vj) ? System.IO.Compression.ZipFile.OpenRead(vj) : null;
         int n = 0, full = 0;
-        foreach (var m in materials)
+        foreach (var root in roots)
         {
-            if (!System.Text.RegularExpressions.Regex.IsMatch(m, "^[a-z0-9_]+$") || Exists(m)) continue;
-            var file = Path.Combine(ctx.PackDir, "assets", "minecraft", "items", m + ".json");
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            if (jar?.GetEntry($"assets/minecraft/items/{m}.json") is { } e)
+            // the sanitize step removes these overrides (model.vanilla-overrides): no definition needed for them
+            if (root.EndsWith(Path.Combine("external_packs", "ItemsAdder"), StringComparison.OrdinalIgnoreCase)
+                && ctx.Options.SanitizePack && !ctx.IsDisabled("model.vanilla-overrides")) continue;
+            var dir = Path.Combine(root, "assets", "minecraft", "models", "item");
+            if (!Directory.Exists(dir)) continue;
+            foreach (var f in Directory.GetFiles(dir, "*.json").OrderBy(f => f, StringComparer.Ordinal))
             {
-                using (var src = e.Open()) using (var dst = File.Create(file)) src.CopyTo(dst);
-                full++;
+                ctx.Ct.ThrowIfCancellationRequested();
+                var m = Path.GetFileNameWithoutExtension(f);
+                // Nexo builds its own player_head definition; one shipped by any pack wins
+                if (m == "player_head" || !System.Text.RegularExpressions.Regex.IsMatch(m, "^[a-z0-9_]+$")
+                    || !FileUtil.ReadText(f).Contains("\"overrides\"")
+                    || roots.Any(r => File.Exists(Path.Combine(r, "assets", "minecraft", "items", m + ".json")))) continue;
+                var file = Path.Combine(root, "assets", "minecraft", "items", m + ".json");
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                if (jar?.GetEntry($"assets/minecraft/items/{m}.json") is { } e)
+                {
+                    using (var src = e.Open()) using (var dst = File.Create(file)) src.CopyTo(dst);
+                    full++;
+                }
+                else File.WriteAllText(file, Definition(m));
+                lock (ctx.Records) ctx.Records.Add(new FixRecord(Id, FileUtil.Rel(ctx.Root, file), $"minecraft:{m}: item definition so Nexo keeps the vanilla model as fallback"));
+                n++;
             }
-            else File.WriteAllText(file, Definition(m));
-            lock (ctx.Records) ctx.Records.Add(new FixRecord(Id, FileUtil.Rel(ctx.Root, file), $"minecraft:{m}: item definition so Nexo keeps the vanilla model as fallback"));
-            n++;
         }
-        if (n > 0) ctx.Log.Info($"Wrote {n} vanilla item definition(s) (assets/minecraft/items, {full} copied from {(jar == null ? "-" : Path.GetFileName(ctx.Options.VanillaJar))}) so Nexo's custom_model_data fallback stays the vanilla model");
+        if (n > 0) ctx.Log.Info($"Wrote {n} vanilla item definition(s) next to the overrides of third-party packs ({full} copied from {(jar == null ? "-" : Path.GetFileName(ctx.Options.VanillaJar))}) so Nexo's custom_model_data fallback stays the vanilla model");
         if (n > full && jar == null) ctx.Log.Warn("No server jar chosen: vanilla item definitions are plain models (armor trims, bow pulling, crossbow charge, fishing rod cast are lost). Choose the server jar in Pack check > Against the server's Minecraft");
+    }
+
+    /// <summary>
+    /// Deletes the definitions earlier app versions wrote into the output (unchanged since) once nothing there needs them:
+    /// no item left with Pack.custom_model_data of that material and no overrides in a vanilla model of the pack.
+    /// </summary>
+    internal static List<string> RemoveOld(string nexo, OutputManifest.Manifest manifest, IReadOnlyCollection<string> produced)
+    {
+        var removed = new List<string>();
+        var old = manifest.Files.Values.Where(e => e.Fixes.Contains("item.vanilla-definitions") && !produced.Contains(e.Path) && OutputManifest.IsUnchanged(nexo, e)).ToList();
+        if (old.Count == 0) return removed;
+        var needed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in ItemFixUtil.ItemFiles(Path.Combine(nexo, "items")))
+        {
+            YMap y;
+            try { y = YamlIO.Load(f); } catch { continue; }
+            foreach (var (_, item) in Nodes.ChildMaps(y))
+                if (Nodes.Has(item, "Pack", "custom_model_data") && Nodes.GetString(item, null, "material") is { } m) needed.Add(m);
+        }
+        foreach (var f in FileUtil.WalkFiles(Path.Combine(nexo, "pack")))
+            if (f.Replace('\\', '/').Contains("/assets/minecraft/models/item/") && f.EndsWith(".json") && FileUtil.ReadText(f).Contains("\"overrides\""))
+                needed.Add(Path.GetFileNameWithoutExtension(f));
+        foreach (var e in old.Where(e => !needed.Contains(Path.GetFileNameWithoutExtension(e.Path))))
+        {
+            OutputManifest.DeleteFile(nexo, e.Path);
+            removed.Add(e.Path);
+        }
+        return removed;
     }
 }
 

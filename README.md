@@ -83,6 +83,7 @@ nexoconv <input folder|zip> <output folder> [options]
   --mode auto|oraxen|itemsadder   which source format to convert (default: auto)
   --prefer <name>                 preferred source when several are found (default: ItemsAdder)
   --no-items --no-glyphs --no-recipes --no-pack --no-settings
+  --sounds ia|nexo                custom sounds: keep sounds.json (default) or write Nexo's sounds.yml + pack/assets/<ns>/sounds
   --plain-pack ia|nexo|external   plain resource packs: as ItemsAdder (default), Nexo items or third-party pack
   --loose off|nexo|ia             loose model .json + .png folders (no assets/): leave out (default) or build a pack
                                   skip a part of the conversion
@@ -101,7 +102,7 @@ nexoconv client-check <pack.zip> --server-jar <server.jar>   the pack Nexo built
 nexoconv client-check --site <NixSCP site> --server-jar <server.jar>   same, fetching /plugins/Nexo/pack/pack.zip first
 nexoconv log <latest.log> --nexo <Nexo>     server log: problems from files the app made
 nexoconv log --site <NixSCP site> --nexo <Nexo>   same, fetching /logs/latest.log first
-nexoconv push <Nexo folder> --site <NixSCP site> [--remote /plugins/Nexo]   upload, converter.yml merged
+nexoconv push <Nexo folder> --site <NixSCP site> [--remote /plugins/Nexo]   upload, converter.yml and sounds.yml merged
 nexoconv --reference <input> --jar <nexo.jar> --accept-eula   compare with Nexo's own converter
 ```
 Run it from source with `dotnet run --project Cli -- <input> <output> [options]`.

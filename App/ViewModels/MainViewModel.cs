@@ -25,6 +25,7 @@ public sealed class MainViewModel : ObservableObject
     public HistoryViewModel History { get; }
     public SettingsViewModel Settings { get; }
     public UtilitiesViewModel Utilities { get; }
+    public CleanViewModel Clean { get; }
 
     public MainViewModel()
     {
@@ -34,11 +35,13 @@ public sealed class MainViewModel : ObservableObject
         History = new HistoryViewModel(this);
         Settings = new SettingsViewModel(this);
         Utilities = new UtilitiesViewModel(this);
+        Clean = new CleanViewModel(this);
         _current = Quick;
         NavigateCommand = new RelayCommand(p => Navigate(p?.ToString() ?? "quick"));
         HelpCommand = new RelayCommand(() => IsHelpOpen = !IsHelpOpen);
         Donate = new DonateViewModel();
         Updates = new UpdateViewModel(this);
+        DiscordCommand = new RelayCommand(() => AppServices.OpenUrl("https://discord.com/invite/sTWbxxFyYW"));
         DonateCommand = new RelayCommand(() => IsDonateOpen = !IsDonateOpen);
         ShowLicenseCommand = new RelayCommand(() => ShowText("Lic.License", "LICENSE.txt"));
         ShowNoticesCommand = new RelayCommand(() => ShowText("Lic.Notices", "THIRD-PARTY-NOTICES.txt"));
@@ -63,6 +66,7 @@ public sealed class MainViewModel : ObservableObject
     public DonateViewModel Donate { get; }
     public UpdateViewModel Updates { get; }
     public ICommand DonateCommand { get; }
+    public ICommand DiscordCommand { get; }
     public ICommand ShowLicenseCommand { get; }
     public ICommand ShowNoticesCommand { get; }
     public ICommand CloseOverlayCommand { get; }
@@ -146,14 +150,17 @@ public sealed class MainViewModel : ObservableObject
             "history" => History,
             "settings" => Settings,
             "utils" => Utilities,
+            "clean" => Clean,
             _ => Quick,
         };
         if (Current == Utilities) Utilities.OnShown();
+        if (Current == Clean) Clean.RefreshCommand.Execute(null);
     }
 
     public void OpenCheck(string? folder)
     {
         if (!string.IsNullOrEmpty(folder)) Check.Folder = folder;
+        Check.Tab = "folder";
         Navigate("check");
         if (Directory.Exists(Check.Folder)) _ = Check.ValidateAsync();
     }

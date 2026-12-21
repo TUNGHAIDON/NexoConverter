@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:s="clr-namespace:NexoConverter.App.Services"
+             xmlns:c="clr-namespace:NexoConverter.App.Controls"
              xmlns:vm="clr-namespace:NexoConverter.App.ViewModels">
     <UserControl.Resources>
         <Style x:Key="Stat" TargetType="Border">
@@ -23,13 +24,16 @@
                 <RadioButton Style="{StaticResource Seg.Item}" GroupName="CTab" IsChecked="{Binding Tab, Converter={StaticResource Eq}, ConverterParameter=folder}">
                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE838;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{s:T C.TabFolder}" Margin="7,0,0,0"/></StackPanel>
                 </RadioButton>
+                <RadioButton Style="{StaticResource Seg.Item}" GroupName="CTab" IsChecked="{Binding Tab, Converter={StaticResource Eq}, ConverterParameter=client}">
+                    <StackPanel Orientation="Horizontal"><Image Source="{x:Static c:UtilityIcons.Java}" Width="16" Height="16" RenderOptions.BitmapScalingMode="NearestNeighbor"/><TextBlock Text="{s:T C.ClientTitle}" Margin="7,0,0,0"/></StackPanel>
+                </RadioButton>
                 <RadioButton Style="{StaticResource Seg.Item}" GroupName="CTab" IsChecked="{Binding Tab, Converter={StaticResource Eq}, ConverterParameter=log}">
                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9F9;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{s:T C.TabLog}" Margin="7,0,0,0"/></StackPanel>
                 </RadioButton>
             </StackPanel>
         </Border>
 
-    <Grid Grid.Row="1" Visibility="{Binding Tab, Converter={StaticResource EqVis}, ConverterParameter=folder}">
+    <Grid Grid.Row="1" Visibility="{Binding ShowResults, Converter={StaticResource Vis}}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -42,17 +46,18 @@
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="{s:T C.Folder}" FontSize="13" Foreground="{DynamicResource B.Text2}"/>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding Tab, Converter={StaticResource EqVis}, ConverterParameter=folder}"><TextBlock Text="{s:T C.Folder}" FontSize="13" Foreground="{DynamicResource B.Text2}"/><c:InfoMark Key="Check" More="C.What"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding Tab, Converter={StaticResource EqVis}, ConverterParameter=client}"><TextBlock Text="{s:T C.ServerJar}" FontSize="13" Foreground="{DynamicResource B.Text2}"/><c:InfoMark Key="Client" More="C.ClientHint"/></StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="-2,0,0,0">
-                            <TextBlock Text="{Binding ProblemCount}" FontFamily="{StaticResource F.Display}" FontSize="54" FontWeight="Bold"/>
-                            <TextBlock Text="{s:T C.Problems}" FontFamily="{StaticResource F.Display}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Bottom" Margin="10,0,0,13"/>
+                            <TextBlock Text="{Binding ProblemCount}" FontFamily="{StaticResource F.Display}" FontSize="40" FontWeight="Bold"/>
+                            <TextBlock Text="{s:T C.Problems}" FontFamily="{StaticResource F.Display}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Bottom" Margin="10,0,0,8"/>
                         </StackPanel>
-                        <TextBlock Text="{Binding SummaryText}" FontSize="13" Foreground="{DynamicResource B.Text2}"/>
+                        <TextBlock Text="{Binding SummaryText}" FontSize="13" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="16,0,0,2">
-                        <!-- list what Auto-fix all would change -->
-                        <Button Style="{StaticResource Btn.Secondary}" Command="{Binding ShowFixableCommand}" Margin="0,0,6,0" ToolTip="{s:T C.ShowFixable}">
-                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8FD;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{Binding FixableCount}" Margin="8,0,0,1" FontWeight="Bold"/></StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="16,0,0,2" Visibility="{Binding Tab, Converter={StaticResource EqVis}, ConverterParameter=folder}">
+                        <!-- everything the app can fix by itself; needs no scan -->
+                        <Button Style="{StaticResource Btn.Secondary}" Command="{Binding FixListCommand}" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8FD;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{s:T C.FixList}" Margin="9,0,0,1"/></StackPanel>
                         </Button>
                         <Button Style="{StaticResource Btn.Secondary}" Command="{Binding FixAllCommand}" Margin="0,0,10,0">
                             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE90F;" FontFamily="{StaticResource F.Icons}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="{s:T C.FixAll}" Margin="9,0,0,1"/></StackPanel>
@@ -62,7 +67,7 @@
                         </Button>
                     </StackPanel>
                 </Grid>
-                <Grid Margin="0,18,0,0">
+                <Grid Margin="0,14,0,0" Visibility="{Binding Tab, Converter={StaticResource EqVis}, ConverterParameter=folder}">
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <TextBox Style="{StaticResource Input}" Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}"/>
                     <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding BrowseCommand}">
@@ -70,9 +75,7 @@
                     </Button>
                 </Grid>
                 <!-- pack.zip against the client of the server's Minecraft version (ClientPackCheck) -->
-                <TextBlock Text="{s:T C.ClientTitle}" FontSize="13" FontWeight="SemiBold" Margin="0,16,0,2"/>
-                <TextBlock Text="{s:T C.ClientHint}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource B.Text2}" Margin="0,0,0,8"/>
-                <Grid>
+                <Grid Margin="0,14,0,0" Visibility="{Binding Tab, Converter={StaticResource EqVis}, ConverterParameter=client}">
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <TextBox Style="{StaticResource Input}" IsReadOnly="True" Text="{Binding ServerJar, Mode=OneWay}" ToolTip="{s:T C.ServerJar}"/>
                     <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding BrowseJarCommand}" ToolTip="{s:T C.ServerJar}">
@@ -86,18 +89,11 @@
                     </Button>
                 </Grid>
                 <ProgressBar Style="{StaticResource Progress.Thin}" IsIndeterminate="True" Height="3" Margin="0,14,0,0" Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
-                <!-- what Check and Auto-fix do -->
-                <Border CornerRadius="10" Padding="12,9" Margin="0,14,0,0" Background="{DynamicResource B.AccentSoft}">
-                    <DockPanel>
-                        <TextBlock Text="&#xE946;" FontFamily="{StaticResource F.Icons}" Foreground="{DynamicResource B.AccentText}" VerticalAlignment="Top" Margin="0,2,10,0"/>
-                        <TextBlock Text="{s:T C.What}" TextWrapping="Wrap" FontSize="12" LineHeight="18" Foreground="{DynamicResource B.AccentText}"/>
-                    </DockPanel>
-                </Border>
             </StackPanel>
         </Border>
 
         <!-- filters -->
-        <DockPanel Grid.Row="1" Margin="0,18,0,12" Visibility="{Binding HasReport, Converter={StaticResource Vis}}">
+        <DockPanel Grid.Row="1" Margin="0,12,0,10" Visibility="{Binding HasReport, Converter={StaticResource Vis}}">
             <Border Style="{StaticResource Seg.Host}">
                 <StackPanel Orientation="Horizontal">
                     <RadioButton Style="{StaticResource Seg.Item}" GroupName="CF" IsChecked="{Binding Filter, Converter={StaticResource Eq}, ConverterParameter=all}">
@@ -111,10 +107,6 @@
                     </RadioButton>
                     <RadioButton Style="{StaticResource Seg.Item}" GroupName="CF" IsChecked="{Binding Filter, Converter={StaticResource Eq}, ConverterParameter=info}">
                         <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="{DynamicResource B.Info}" VerticalAlignment="Center"/><TextBlock Margin="7,0,0,0"><Run Text="{s:T C.Infos}"/><Run Text="  "/><Run Text="{Binding InfoCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock></StackPanel>
-                    </RadioButton>
-                    <!-- only what Auto-fix all would change -->
-                    <RadioButton Style="{StaticResource Seg.Item}" GroupName="CF" IsChecked="{Binding Filter, Converter={StaticResource Eq}, ConverterParameter=fixable}">
-                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE90F;" FontFamily="{StaticResource F.Icons}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource B.Accent}"/><TextBlock Margin="7,0,0,0"><Run Text="{s:T C.Fixable}"/><Run Text="  "/><Run Text="{Binding FixableCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock></StackPanel>
                     </RadioButton>
                 </StackPanel>
             </Border>
@@ -173,6 +165,35 @@
         </Grid>
     </Grid>
 
+    <!-- list of everything the app fixes by itself -->
+    <Border Grid.Row="1" Panel.ZIndex="5" Style="{StaticResource Card}" Padding="20,16" Visibility="{Binding IsFixListOpen, Converter={StaticResource Vis}}">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" Content="&#xE8BB;" FontSize="12" VerticalAlignment="Top" Command="{Binding FixListCommand}" ToolTip="{s:T Common.Close}"/>
+                <StackPanel>
+                    <TextBlock Text="{s:T C.FixListTitle}" Style="{StaticResource T.Section}"/>
+                    <TextBlock Text="{s:T C.FixListSub}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                <ItemsControl ItemsSource="{Binding FixList}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource B.SubCard}" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" VerticalAlignment="Center" Margin="12,0,0,0">
+                                        <TextBlock Text="{Binding Where}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource B.ChipText}"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+
     <!-- ======================================================== server log tab -->
     <Grid Grid.Row="1" Visibility="{Binding Tab, Converter={StaticResource EqVis}, ConverterParameter=log}">
     <Grid DataContext="{Binding Log}" AllowDrop="True" Drop="OnLogDrop" DragOver="OnLogDragOver" Background="Transparent">
@@ -187,10 +208,10 @@
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="{s:T L.Title}" FontSize="13" Foreground="{DynamicResource B.Text2}"/>
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="{s:T L.Title}" FontSize="13" Foreground="{DynamicResource B.Text2}"/><c:InfoMark Key="Log" More="L.Hint I.Log.More"/></StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="-2,0,0,0" Visibility="{Binding HasReport, Converter={StaticResource Vis}}">
-                            <TextBlock Text="{Binding ProblemCount}" FontFamily="{StaticResource F.Display}" FontSize="54" FontWeight="Bold"/>
-                            <TextBlock Text="{s:T L.Problems}" FontFamily="{StaticResource F.Display}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Bottom" Margin="10,0,0,13"/>
+                            <TextBlock Text="{Binding ProblemCount}" FontFamily="{StaticResource F.Display}" FontSize="40" FontWeight="Bold"/>
+                            <TextBlock Text="{s:T L.Problems}" FontFamily="{StaticResource F.Display}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Bottom" Margin="10,0,0,8"/>
                         </StackPanel>
                         <TextBlock Text="{Binding SummaryText}" FontSize="13" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap"/>
                     </StackPanel>
@@ -214,7 +235,6 @@
                 <TextBlock Text="{Binding Status}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="2,8,0,0" Visibility="{Binding Status, Converter={StaticResource Vis}}">
                     <TextBlock.Foreground><Binding Path="StatusLevel" Converter="{StaticResource LevelBrush}"/></TextBlock.Foreground>
                 </TextBlock>
-                <TextBlock Text="{s:T L.Hint}" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Margin="2,6,0,0"/>
                 <ProgressBar Style="{StaticResource Progress.Thin}" IsIndeterminate="True" Height="3" Margin="0,14,0,0" Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
             </StackPanel>
         </Border>

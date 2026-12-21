@@ -13,6 +13,7 @@ public sealed class DefaultOptions
     public bool ZipOutput { get; set; }
     public ConflictMode Conflict { get; set; } = ConflictMode.Skip;
     public PlainPackMode PlainPack { get; set; } = PlainPackMode.ItemsAdder;
+    public SoundFormat SoundFormat { get; set; } = SoundFormat.ItemsAdder;
     /// <summary>Folders of loose models + textures: left out, or built as a Nexo / ItemsAdder pack.</summary>
     public LoosePackMode LoosePack { get; set; } = LoosePackMode.Off;
     /// <summary>Content features switched off (ConvertFeature names); empty = everything is converted.</summary>

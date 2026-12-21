@@ -56,6 +56,37 @@ public static class OutputManifest
     private static List<string> StrList(JsonObject o, string key) =>
         (o[key] as JsonArray)?.Select(x => x is JsonValue v && v.TryGetValue<string>(out var s) ? s : "").Where(x => x.Length > 0).ToList() ?? new List<string>();
 
+    /// <summary>Name and path of the source pack a staged file came from; ("app", "") when a fixup step created it.</summary>
+    internal static (string Name, string Path) SourceOf(ConversionContext ctx, string? staged)
+    {
+        if (staged == null || !ctx.StagedBy.TryGetValue(staged, out var idx)) return ("app", "");
+        var root = ctx.Roots[idx];
+        var real = ctx.Session.ResolveReal(root.Path);
+        return (root.Name, real.InZip && real.Inner.Length > 0 ? real.Path + " › " + real.Inner : real.Path);
+    }
+
+    /// <summary>The path inside the Nexo folder; null when a (hand-edited) manifest points outside it.</summary>
+    private static string? Full(string nexo, string rel)
+    {
+        var root = System.IO.Path.GetFullPath(nexo).TrimEnd('\\', '/');
+        var full = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, rel));
+        return full.StartsWith(root + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? full : null;
+    }
+
+    /// <summary>True when the file is still exactly what the app wrote (the user did not edit it).</summary>
+    public static bool IsUnchanged(string nexo, Entry e) =>
+        Full(nexo, e.Path) is { } full && File.Exists(full) && Sha256(full) == e.Sha256;
+
+    /// <summary>Deletes a file of the Nexo folder and the folders it leaves empty.</summary>
+    public static void DeleteFile(string nexo, string rel)
+    {
+        if (Full(nexo, rel) is not { } full) return;
+        File.Delete(full);
+        var root = System.IO.Path.GetFullPath(nexo).TrimEnd('\\', '/');
+        for (var d = System.IO.Path.GetDirectoryName(full)!; d.Length > root.Length && FileUtil.IsEmptyDir(d); d = System.IO.Path.GetDirectoryName(d)!)
+            if (Directory.Exists(d)) Directory.Delete(d);
+    }
+
     internal static void Update(ConversionContext ctx)
     {
         var nexo = ctx.OutputNexo;
@@ -74,16 +105,14 @@ public static class OutputManifest
             var full = System.IO.Path.Combine(nexo, rel);
             if (!File.Exists(full)) continue;
             ctx.Result.ProducedFrom.TryGetValue(rel, out var staged);
-            string source = "", sourcePath = "";
-            if (staged != null && ctx.StagedBy.TryGetValue(staged, out var idx))
+            var (source, sourcePath) = SourceOf(ctx, staged);
+            if (sourcePath.Length == 0 && rel == "converter.yml") source = "merged";
+            // an earlier run's file brought up to date in place keeps its source
+            if (staged == null && old != null && old.Files.TryGetValue(rel, out var prev))
             {
-                var root = ctx.Roots[idx];
-                source = root.Name;
-                var real = ctx.Session.ResolveReal(root.Path);
-                sourcePath = real.InZip && real.Inner.Length > 0 ? real.Path + " › " + real.Inner : real.Path;
+                files[rel] = prev with { Sha256 = Sha256(full), Run = now };
+                continue;
             }
-            else if (rel == "converter.yml") source = "merged";
-            else source = "app"; // created by a fixup step, not by a converter
             var fixes = staged != null && fixesByFile.TryGetValue(staged, out var fl) ? fl : (IReadOnlyList<string>)Array.Empty<string>();
             files[rel] = new Entry(rel, Sha256(full), source, sourcePath, now, DefinedIds(rel, full), fixes);
         }

@@ -691,6 +691,28 @@
         </Setter>
     </Style>
 
+    <!-- "!" next to a section title: hover = short how-to, click = full explanation -->
+    <Style TargetType="c:InfoMark" BasedOn="{StaticResource BtnBase}">
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="18"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="8,0,0,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:InfoMark">
+                    <Border x:Name="Bg" CornerRadius="9" Background="{DynamicResource B.AccentSoft}" BorderThickness="1" BorderBrush="{DynamicResource B.Accent}">
+                        <TextBlock x:Name="Ic" Text="!" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource B.AccentText}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bg" Property="Background" Value="{DynamicResource B.Accent}"/><Setter TargetName="Ic" Property="Foreground" Value="White"/></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bg" Property="Background" Value="{DynamicResource B.Accent}"/><Setter TargetName="Ic" Property="Foreground" Value="White"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- tooltip -->
     <Style TargetType="ToolTip">
         <Setter Property="Background" Value="{DynamicResource B.Toast}"/>

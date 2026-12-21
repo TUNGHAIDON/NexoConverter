@@ -84,7 +84,7 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <TextBlock Text="{s:T Q.Selected}" FontSize="13" Foreground="{DynamicResource B.Text2}"/>
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="{s:T Q.Selected}" FontSize="13" Foreground="{DynamicResource B.Text2}"/><c:InfoMark Key="Quick"/></StackPanel>
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="-2,0,0,0">
                             <TextBlock Text="{Binding SelectedText}" FontFamily="{StaticResource F.Display}" FontSize="54" FontWeight="Bold" Foreground="{DynamicResource B.Text}"/>
                             <TextBlock Text="{s:T Q.Entries}" FontFamily="{StaticResource F.Display}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Bottom" Margin="10,0,0,13"/>
@@ -309,6 +309,7 @@
                     </Border.Style>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                         <Border Width="36" Height="36" CornerRadius="18" VerticalAlignment="Top">
                             <Border.Style>
                                 <Style TargetType="Border">
@@ -331,7 +332,9 @@
                             <TextBlock Text="{Binding Result.OutputNexo}" Style="{StaticResource T.Caption}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
                             <TextBox Text="{Binding Result.GlyphNotice, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource B.Warn}" Margin="0,6,0,0" Visibility="{Binding Result.HasGlyphNotice, Converter={StaticResource Vis}}"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Grid.Column="2" Style="{StaticResource Btn.Icon}" Content="&#xE711;" FontSize="11" Width="28" Height="28" VerticalAlignment="Top" Command="{Binding DismissResultCommand}"/>
+                        <!-- below the text: next to it they squeezed the text to nothing in a small window -->
+                        <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="14,12,0,0">
                             <Button Style="{StaticResource Btn.Small}" Command="{Binding ToggleLogCommand}" Margin="0,0,6,0" Visibility="{Binding HasLog, Converter={StaticResource Vis}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE9F9;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/>
@@ -350,8 +353,7 @@
                             <Button Style="{StaticResource Btn.Small}" Command="{Binding GoPushCommand}" Margin="0,0,2,0">
                                 <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE898;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{s:T Nav.Push}" Margin="7,0,0,1"/></StackPanel>
                             </Button>
-                            <Button Style="{StaticResource Btn.Icon}" Content="&#xE711;" FontSize="11" Width="28" Height="28" Command="{Binding DismissResultCommand}"/>
-                        </StackPanel>
+                        </WrapPanel>
                     </Grid>
                 </Border>
 
@@ -388,7 +390,7 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <ToggleButton Style="{StaticResource Toggle.Chevron}" IsChecked="{Binding ScanExpanded}" ToolTip="{s:T Q.ToggleScan}" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                        <TextBlock Text="{s:T Q.ScanResult}" FontWeight="SemiBold" FontSize="14.5"/>
+                        <TextBlock Text="{s:T Q.ScanResult}" FontWeight="SemiBold" FontSize="14.5"/><c:InfoMark Key="Scan"/>
                         <TextBlock Text="{Binding ScanSummary}" Style="{StaticResource T.Caption}" Margin="10,1,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -506,7 +508,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                                 <TextBlock Text="{s:T Q.Options}" FontWeight="SemiBold" FontSize="14"/>
-                                <TextBlock Text="{s:T Q.OptionsSub}" Style="{StaticResource T.Caption}" Margin="10,1,0,0" VerticalAlignment="Center"/>
+                                <c:InfoMark Key="Content"/><TextBlock Text="{s:T Q.OptionsSub}" Style="{StaticResource T.Caption}" Margin="10,1,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
                             <ToggleButton Grid.Column="2" Style="{StaticResource Toggle.Chevron}" IsChecked="{Binding OptionsOpen}"/>
                         </Grid>

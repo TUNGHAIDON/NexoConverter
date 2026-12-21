@@ -11,6 +11,9 @@ namespace NexoConverter.Core;
 /// </summary>
 public static class PackSanitizer
 {
+    /// <summary>The fixups <see cref="Sanitize"/> runs on an existing pack; the others need the source and only run while converting.</summary>
+    public static IReadOnlySet<string> AutoFixIds { get; } = PackJsonFixes.All.Select(f => f.Id).Append("pack.overlay-names").ToHashSet(StringComparer.Ordinal);
+
     public static readonly Regex KeyRx = new(@"^([a-z0-9_.\-]+:)?[a-z0-9_./\-]+$", RegexOptions.Compiled);
     internal static readonly JsonSerializerOptions Compact = new() { WriteIndented = false, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     internal static readonly JsonDocumentOptions ReadOpts = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };

@@ -31,6 +31,7 @@
                     <StackPanel Style="{StaticResource SectionHeader}">
                         <TextBlock Text="&#xE790;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
                         <TextBlock Text="{s:T S.Appearance}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                            <c:InfoMark Key="Appearance"/>
                     </StackPanel>
                     <DockPanel Style="{StaticResource Row}">
                         <Border DockPanel.Dock="Right" Style="{StaticResource Seg.Host}">
@@ -78,6 +79,7 @@
                     <StackPanel Style="{StaticResource SectionHeader}">
                         <TextBlock Text="&#xE895;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
                         <TextBlock Text="{s:T Upd.Section}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                            <c:InfoMark Key="Updates"/>
                     </StackPanel>
                     <DockPanel Style="{StaticResource Row}">
                         <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Secondary}" Height="36" VerticalAlignment="Center" Command="{Binding CheckCommand}">
@@ -117,6 +119,7 @@
                     <StackPanel Style="{StaticResource SectionHeader}">
                         <TextBlock Text="&#xE8A5;" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}"/>
                         <TextBlock Text="{s:T Lic.Section}" Style="{StaticResource T.Section}" Margin="10,0,0,0"/>
+                            <c:InfoMark Key="License"/>
                     </StackPanel>
                     <DockPanel Style="{StaticResource Row}">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
