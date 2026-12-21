@@ -68,6 +68,19 @@ namespace NexoConverterInstaller
             finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); }
         }
 
+        /// <summary>One line in the update log the app writes too (%TEMP%\NexoConverter-update\update.log).</summary>
+        public static void Log(string msg)
+        {
+            try
+            {
+                string dir = Path.Combine(Path.GetTempPath(), "NexoConverter-update");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "update.log"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " setup: " + msg + Environment.NewLine);
+            }
+            catch { }
+        }
+
         public static void TryDelete(string file)
         {
             try { if (File.Exists(file)) File.Delete(file); } catch { }
@@ -83,7 +96,9 @@ namespace NexoConverterInstaller
                 {
                     string path = p.MainModule.FileName;
                     if (!string.Equals(Path.GetFullPath(path), target, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (p.CloseMainWindow() && p.WaitForExit(5000)) continue;
+                    // after "Update" the app is already closing itself (no window left): give it time before killing it
+                    p.CloseMainWindow();
+                    if (p.WaitForExit(10000)) continue;
                     p.Kill();
                     p.WaitForExit(5000);
                 }

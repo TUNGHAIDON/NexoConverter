@@ -59,14 +59,18 @@ namespace NexoConverterInstaller
                     // an update keeps the user's earlier choice about the desktop shortcut
                     bool desktop = !noDesktop;
                     if (update && Sys.InstalledDir() != null && !File.Exists(Product.DesktopLink)) desktop = false;
-                    if (!Sys.CloseRunningApp(dir)) return 3;
+                    if (!Sys.CloseRunningApp(dir)) { Sys.Log("the running app could not be closed"); return 3; }
                     Installer.Install(dir, true, desktop, null);
+                    Sys.Log("installed " + Installer.PayloadVersion);
                     if (update && !noLaunch) Installer.Launch(dir);
                     return 0;
                 }
                 catch (Exception e)
                 {
                     Console.Error.WriteLine(e.Message);
+                    Sys.Log("install failed: " + e);
+                    // the old version is still there: open it again instead of leaving the user with nothing
+                    if (update && !noLaunch) Installer.Launch(dir);
                     return 1;
                 }
             }
@@ -114,8 +118,7 @@ namespace NexoConverterInstaller
                     Report(progress, 2 + (int)(85 * done / Math.Max(1, total)), null);
                 }
             }
-            if (File.Exists(exe)) File.Delete(exe);
-            File.Move(tmp, exe);
+            ReplaceFile(tmp, exe);
 
             Report(progress, 88, L.T("Đang tạo trình gỡ cài đặt…", "Creating uninstaller…"));
             string un = Path.Combine(dir, Product.UninstallExe);
@@ -151,6 +154,27 @@ namespace NexoConverterInstaller
                 k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
             }
             Report(progress, 100, L.T("Hoàn tất", "Done"));
+        }
+
+        /// <summary>Moves the new exe over the old one. Windows (or an antivirus) can hold the exe for some seconds after the
+        /// app has exited, so it is tried for 30 seconds.</summary>
+        private static void ReplaceFile(string from, string to)
+        {
+            for (int i = 0; ; i++)
+            {
+                try
+                {
+                    if (File.Exists(to)) File.Delete(to);
+                    File.Move(from, to);
+                    return;
+                }
+                catch (Exception e)
+                {
+                    if (!(e is IOException || e is UnauthorizedAccessException) || i >= 60) throw;
+                    if (i == 0) Sys.Log("waiting for the old exe: " + e.Message);
+                    Thread.Sleep(500);
+                }
+            }
         }
 
         /// <summary>Files (names relative to the install folder) that this version of the installer writes there.</summary>
@@ -200,7 +224,7 @@ namespace NexoConverterInstaller
                 Process.Start(new ProcessStartInfo(Path.Combine(dir, Product.ExeName))
                 { UseShellExecute = true, WorkingDirectory = dir });
             }
-            catch { }
+            catch (Exception e) { Sys.Log("could not start the app: " + e.Message); }
         }
 
         private static void Report(Action<int, string> p, int pct, string text)
