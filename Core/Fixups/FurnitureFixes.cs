@@ -7,7 +7,8 @@ namespace NexoConverter.Core;
 /// <summary>
 /// Furniture placed on the floor (limited_placing.floor: true) gets barriers on the blocks its model fills, so it can be
 /// broken, and can be rotated (sneak + right click). ItemsAdder's solid: false gives no barrier at all, and its hitbox
-/// sizes are not placed where Nexo shows the model. Converted items only (items/itemsadder, items/oraxen_items);
+/// sizes are not placed where Nexo shows the model. ItemsAdder furniture that does not say where it can be placed gets
+/// limited_placing from its model first (Nexo needs it to lay item frame models on the floor). Converted items only (items/itemsadder, items/oraxen_items);
 /// barriers an Oraxen author wrote are already Nexo's and stay.
 /// </summary>
 public sealed class FurnitureBarriersFixup : IFixup
@@ -30,8 +31,11 @@ public sealed class FurnitureBarriersFixup : IFixup
                 bool changed = false;
                 foreach (var (id, item) in Nodes.ChildMaps(y))
                 {
-                    if (Nodes.Map(item, "Mechanics", "furniture") is not YMap fn || !Nodes.GetBool(fn, false, "limited_placing", "floor")) continue;
-                    if (!Fix(fn, Nodes.GetString(item, null, "Pack", "model"), roots, keepBarriers: sub == "oraxen_items")) continue;
+                    if (Nodes.Map(item, "Mechanics", "furniture") is not YMap fn) continue;
+                    var model = Nodes.GetString(item, null, "Pack", "model");
+                    if (sub == "itemsadder" && AddPlacing(fn, model, roots)) changed = true;
+                    if (!Nodes.GetBool(fn, false, "limited_placing", "floor")) continue;
+                    if (!Fix(fn, model, roots, keepBarriers: sub == "oraxen_items")) continue;
                     changed = true;
                     count++;
                     lock (ctx.Records) ctx.Records.Add(new FixRecord(Id, FileUtil.Rel(ctx.Root, f), $"{id}: barriers from the model"));
@@ -40,6 +44,25 @@ public sealed class FurnitureBarriersFixup : IFixup
             }
         if (count > 0) ctx.Log.Info($"Fitted the barriers of {count} floor furniture item(s) to their models (sneak + right click rotates them)");
     }
+
+    /// <summary>No placeable_on in the ItemsAdder config: armor stands stand on the floor; an item frame model turned by 90
+    /// degrees lies on the floor, one that is not hangs on a wall (picture frames).</summary>
+    private static bool AddPlacing(YMap fn, string? model, List<string> roots)
+    {
+        if (fn.ContainsKey("limited_placing")) return false;
+        bool wall = false;
+        if (Transform(Nodes.Map(fn, "properties")) == "FIXED")
+        {
+            if (model == null || LoadModel(model, "FIXED", roots).Display is not { } display) return false;
+            wall = MathF.Abs(MathF.Abs(Vec(display["rotation"], 0).X) - 90) > 45;
+        }
+        fn["limited_placing"] = new YMap { ["roof"] = false, ["wall"] = wall, ["floor"] = !wall };
+        // Nexo turns FIXED furniture to the surface itself now; ItemsAdder's legacy turn would lay it on its side
+        Nodes.Map(fn, "properties")?.Remove("right_rotation");
+        return true;
+    }
+
+    private static string Transform(YMap? props) => (Nodes.GetString(props, null, "display_transform") ?? "NONE").ToUpperInvariant();
 
     private static bool Fix(YMap fn, string? model, List<string> roots, bool keepBarriers)
     {
@@ -80,10 +103,9 @@ public sealed class FurnitureBarriersFixup : IFixup
         }
     }
 
-    /// <summary>Blocks (Nexo barrier offsets) the model fills when it stands on the floor; null if the model has no readable elements.</summary>
-    internal static List<(int X, int Y, int Z)>? ModelCells(string model, YMap? props, List<string> roots)
+    /// <summary>Elements and display transform of a model, taken from its parents when it has none of its own.</summary>
+    private static (JsonArray? Elements, JsonObject? Display) LoadModel(string model, string transform, List<string> roots)
     {
-        string transform = (Nodes.GetString(props, null, "display_transform") ?? "NONE").ToUpperInvariant();
         JsonArray? elements = null;
         JsonObject? display = null;
         string? next = model;
@@ -102,6 +124,14 @@ public sealed class FurnitureBarriersFixup : IFixup
             }
             catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or IOException) { break; }
         }
+        return (elements, display);
+    }
+
+    /// <summary>Blocks (Nexo barrier offsets) the model fills when it stands on the floor; null if the model has no readable elements.</summary>
+    internal static List<(int X, int Y, int Z)>? ModelCells(string model, YMap? props, List<string> roots)
+    {
+        string transform = Transform(props);
+        var (elements, display) = LoadModel(model, transform, roots);
         if (elements == null || elements.Count == 0) return null;
 
         // The client's order: model -> display transform -> half turn of item displays -> Nexo's properties -> entity pitch.

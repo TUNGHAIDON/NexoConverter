@@ -590,7 +590,8 @@ internal sealed class IaConversion
         YMap iaF = AsMap(Nodes.Get(iaItem, "behaviours", "furniture"));
         YMap iaDT = AsMap(iaF["display_transformation"]);
         string? entity = Nodes.GetString(iaF, null, "entity");
-        bool isArmorStand = EntityIs(entity, "ARMOR_STAND");
+        // fix: ItemsAdder's default entity is an armor stand; Nexo's converter leaves it out and loses the model's head display
+        bool isArmorStand = EntityIs(entity, "ARMOR_STAND") || _fix && entity == null && iaDT.Count == 0;
         bool isItemFrame = EntityIs(entity, "ITEM_FRAME");
         string? adjust = Nodes.GetString(iaDT, null, "adjust_legacy_model");
         string transform = isArmorStand ? "HEAD" : isItemFrame ? "FIXED"
@@ -614,6 +615,14 @@ internal sealed class IaConversion
             Nodes.Set(fn, asStand ? "0,1.7,0" : "0,0,0", "properties", "translation");
             // fix: with limited_placing Nexo turns FIXED furniture to the surface itself; a second turn lays the model on its side
             if (!asStand && !(_fix && Nodes.Map(iaF, "placeable_on") != null)) Nodes.Set(fn, "0.707,0,0,-0.707", "properties", "right_rotation");
+        }
+
+        // fix: an armor stand wears the model at 0.625 of its size, 1.6885 blocks above the ground; Nexo's display is in the
+        // block's centre (0.5) at full size, which puts these models two blocks under the floor
+        if (_fix && (adjust == "armor_stand" || isArmorStand && iaDT["scale"] == null && iaDT["translation"] == null))
+        {
+            Nodes.Set(fn, "0.625,0.625,0.625", "properties", "scale");
+            Nodes.Set(fn, "0,1.1885,0", "properties", "translation");
         }
 
         YMap h = AsMap(iaF["hitbox"]);

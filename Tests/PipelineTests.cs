@@ -158,7 +158,7 @@ public class IaFurnitureTests
 public class FurnitureBarrierTests
 {
     /// <summary>Converts one ItemsAdder furniture whose model has the given elements and the usual item frame display.</summary>
-    private static YMap Furniture(string behaviour, string elements)
+    private static YMap Furniture(string behaviour, string elements, string display = "{\"fixed\":{\"rotation\":[-90,0,0],\"translation\":[0,0,-16],\"scale\":[2,2,2]}}")
     {
         using var tmp = new TempDir();
         var ia = Path.Combine(tmp.Path, "in", "ItemsAdder", "contents", "ws");
@@ -169,7 +169,7 @@ public class FurnitureBarrierTests
         var models = Path.Combine(ia, "resourcepack", "assets", "ws", "models");
         Directory.CreateDirectory(models);
         File.WriteAllText(Path.Combine(models, "thing.json"),
-            "{\"elements\":[" + elements + "],\"display\":{\"fixed\":{\"rotation\":[-90,0,0],\"translation\":[0,0,-16],\"scale\":[2,2,2]}}}");
+            "{\"elements\":[" + elements + "],\"display\":" + display + "}");
         var r = Convert.Run(Path.Combine(tmp.Path, "in"), Path.Combine(tmp.Path, "out"));
         return Nodes.Map(YamlIO.Load(Path.Combine(r.OutputNexo, "items", "itemsadder", "ws", "f.yml")), "thing", "Mechanics", "furniture")!;
     }
@@ -207,6 +207,36 @@ public class FurnitureBarrierTests
         var f = Furniture("        entity: item_display\n        solid: false\n        display_transformation:\n          adjust_legacy_model: item_frame\n" + Floor, Box("0,0,0", "16,32,16"));
         Assert.Null(Nodes.Get(f, "properties", "right_rotation"));   // Nexo already turns it with limited_placing
         Assert.Equal(new[] { "0,0,0", "0,1,0" }, Barriers(f));
+    }
+
+    [Fact]
+    public void Armor_stand_furniture_stands_on_the_floor_at_its_real_size()
+    {
+        // playbox_cherryblossomfurniture kotatsu: head display made for an armor stand (1.6 x 0.625 = full size)
+        var f = Furniture("        entity: armor_stand\n        solid: true\n" + Floor, Box("-8,0,-8", "24,10,24"),
+            "{\"head\":{\"translation\":[0,-30.25,0],\"scale\":[1.6,1.6,1.6]}}");
+        Assert.Equal("0.625,0.625,0.625", Nodes.GetString(f, null, "properties", "scale"));
+        Assert.Equal("0,1.1885,0", Nodes.GetString(f, null, "properties", "translation"));
+        Assert.Equal(9, Barriers(f).Length);   // two blocks wide around the middle of one: half of each neighbour
+        var chair = Furniture("        entity: armor_stand\n        solid: true\n" + Floor, Box("1,0,1", "15,24,15"),
+            "{\"head\":{\"translation\":[0,-30.25,0],\"scale\":[1.6,1.6,1.6]}}");
+        Assert.Equal(new[] { "0,0,0", "0,1,0" }, Barriers(chair));
+        // no entity: ItemsAdder's default is the armor stand
+        Assert.Equal("HEAD", Nodes.GetString(Furniture("        solid: true\n" + Floor, Box("0,0,0", "16,16,16")), null, "properties", "display_transform"));
+    }
+
+    [Fact]
+    public void Furniture_without_placeable_on_gets_the_side_its_model_is_made_for()
+    {
+        var stand = Furniture("        entity: armor_stand\n        solid: true\n", Box("0,0,0", "16,16,16"));
+        Assert.True(Nodes.GetBool(stand, false, "limited_placing", "floor"));
+        Assert.True(Nodes.GetBool(stand, false, "rotatable", "rotatable"));
+        var pot = Furniture(Frame + "        solid: true\n", Box("2,0,2", "14,31,14"));
+        Assert.True(Nodes.GetBool(pot, false, "limited_placing", "floor"));
+        Assert.Equal(new[] { "0,0,0", "0,1,0" }, Barriers(pot));
+        var picture = Furniture(Frame + "        solid: false\n", Box("-15,1,13.75", "16,32,18"), "{\"fixed\":{\"translation\":[0,0,-20],\"scale\":[2,2,2]}}");
+        Assert.True(Nodes.GetBool(picture, false, "limited_placing", "wall"));
+        Assert.False(Nodes.GetBool(picture, true, "limited_placing", "floor"));
     }
 
     [Fact]

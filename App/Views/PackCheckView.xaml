@@ -179,14 +179,26 @@
                 <ItemsControl ItemsSource="{Binding FixList}" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="{DynamicResource B.SubCard}" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
-                                <DockPanel>
-                                    <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" VerticalAlignment="Center" Margin="12,0,0,0">
-                                        <TextBlock Text="{Binding Where}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource B.ChipText}"/>
-                                    </Border>
-                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center"/>
-                                </DockPanel>
-                            </Border>
+                            <StackPanel Margin="0,0,0,10">
+                            <StackPanel Orientation="Horizontal" Margin="2,2,0,8">
+                                <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Items.Count}" FontSize="13" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource B.SubCard}" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                    <TextBlock Text="{Binding Where}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource B.ChipText}"/>
+                                                </Border>
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

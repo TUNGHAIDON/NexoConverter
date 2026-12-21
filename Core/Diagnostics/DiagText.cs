@@ -18,6 +18,20 @@ public static class DiagText
 
     public static bool Has(string key) => Texts.ContainsKey(key);
 
+    /// <summary>Repairs the converters make themselves (no fixup id of their own), for the same list.</summary>
+    public static readonly string[] ConverterFixes = { "furniture.placing", "furniture.armor-stand" };
+
+    /// <summary>Group of a repair in the "what the app can fix" list, in display order: texts "fixcat.*".</summary>
+    public static readonly string[] FixCategories = { "item", "furniture", "armor", "model", "font", "sounds", "pack" };
+
+    public static string FixCategory(string fixId) => fixId switch
+    {
+        "item.furniture-barriers" => "furniture",
+        "item.armor-equippable" => "armor",
+        _ when fixId.StartsWith("texture.") || fixId.StartsWith("atlas.") => "model",
+        _ => fixId[..fixId.IndexOf('.')],
+    };
+
     private static readonly Dictionary<string, (string Vi, string En)> Texts = new()
     {
         // ---- pack checker rules (see ValidationRules)
@@ -42,10 +56,20 @@ public static class DiagText
         ["item.texture-missing"] = ("{0}: {1} \"{2}\" → không tìm thấy texture", "{0}: {1} \"{2}\" → texture not found"),
         ["model.unreferenced"] = ("Model \"{0}\" không được item hay model nào dùng", "model \"{0}\" is not referenced by any item or model"),
 
+        ["fixcat.item"] = ("Item", "Items"),
+        ["fixcat.furniture"] = ("Nội thất", "Furniture"),
+        ["fixcat.armor"] = ("Giáp", "Armor"),
+        ["fixcat.model"] = ("Model & texture", "Models & textures"),
+        ["fixcat.font"] = ("Glyph & font", "Glyphs & fonts"),
+        ["fixcat.sounds"] = ("Âm thanh", "Sounds"),
+        ["fixcat.pack"] = ("Cấu trúc pack", "Pack structure"),
+
         // ---- fixups (Fixups.Catalog), for the "what the app can fix" list
         ["fix.item.duplicate-ids"] = ("Hai item trùng id, hoặc trùng id item mặc định của Nexo: đổi tên item sau để Nexo nạp đủ", "Two items with the same id, or an id of Nexo's default items: the later one is renamed so Nexo loads both"),
         ["fix.item.state-models"] = ("Cung, nỏ, cần câu tím đen khi kéo/lên dây/quăng: tạo model cho từng trạng thái", "Bows, crossbows, fishing rods purple/black while pulled, charged or cast: writes a model for each state"),
         ["fix.item.furniture-barriers"] = ("Nội thất đặt trên sàn không đập được, không xoay được hoặc barrier lệch khỏi model: thêm barrier khớp với model và cho xoay (Shift + chuột phải)", "Floor furniture that cannot be broken or rotated, or with barriers beside the model: adds barriers matching the model and lets it rotate (sneak + right click)"),
+        ["fix.furniture.placing"] = ("Nội thất ItemsAdder không ghi chỗ đặt (placeable_on): chọn sàn hoặc tường theo model", "ItemsAdder furniture that does not say where it goes (placeable_on): floor or wall is chosen from the model"),
+        ["fix.furniture.armor-stand"] = ("Nội thất làm cho giá đỡ giáp bị chìm dưới đất, chỉ thấy barrier: đặt lại đúng độ cao và cỡ", "Furniture made for armor stands sinks below the ground, only its barriers visible: put at the right height and size"),
         ["fix.item.armor-equippable"] = ("Giáp không hiện khi mặc: thêm equippable (vị trí mặc + bộ texture)", "Armor invisible when worn: adds the equippable component (slot + texture set)"),
         ["fix.item.cmd-component"] = ("Item vanilla (kiếm, giấy, khiên…) bị tím đen hoặc lật ngược: chuyển số custom_model_data sang Components, không cần thư mục minecraft/items", "Vanilla items (swords, paper, shields…) purple/black or upside down: moves custom_model_data to Components, no minecraft/items folder needed"),
         ["fix.item.vanilla-definitions"] = ("Gói bên thứ ba có override trên item vanilla: thêm định nghĩa item gốc vào chính gói đó để item vanilla không tím đen", "Third-party packs overriding vanilla items: adds the original item definition inside that pack so vanilla items are not purple/black"),

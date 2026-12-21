@@ -27,6 +27,7 @@ public sealed class IssueRow
 
 /// <summary>One line of the "what the app can fix" list.</summary>
 public sealed record FixInfo(string Text, string Where);
+public sealed record FixGroup(string Title, IReadOnlyList<FixInfo> Items);
 
 public sealed class PackCheckViewModel : ObservableObject
 {
@@ -144,10 +145,12 @@ public sealed class PackCheckViewModel : ObservableObject
     private bool _fixList;
     public bool IsFixListOpen { get => _fixList; set { if (Set(ref _fixList, value)) OnPropertyChanged(nameof(ShowResults)); } }
     public bool ShowResults => !IsLog && !IsFixListOpen;
-    /// <summary>Every repair the app knows, readable before anything was scanned or converted.</summary>
-    public IReadOnlyList<FixInfo> FixList => Fixups.Catalog()
-        .Select(f => (Auto: PackSanitizer.AutoFixIds.Contains(f.Id), f.Id)).OrderByDescending(f => f.Auto)
-        .Select(f => new FixInfo(DiagText.Get(Loc.I.Language, "fix." + f.Id), Loc.T(f.Auto ? "C.FixWhereAuto" : "C.FixWhereConvert"))).ToList();
+    /// <summary>Every repair the app knows by category, readable before anything was scanned or converted.</summary>
+    public IReadOnlyList<FixGroup> FixList => Fixups.Catalog().Select(f => f.Id).Concat(DiagText.ConverterFixes)
+        .GroupBy(DiagText.FixCategory).OrderBy(g => Array.IndexOf(DiagText.FixCategories, g.Key))
+        .Select(g => new FixGroup(DiagText.Get(Loc.I.Language, "fixcat." + g.Key), g
+            .Select(id => (Auto: PackSanitizer.AutoFixIds.Contains(id), Id: id)).OrderByDescending(f => f.Auto)
+            .Select(f => new FixInfo(DiagText.Get(Loc.I.Language, "fix." + f.Id), Loc.T(f.Auto ? "C.FixWhereAuto" : "C.FixWhereConvert"))).ToList())).ToList();
 
     private string _filter = "all";
     public string Filter { get => _filter; set { if (Set(ref _filter, value)) Rebuild(); } }

@@ -168,7 +168,12 @@ public class FixListTests
     [Fact]
     public void Every_fix_has_a_text_in_both_languages()
     {
-        Assert.All(Fixups.Catalog(), f => Assert.True(DiagText.Has("fix." + f.Id), f.Id));
+        Assert.All(Fixups.Catalog().Select(f => f.Id).Concat(DiagText.ConverterFixes), id =>
+        {
+            Assert.True(DiagText.Has("fix." + id), id);
+            Assert.Contains(DiagText.FixCategory(id), DiagText.FixCategories);
+        });
+        Assert.All(DiagText.FixCategories, c => Assert.True(DiagText.Has("fixcat." + c), c));
         Assert.All(PackSanitizer.AutoFixIds, id => Assert.Contains(id, Fixups.Catalog().Select(f => f.Id)));
     }
 }
