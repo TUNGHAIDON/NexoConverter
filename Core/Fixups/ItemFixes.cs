@@ -16,6 +16,15 @@ internal static class ItemFixUtil
                 .OrderBy(p => FileUtil.Rel(itemsDir, p), StringComparer.Ordinal).ToList()
             : new();
 
+    /// <summary>The pack folder and each of its external_packs: every place a converted item's model can be.</summary>
+    public static List<string> PackRoots(FixupContext ctx)
+    {
+        var roots = new List<string> { ctx.PackDir };
+        var ext = Path.Combine(ctx.PackDir, "external_packs");
+        if (Directory.Exists(ext)) roots.AddRange(Directory.EnumerateDirectories(ext));
+        return roots;
+    }
+
     public static bool HasItems(FixupContext ctx) => Directory.Exists(Path.Combine(ctx.Root, "items"));
 }
 
@@ -395,9 +404,7 @@ public sealed class StateTextureModelsFixup : IFixup
     public void Apply(FixupContext ctx)
     {
         if (!ItemFixUtil.HasItems(ctx) || !ctx.Options.ConvertResourcePack) return;
-        var roots = new List<string> { ctx.PackDir };
-        var ext = Path.Combine(ctx.PackDir, "external_packs");
-        if (Directory.Exists(ext)) roots.AddRange(Directory.EnumerateDirectories(ext));
+        var roots = ItemFixUtil.PackRoots(ctx);
         int written = 0;
         foreach (var sub in new[] { "itemsadder", "oraxen_items" })
             foreach (var f in ItemFixUtil.ItemFiles(Path.Combine(ctx.Root, "items", sub)))

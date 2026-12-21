@@ -155,8 +155,92 @@ public class IaFurnitureTests
     }
 }
 
+public class FurnitureBarrierTests
+{
+    /// <summary>Converts one ItemsAdder furniture whose model has the given elements and the usual item frame display.</summary>
+    private static YMap Furniture(string behaviour, string elements)
+    {
+        using var tmp = new TempDir();
+        var ia = Path.Combine(tmp.Path, "in", "ItemsAdder", "contents", "ws");
+        Directory.CreateDirectory(Path.Combine(ia, "configs"));
+        File.WriteAllText(Path.Combine(ia, "configs", "f.yml"),
+            "info:\n  namespace: ws\nitems:\n  thing:\n    resource:\n      material: PAPER\n      generate: false\n      model_path: thing\n" +
+            "    behaviours:\n      furniture:\n" + behaviour);
+        var models = Path.Combine(ia, "resourcepack", "assets", "ws", "models");
+        Directory.CreateDirectory(models);
+        File.WriteAllText(Path.Combine(models, "thing.json"),
+            "{\"elements\":[" + elements + "],\"display\":{\"fixed\":{\"rotation\":[-90,0,0],\"translation\":[0,0,-16],\"scale\":[2,2,2]}}}");
+        var r = Convert.Run(Path.Combine(tmp.Path, "in"), Path.Combine(tmp.Path, "out"));
+        return Nodes.Map(YamlIO.Load(Path.Combine(r.OutputNexo, "items", "itemsadder", "ws", "f.yml")), "thing", "Mechanics", "furniture")!;
+    }
+
+    private static string Box(string from, string to) => $"{{\"from\":[{from}],\"to\":[{to}],\"faces\":{{}}}}";
+    private static string[] Barriers(YMap f) => Nodes.StringList(f, "hitbox", "barriers").ToArray();
+    private const string Frame = "        entity: item_frame\n", Floor = "        placeable_on:\n          floor: true\n          walls: false\n          ceiling: false\n";
+
+    [Fact]
+    public void Floor_furniture_that_is_not_solid_gets_barriers_and_rotates()
+    {
+        // workshop_six desk: two blocks wide towards the model's -x, which Nexo shows on barrier +x
+        var f = Furniture(Frame + "        solid: false\n" + Floor, Box("-16,0,-1.5", "16,16,16.5"));
+        Assert.Equal(new[] { "0,0,0", "1,0,0" }, Barriers(f));
+        Assert.Null(Nodes.Get(f, "hitbox", "interactions"));
+        Assert.True(Nodes.GetBool(f, false, "rotatable", "rotatable"));
+        Assert.True(Nodes.GetBool(f, false, "rotatable", "on_sneak"));
+        Assert.Equal("VERY_STRICT", Nodes.GetString(f, null, "restricted_rotation"));
+    }
+
+    [Fact]
+    public void Barriers_lie_under_the_model_and_leave_open_parts_free()
+    {
+        var sofa = Furniture(Frame + "        solid: true\n        light_level: 5\n        hitbox:\n          width: 3\n          height: 1\n          length: 1\n" + Floor, Box("-16,0,-1", "32,18,17"));
+        Assert.Equal(new[] { "-1,0,0", "0,0,0", "1,0,0" }, Barriers(sofa));
+        Assert.Equal("0,1,0 5", Nodes.StringList(sofa, "lights").Single());
+        // a post with an arm to the model's -z: nothing below the arm
+        var lamp = Furniture(Frame + "        solid: true\n" + Floor, Box("6,0,6", "10,32,10") + "," + Box("6,28,-16", "10,30,6"));
+        Assert.Equal(new[] { "0,0,0", "0,1,-1", "0,1,0" }, Barriers(lamp));
+    }
+
+    [Fact]
+    public void Legacy_item_display_stands_upright_on_the_floor()
+    {
+        var f = Furniture("        entity: item_display\n        solid: false\n        display_transformation:\n          adjust_legacy_model: item_frame\n" + Floor, Box("0,0,0", "16,32,16"));
+        Assert.Null(Nodes.Get(f, "properties", "right_rotation"));   // Nexo already turns it with limited_placing
+        Assert.Equal(new[] { "0,0,0", "0,1,0" }, Barriers(f));
+    }
+
+    [Fact]
+    public void Wall_furniture_keeps_its_hitbox()
+    {
+        var f = Furniture(Frame + "        solid: false\n        placeable_on:\n          floor: false\n          walls: true\n", Box("0,0,0", "16,16,2"));
+        Assert.Empty(Barriers(f));
+        Assert.NotNull(Nodes.Get(f, "hitbox", "interactions"));
+        Assert.Null(f["rotatable"]);
+    }
+}
+
 public class OraxenFurnitureTests
 {
+    [Fact]
+    public void Oraxen_floor_furniture_gets_missing_barriers_and_keeps_its_own()
+    {
+        using var tmp = new TempDir();
+        var root = Path.Combine(tmp.Path, "in", "Oraxen");
+        Directory.CreateDirectory(Path.Combine(root, "items"));
+        Directory.CreateDirectory(Path.Combine(root, "pack", "models"));
+        File.WriteAllText(Path.Combine(root, "settings.yml"), "Plugin:\n  language: english\n");
+        File.WriteAllText(Path.Combine(root, "pack", "models", "shelf.json"), "{\"elements\":[{\"from\":[0,0,0],\"to\":[16,32,16],\"faces\":{}}]}");
+        const string pack = "  Pack:\n    generate_model: false\n    model: shelf\n";
+        File.WriteAllText(Path.Combine(root, "items", "f.yml"),
+            "shelf:\n  material: PAPER\n" + pack + "  Mechanics:\n    furniture:\n      limited_placing:\n        floor: true\n" +
+            "own:\n  material: PAPER\n" + pack + "  Mechanics:\n    furniture:\n      limited_placing:\n        floor: true\n      barriers:\n      - {x: 1, y: 0, z: 0}\n");
+        var r = Convert.Run(root, Path.Combine(tmp.Path, "out"));
+        var y = YamlIO.Load(Directory.EnumerateFiles(Path.Combine(r.OutputNexo, "items"), "f.yml", SearchOption.AllDirectories).Single());
+        Assert.Equal(new[] { "0,0,0", "0,1,0" }, Nodes.StringList(y, "shelf", "Mechanics", "furniture", "hitbox", "barriers"));
+        Assert.Equal(new[] { "1,0,0" }, Nodes.StringList(y, "own", "Mechanics", "furniture", "hitbox", "barriers"));
+        foreach (var id in new[] { "shelf", "own" }) Assert.True(Nodes.GetBool(y, false, id, "Mechanics", "furniture", "rotatable", "on_sneak"));
+    }
+
     [Fact]
     public void Oraxen_lights_go_above_the_barriers_in_fix_mode()
     {

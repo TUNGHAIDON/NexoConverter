@@ -55,6 +55,7 @@ public static class Fixups
     {
         new DuplicateItemIdsFixup(),
         new StateTextureModelsFixup(),
+        new FurnitureBarriersFixup(),
         new ArmorEquippableFixup(),
         new CmdComponentFixup(),
         new VanillaItemDefinitionsFixup(),

@@ -612,7 +612,8 @@ internal sealed class IaConversion
             bool asStand = adjust == "armor_stand";
             Nodes.Set(fn, asStand ? "0.65,0.65,0.65" : "0.5,0.5,0.5", "properties", "scale");
             Nodes.Set(fn, asStand ? "0,1.7,0" : "0,0,0", "properties", "translation");
-            if (!asStand) Nodes.Set(fn, "0.707,0,0,-0.707", "properties", "right_rotation");
+            // fix: with limited_placing Nexo turns FIXED furniture to the surface itself; a second turn lays the model on its side
+            if (!asStand && !(_fix && Nodes.Map(iaF, "placeable_on") != null)) Nodes.Set(fn, "0.707,0,0,-0.707", "properties", "right_rotation");
         }
 
         YMap h = AsMap(iaF["hitbox"]);

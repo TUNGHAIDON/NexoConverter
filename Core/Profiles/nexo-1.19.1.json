@@ -5,6 +5,7 @@
   "fixups": [
     "item.duplicate-ids",
     "item.state-models",
+    "item.furniture-barriers",
     "item.armor-equippable",
     "item.cmd-component",
     "item.vanilla-definitions",
