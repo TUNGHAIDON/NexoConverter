@@ -6,6 +6,12 @@ namespace NexoConverter.Tests;
 public class YamlIOTests
 {
     [Theory]
+    [InlineData("a: &x [*x]\n")]
+    [InlineData("? &x [*x]\n: 1\n")]
+    public void SelfReferencingAlias_Throws_InsteadOfCrashing(string yaml) =>
+        Assert.Throws<InsufficientExecutionStackException>(() => YamlIO.Parse(yaml));
+
+    [Theory]
     [InlineData("a: 1\nb: text\n")]
     [InlineData("list:\n- one\n- two\n")]
     [InlineData("nested:\n  key: value\n  number: 1.5\n  flag: true\n")]

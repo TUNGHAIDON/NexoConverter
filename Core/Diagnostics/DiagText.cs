@@ -84,7 +84,7 @@ public static class DiagText
         ["fix.atlas.missing-sources"] = ("Atlas liệt kê texture không tồn tại: bỏ các dòng đó", "Atlases listing textures that do not exist: those lines are removed"),
         ["fix.model.unused-broken"] = ("Model hỏng mà không item nào dùng: bỏ ra để log Nexo sạch", "Broken models no item uses: left out so Nexo's log is clean"),
         ["fix.font.glyph-nexo-chars"] = ("Glyph trùng ký tự với glyph của Nexo (hỏng menu Nexo): đổi sang ký tự khác và báo lại", "Glyphs using a character of Nexo's own glyphs (breaks Nexo menus): given another character, and reported"),
-        ["fix.font.vanilla-glyphs"] = ("Glyph dùng ảnh Minecraft đã bị xoá làm hỏng mọi emoji: tách ra font riêng", "Glyphs using images Minecraft removed break every emoji: moved to their own font"),
+        ["fix.font.vanilla-glyphs"] = ("Glyph dùng ảnh Minecraft đã bị xoá làm hỏng mọi emoji: tách ra font riêng, ảnh không còn thì bỏ glyph", "Glyphs using images Minecraft removed break every emoji: moved to their own font, left out when the image is gone"),
         ["fix.texture.power-of-two"] = ("Texture item cỡ lẻ (vd. 20x20) bị mờ: phóng lên cỡ 2ⁿ, giữ nét pixel", "Item textures of odd sizes (e.g. 20x20) look blurry: scaled to a power of two, pixels stay crisp"),
 
         // ---- server log patterns (ids from the Nexo profile's logPatterns)

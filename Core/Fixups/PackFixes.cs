@@ -375,39 +375,52 @@ public sealed class MissingFontTexturesFix : IPackJsonFix
 /// a font of their own per texture, nexo:vanilla_glyphs/<texture path>. The client rejects a whole font when one
 /// bitmap is missing, and newer clients drop vanilla textures (item/filled_map_markings, item/spawn_egg in 26.x):
 /// in nexo:default that would break every Nexo glyph (menu backgrounds), in one shared font every emoji.
+/// A texture the server's own Minecraft version does not have can never be drawn: that glyph is left out.
 /// </summary>
 public sealed class VanillaGlyphFontFixup : IFixup
 {
     public const string FontPrefix = "nexo:vanilla_glyphs/";
     public string Id => "font.vanilla-glyphs";
     public FixupGroup Group => FixupGroup.Pack;
-    public string Description => "Give glyphs that use vanilla textures (not in the pack) a font per texture (" + FontPrefix + "<path>) so a client missing one breaks only that glyph";
+    public string Description => "Give glyphs that use vanilla textures (not in the pack) a font per texture (" + FontPrefix + "<path>) so a client missing one breaks only that glyph; leave out glyphs whose texture that Minecraft version does not have";
 
     public void Apply(FixupContext ctx)
     {
         var glyphs = Path.Combine(ctx.Root, "glyphs");
         if (!Directory.Exists(glyphs)) return;
         var shipped = Directory.Exists(ctx.PackDir) ? new PackSanitizer.TextureIndex(ctx.PackDir).Keys : new HashSet<string>();
+        using var jar = ctx.Options.VanillaJar is { } vj && File.Exists(vj) ? System.IO.Compression.ZipFile.OpenRead(vj) : null;
+        // no jar chosen: only the textures every version since 1.21.5 lacks (spawn eggs got one texture each)
+        bool Gone(string path) => jar != null ? jar.GetEntry($"assets/minecraft/textures/{path}.png") == null : path is "item/spawn_egg" or "item/spawn_egg_overlay";
         int moved = 0;
         foreach (var f in Directory.EnumerateFiles(glyphs, "*.yml", SearchOption.AllDirectories))
         {
             ctx.Ct.ThrowIfCancellationRequested();
             YMap y;
             try { y = YamlIO.Load(f); } catch { continue; }
-            int before = moved;
-            foreach (var (id, g) in Nodes.ChildMaps(y))
+            bool changed = false;
+            foreach (var (id, g) in Nodes.ChildMaps(y).ToList())
             {
                 var tex = Nodes.GetString(g, null, "texture");
                 if (tex == null || Nodes.Has(g, "font")) continue;
                 if (tex.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) tex = tex[..^4];
                 var key = tex.Contains(':') ? tex : "minecraft:" + tex;   // Nexo: glyph texture without namespace = minecraft
                 if (!key.StartsWith("minecraft:", StringComparison.Ordinal) || shipped.Contains(key)) continue;
-                var font = FontPrefix + key["minecraft:".Length..];
+                var path = key["minecraft:".Length..];
+                changed = true;
+                if (Gone(path))
+                {
+                    y.Remove(id);
+                    ctx.Fixed(Id, f, LogLevel.Warn, $"Left out glyph {id} ({FileUtil.Rel(ctx.Root, f)}): Minecraft no longer has its texture {key}");
+                    continue;
+                }
+                var font = FontPrefix + path;
                 g["font"] = font;
                 moved++;
                 lock (ctx.Records) ctx.Records.Add(new FixRecord(Id, FileUtil.Rel(ctx.Root, f), $"{id}: vanilla texture {key}, font {font}"));
             }
-            if (moved > before) YamlIO.Save(y, f);
+            if (!changed) continue;
+            if (y.Count > 0) YamlIO.Save(y, f); else File.Delete(f);
         }
         if (moved > 0) ctx.Log.Warn($"Gave {moved} glyph(s) using vanilla textures a font per texture ({FontPrefix}...): a client without one of those textures would otherwise reject nexo:default (Nexo menus)");
     }

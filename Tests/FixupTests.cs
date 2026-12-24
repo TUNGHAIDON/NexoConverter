@@ -219,6 +219,29 @@ public class FixupTests : IDisposable
         Assert.Single(ctx.Records);
     }
 
+    [Theory]
+    [InlineData(false, "apple,map")]   // no jar: only the textures known to be gone
+    [InlineData(true, "apple")]
+    public void Glyphs_on_textures_minecraft_no_longer_has_are_left_out(bool withJar, string kept)
+    {
+        Write("glyphs/a.yml",
+            "apple:\n  texture: minecraft:item/apple\n  char: a\n" +
+            "egg:\n  texture: minecraft:item/spawn_egg\n  char: b\n" +
+            "map:\n  texture: item/some_map.png\n  char: c\n");
+        Write("glyphs/eggs.yml", "egg2:\n  texture: minecraft:item/spawn_egg_overlay\n  char: d\n");
+        var o = new ConvertOptions();
+        if (withJar)
+        {
+            o.VanillaJar = Path.Combine(Root, "client.jar");
+            using var z = System.IO.Compression.ZipFile.Open(o.VanillaJar, System.IO.Compression.ZipArchiveMode.Create);
+            z.CreateEntry("assets/minecraft/textures/item/apple.png");
+        }
+        var ctx = Apply(new VanillaGlyphFontFixup(), Ctx(o));
+        Assert.Equal(kept.Split(','), YamlIO.Load(Path.Combine(Root, "glyphs/a.yml")).Keys);
+        Assert.False(File.Exists(Path.Combine(Root, "glyphs/eggs.yml")));
+        Assert.Equal(4, ctx.Records.Count);
+    }
+
     [Fact]
     public void Glyph_using_a_char_of_nexo_glyphs_gets_a_free_one()
     {

@@ -230,7 +230,10 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
         Content (all on by default; each flag leaves that feature out of the output):
           --no-settings      plugin settings (settings.yml, mechanics.yml, messages/)
           --no-pack          resource pack (pack/)
-          --no-items         items (items/)
+          --no-items         every item (items/) and the recipes that use them
+          --no-plain-items   items of no other kind (weapons, tools, food, cosmetics)
+          --no-furniture     furniture items
+          --no-blocks        custom block items
           --no-mob-armor     custom mob armor items (horse/wolf/llama/nautilus armor, saddles, harness)
           --no-elytra        custom elytra items (ELYTRA material, glider, CustomArmor.elytra)
           --no-player-armor  custom player armor items (CustomArmor layers, equippable asset_id, armor materials)
@@ -294,6 +297,9 @@ for (int i = 2; i < args.Length; i++)
     {
         case "--mode": var m = args[++i].ToLowerInvariant(); only = m == "auto" ? null : m; break;
         case "--no-items": o.ConvertItems = false; break;
+        case "--no-plain-items": o.ConvertPlainItems = false; break;
+        case "--no-furniture": o.ConvertFurniture = false; break;
+        case "--no-blocks": o.ConvertBlocks = false; break;
         case "--no-glyphs": o.ConvertGlyphs = false; break;
         case "--no-recipes": o.ConvertRecipes = false; break;
         case "--no-pack": o.ConvertResourcePack = false; break;

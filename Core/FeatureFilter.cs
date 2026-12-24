@@ -9,9 +9,10 @@ namespace NexoConverter.Core;
 public enum ConvertFeature
 {
     Settings, ResourcePack, Items, MobArmor, Elytras, PlayerArmor, Glyphs, Sounds, Paintings, MusicDiscs, Dialogs, Recipes, Furniture,
+    PlainItems, Blocks,
 }
 
-/// <summary>What kind of special item a config entry is (several may apply).</summary>
+/// <summary>What kind of item a config entry is (<see cref="FeatureFilter.Classify"/> returns exactly one).</summary>
 [Flags]
 public enum ItemTraits
 {
@@ -22,6 +23,9 @@ public enum ItemTraits
     MusicDisc = 8,
     Painting = 16,
     Furniture = 32,
+    Block = 64,
+    /// <summary>Everything else: weapons, tools, food, cosmetics...</summary>
+    Plain = 128,
 }
 
 /// <summary>
@@ -42,18 +46,18 @@ public static class FeatureFilter
     /// <summary>CustomArmor keys of the Custom Mob Armor page (wolf/llama/horse/nautilus armor, saddles, harness).</summary>
     private static readonly Regex MobArmorKey = new(@"^(wolf_armor|llama_armor|horse_armor|nautilus_armor|[a-z_]*saddle|harness)$",
         RegexOptions.CultureInvariant);
-    private static readonly Regex PlayerIdRegex = new(@"_(helmet|chestplate|leggings|boots)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly Regex MobIdRegex = new(@"_(wolf_armor|llama_armor|horse_armor|nautilus_armor)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly HashSet<string> PlayerSlots = new(StringComparer.OrdinalIgnoreCase) { "HEAD", "CHEST", "LEGS", "FEET" };
     private static readonly HashSet<string> MobSlots = new(StringComparer.OrdinalIgnoreCase) { "BODY", "SADDLE" };
 
     /// <summary>
-    /// Classifies one item entry. Works on Nexo/Oraxen item configs (material, Components, Pack/CustomArmor, Mechanics)
-    /// and on ItemsAdder item configs (resource.material, behaviours, equipment, specific_properties.armor).
+    /// The one kind an item entry belongs to. The structure decides first (furniture, block, disc, painting, elytra, mob
+    /// armor), because materials such as PAPER or LEATHER_BOOTS are used for anything; then armor material or armor
+    /// structure; what is left is a plain item. Works on Nexo/Oraxen item configs (material, Components,
+    /// Pack/CustomArmor, Mechanics) and on ItemsAdder ones (resource.material, behaviours, equipment, specific_properties).
     /// </summary>
     public static ItemTraits Classify(string id, YMap item)
     {
-        var t = ItemTraits.None;
         string material = (Nodes.GetString(item, null, "material") ?? Nodes.GetString(item, null, "resource", "material") ?? "")
             .Trim().ToUpperInvariant();
         var comps = Nodes.Map(item, "Components");
@@ -62,55 +66,71 @@ public static class FeatureFilter
         bool hasAsset = Nodes.GetString(equip, null, "asset_id") != null || Nodes.GetString(equip, null, "model") != null;
         var ca = Nodes.Map(item, "CustomArmor") ?? Nodes.Map(item, "Pack", "CustomArmor");
 
-        // elytra
+        if (IsFurniture(item)) return ItemTraits.Furniture;
+        if (IsBlock(item)) return ItemTraits.Block;
+
+        if (Nodes.Has(comps, "jukebox_playable") || material.StartsWith("MUSIC_DISC_", StringComparison.Ordinal)
+            || Nodes.Has(item, "Mechanics", "music_disc") || Nodes.Has(item, "behaviours", "music_disc"))
+            return ItemTraits.MusicDisc;
+
+        if (Nodes.Has(comps, "painting_variant") || material == "PAINTING") return ItemTraits.Painting;
+
         if (material == "ELYTRA" || Nodes.Has(comps, "glider") || Nodes.Has(ca, "elytra")
             || Nodes.Has(item, "Mechanics", "elytra") || Nodes.Has(item, "behaviours", "elytra"))
-            t |= ItemTraits.Elytra;
+            return ItemTraits.Elytra;
 
-        // mob armor
-        // (a material alone says nothing: LEATHER_HORSE_ARMOR is the usual base of dyeable cosmetics/backpacks;
+        // (a mob armor material alone says nothing: LEATHER_HORSE_ARMOR is the usual base of dyeable cosmetics/backpacks;
         //  Oraxen-style sets are recognised by id suffix + material like Nexo's CustomArmorType.itemIdRegex)
         bool mobKey = ca != null && ca.Keys.Any(k => MobArmorKey.IsMatch(k));
         if (mobKey || MobSlots.Contains(slot) && hasAsset
             || MobArmorMaterial.IsMatch(material) && MobIdRegex.IsMatch(id)
             || Nodes.GetString(item, "", "specific_properties", "armor", "slot") is { } iaSlot && MobSlots.Contains(iaSlot))
-            t |= ItemTraits.MobArmor;
+            return ItemTraits.MobArmor;
 
-        // player armor
-        if ((t & (ItemTraits.Elytra | ItemTraits.MobArmor)) == 0)
-        {
-            bool layers = ca != null && (ca.ContainsKey("layer1") || ca.ContainsKey("layer2") || ca.ContainsKey("id"));
-            if (layers || PlayerArmorMaterial.IsMatch(material) && PlayerIdRegex.IsMatch(id)
-                || hasAsset && (slot.Length == 0 || PlayerSlots.Contains(slot))
-                || Nodes.Has(item, "trim_pattern") || Nodes.Has(item, "equipment") || Nodes.Has(item, "specific_properties", "armor"))
-                t |= ItemTraits.PlayerArmor;
-        }
+        bool layers = ca != null && (ca.ContainsKey("layer1") || ca.ContainsKey("layer2") || ca.ContainsKey("id"));
+        if (PlayerArmorMaterial.IsMatch(material) || layers || PlayerSlots.Contains(slot) || hasAsset && slot.Length == 0
+            || Nodes.Has(item, "trim_pattern") || Nodes.Has(item, "equipment") || Nodes.Has(item, "specific_properties", "armor")
+            || Nodes.GetBool(item, false, "behaviours", "hat"))
+            return ItemTraits.PlayerArmor;
 
-        // music discs
-        if (Nodes.Has(comps, "jukebox_playable") || material.StartsWith("MUSIC_DISC_", StringComparison.Ordinal)
-            || Nodes.Has(item, "Mechanics", "music_disc") || Nodes.Has(item, "behaviours", "music_disc"))
-            t |= ItemTraits.MusicDisc;
-
-        // paintings
-        if (Nodes.Has(comps, "painting_variant") || material == "PAINTING")
-            t |= ItemTraits.Painting;
-
-        // furniture / custom blocks
-        if (IsFurniture(item)) t |= ItemTraits.Furniture;
-        return t;
+        return ItemTraits.Plain;
     }
 
-    private static readonly string[] BlockMechanics = { "furniture", "custom_block", "noteblock", "stringblock", "chorusblock" };
-
-    /// <summary>Furniture or a custom block: Mechanics.furniture/custom_block/noteblock/stringblock (Nexo, Oraxen),
-    /// behaviours.furniture/block or specific_properties.block (ItemsAdder).</summary>
-    public static bool IsFurniture(YMap item)
+    /// <summary>Classifies entries that may build on each other: a plain-looking item with a template (ItemsAdder:
+    /// variant_of) is of the template's kind.</summary>
+    public static Dictionary<string, ItemTraits> ClassifyAll(IEnumerable<KeyValuePair<string, YMap>> entries)
     {
-        foreach (var m in BlockMechanics)
-            if (Nodes.Has(item, "Mechanics", m)) return true;
-        return Nodes.Has(item, "behaviours", "furniture") || Nodes.Has(item, "behaviours", "block")
-            || Nodes.Has(item, "specific_properties", "block");
+        var maps = new Dictionary<string, YMap>(StringComparer.Ordinal);
+        foreach (var kv in entries) maps[kv.Key] = kv.Value;
+        var kinds = new Dictionary<string, ItemTraits>(StringComparer.Ordinal);
+        foreach (var (id, map) in maps)
+        {
+            var kind = Classify(id, map);
+            var seen = new HashSet<string>(StringComparer.Ordinal) { id };
+            for (var t = TemplateOf(map); kind == ItemTraits.Plain && t != null && seen.Add(t) && maps.TryGetValue(t, out var parent); t = TemplateOf(parent))
+                kind = Classify(t, parent);
+            kinds[id] = kind;
+        }
+        return kinds;
     }
+
+    private static string? TemplateOf(YMap item)
+    {
+        var t = Nodes.GetString(item, null, "template") ?? Nodes.GetString(item, null, "variant_of");
+        return t?[(t.IndexOf(':') + 1)..];
+    }
+
+    private static readonly string[] BlockMechanics = { "custom_block", "noteblock", "stringblock", "chorusblock" };
+
+    /// <summary>Mechanics.furniture (Nexo, Oraxen) or behaviours.furniture (ItemsAdder).</summary>
+    public static bool IsFurniture(YMap item) =>
+        Nodes.Has(item, "Mechanics", "furniture") || Nodes.Has(item, "behaviours", "furniture");
+
+    /// <summary>Mechanics.custom_block/noteblock/stringblock/chorusblock (Nexo, Oraxen), behaviours.block or
+    /// specific_properties.block (ItemsAdder).</summary>
+    public static bool IsBlock(YMap item) =>
+        BlockMechanics.Any(m => Nodes.Has(item, "Mechanics", m))
+        || Nodes.Has(item, "behaviours", "block") || Nodes.Has(item, "specific_properties", "block");
 
     /// <summary>Item traits that are switched off by the options.</summary>
     public static ItemTraits DisabledTraits(ConvertOptions o)
@@ -123,6 +143,8 @@ public static class FeatureFilter
         if (!o.ConvertMusicDiscs || !o.ConvertSounds) t |= ItemTraits.MusicDisc;
         if (!o.ConvertPaintings) t |= ItemTraits.Painting;
         if (!o.ConvertFurniture) t |= ItemTraits.Furniture;
+        if (!o.ConvertBlocks) t |= ItemTraits.Block;
+        if (!o.ConvertPlainItems) t |= ItemTraits.Plain;
         return t;
     }
 
@@ -140,7 +162,8 @@ public static class FeatureFilter
         if (!o.ConvertPaintings) Remove(nexo, log, "paintings", "paintings.yml");
         if (!o.ConvertDialogs) Remove(nexo, log, "dialogs", "dialogs");
         if (!o.ConvertGlyphs) Remove(nexo, log, "glyphs", "glyphs");
-        if (!o.ConvertRecipes) Remove(nexo, log, "recipes", "recipes");
+        // recipes point at the converted items
+        if (!o.ConvertRecipes || !o.ConvertItems) Remove(nexo, log, "recipes", "recipes");
         if (!o.ConvertItems) Remove(nexo, log, "items", "items");
         if (!o.ConvertResourcePack) Remove(nexo, log, "resource pack", "pack");
 
@@ -182,21 +205,32 @@ public static class FeatureFilter
         if (off != ItemTraits.None && Directory.Exists(items))
         {
             var perTrait = new Dictionary<ItemTraits, int>();
+            var files = new List<(string File, YMap Yaml)>();
             foreach (var f in YamlFiles(items))
             {
                 ct.ThrowIfCancellationRequested();
-                YMap y;
-                try { y = YamlIO.Load(f); } catch { continue; }
+                try { files.Add((f, YamlIO.Load(f))); } catch { }
+            }
+            var entries = files.SelectMany(x => Nodes.ChildMaps(x.Yaml)).ToList();
+            var kinds = ClassifyAll(entries);
+            // a template of a kept item stays, whatever its own kind
+            var needed = new HashSet<string>(StringComparer.Ordinal);
+            var maps = entries.GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.Last().Value, StringComparer.Ordinal);
+            foreach (var (id, map) in maps)
+                if ((kinds[id] & off) == ItemTraits.None)
+                    for (var t = TemplateOf(map); t != null && needed.Add(t) && maps.TryGetValue(t, out var parent); t = TemplateOf(parent)) { }
+            foreach (var (f, y) in files)
+            {
+                ct.ThrowIfCancellationRequested();
                 bool changed = false;
                 foreach (var kv in Nodes.ChildMaps(y).ToList())
                 {
-                    var traits = Classify(kv.Key, kv.Value) & off;
-                    if (traits == ItemTraits.None) continue;
+                    var kind = kinds[kv.Key];
+                    if ((kind & off) == ItemTraits.None || needed.Contains(kv.Key)) continue;
                     y.Remove(kv.Key);
                     removed.Add(kv.Key);
                     changed = true;
-                    foreach (var tr in Enum.GetValues<ItemTraits>())
-                        if (tr != ItemTraits.None && traits.HasFlag(tr)) { perTrait.TryGetValue(tr, out var n); perTrait[tr] = n + 1; break; }
+                    perTrait[kind] = perTrait.GetValueOrDefault(kind) + 1;
                 }
                 if (!changed) continue;
                 if (Nodes.ChildMaps(y).Any()) YamlIO.Save(y, f);

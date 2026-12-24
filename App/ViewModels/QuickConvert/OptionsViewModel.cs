@@ -56,7 +56,7 @@ public sealed class OptionsViewModel : ObservableObject
     {
         FeatureVm F(ConvertFeature f, string icon, string? doc, string? depends = null)
         {
-            var vm = new FeatureVm(f, icon, doc == null ? "" : Docs + doc) { DependsKey = depends };
+            var vm = new FeatureVm(f, icon, doc == null ? "" : (doc.StartsWith("mechanics/") ? "https://docs.nexomc.com/" : Docs) + doc) { DependsKey = depends };
             vm.Changed += OnFeatureChanged;
             _features[f] = vm;
             return vm;
@@ -64,24 +64,22 @@ public sealed class OptionsViewModel : ObservableObject
         var groups = new List<FeatureGroupVm>
         {
             new() { TitleKey = "FG.Core", Features = { F(ConvertFeature.Settings, "", "plugin-settings"), F(ConvertFeature.ResourcePack, "", "resourcepack") } },
+            // Items is the master switch, the rows below it are the kinds of items (FeatureFilter.Classify)
             new() { TitleKey = "FG.Items", Features =
             {
-                F(ConvertFeature.Items, "", "items"), F(ConvertFeature.Recipes, "", null, "F.NeedsItems"),
-                F(ConvertFeature.Furniture, "", "mechanics/furniture-mechanics", "F.NeedsItems"),
-            } },
-            new() { TitleKey = "FG.Armor", Features =
-            {
+                F(ConvertFeature.Items, "", "items"),
+                F(ConvertFeature.PlainItems, "", "items", "F.NeedsItems"),
                 F(ConvertFeature.PlayerArmor, "", "custom-armors", "F.NeedsItems"),
                 F(ConvertFeature.MobArmor, "", "custom-mob-armor-1.21.2+", "F.NeedsItems"),
                 F(ConvertFeature.Elytras, "", "custom-elytras-1.21.2+", "F.NeedsItems"),
-            } },
-            new() { TitleKey = "FG.Glyphs", Features = { F(ConvertFeature.Glyphs, "", "glyphs") } },
-            new() { TitleKey = "FG.Sounds", Features =
-            {
-                F(ConvertFeature.Sounds, "", "sounds"),
+                F(ConvertFeature.Furniture, "", "mechanics/furniture-mechanics", "F.NeedsItems"),
+                F(ConvertFeature.Blocks, "", "mechanics/custom-block-mechanics", "F.NeedsItems"),
                 F(ConvertFeature.Paintings, "", "custom-paintings", "F.NeedsItems"),
                 F(ConvertFeature.MusicDiscs, "", "custom-music-discs", "F.NeedsItemsSounds"),
+                F(ConvertFeature.Recipes, "", null, "F.NeedsItems"),
             } },
+            new() { TitleKey = "FG.Glyphs", Features = { F(ConvertFeature.Glyphs, "", "glyphs") } },
+            new() { TitleKey = "FG.Sounds", Features = { F(ConvertFeature.Sounds, "", "sounds") } },
             new() { TitleKey = "FG.Dialogs", Features = { F(ConvertFeature.Dialogs, "", "dialogs") } },
         };
         var off = SettingsService.Current.Defaults.DisabledFeatures;
@@ -116,14 +114,14 @@ public sealed class OptionsViewModel : ObservableObject
             f.IsAvailable = f.Feature switch
             {
                 ConvertFeature.Recipes or ConvertFeature.PlayerArmor or ConvertFeature.MobArmor or ConvertFeature.Elytras or ConvertFeature.Paintings
-                    or ConvertFeature.Furniture => items,
+                    or ConvertFeature.Furniture or ConvertFeature.Blocks or ConvertFeature.PlainItems => items,
                 ConvertFeature.MusicDiscs => items && sounds,
                 _ => true,
             };
     }
 
     public bool AllFeaturesOn => _features.Values.All(f => f.IsOn);
-    public string FeaturesSummary => Loc.F("F.Summary", _features.Values.Count(f => f.IsOn), _features.Count);
+    public string FeaturesSummary => Loc.F("F.Summary", _features.Values.Count(f => f.IsEffective), _features.Count);
     public string AllFeaturesLabel => Loc.T(AllFeaturesOn ? "F.SelectNone" : "F.SelectAll");
 
     private void SetAllFeatures(bool on)
@@ -220,7 +218,7 @@ public sealed class OptionsViewModel : ObservableObject
             Profile = NexoProfile.Active,
         };
         // the scan categories' checkboxes are the same switches as the options panel
-        foreach (var f in _features.Values) o[f.Feature] = f.IsOn;
+        foreach (var f in _features.Values) o[f.Feature] = f.IsEffective;
         // only exclude unchecked sub-entries of shown categories that are themselves enabled; a switched-off
         // category without its own feature (model & texture folders) leaves out all of its entries
         foreach (var c in scan.Categories)

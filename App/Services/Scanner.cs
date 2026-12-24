@@ -1,9 +1,10 @@
 using System.IO;
 using NexoConverter.Core;
+using NexoConverter.ItemsAdder;
 
 namespace NexoConverter.App.Services;
 
-public enum CategoryKind { Items, Armor, Furniture, Glyphs, Recipes, Assets, ResourcePack, Settings }
+public enum CategoryKind { Items, PlainItems, Armor, Furniture, Blocks, Glyphs, Recipes, Assets, ResourcePack, Settings }
 
 /// <summary>A selectable piece of input: a file or folder relative to a plugin root.</summary>
 public sealed class ScanEntry
@@ -14,6 +15,8 @@ public sealed class ScanEntry
     public required string Label { get; init; }
     /// <summary>Number of entries (items, glyphs, recipes...) or files for pack entries.</summary>
     public int Count { get; set; }
+    /// <summary>Items entries: how many of <see cref="Count"/> belong to each item kind.</summary>
+    public Dictionary<ConvertFeature, int>? ByFeature { get; set; }
     public int Files { get; set; }
     public long Bytes { get; set; }
     public string? Error { get; set; }
@@ -96,8 +99,6 @@ public static class Scanner
                 case CategoryKind.Glyphs: result.Present.Add(ConvertFeature.Glyphs); break;
                 case CategoryKind.Recipes: result.Present.Add(ConvertFeature.Recipes); break;
                 case CategoryKind.ResourcePack: result.Present.Add(ConvertFeature.ResourcePack); break;
-                case CategoryKind.Armor: result.Present.Add(ConvertFeature.PlayerArmor); break;
-                case CategoryKind.Furniture: result.Present.Add(ConvertFeature.Furniture); break;
             }
         return result;
     }
@@ -115,15 +116,38 @@ public static class Scanner
         }
     }
 
-    private static void AddTraits(HashSet<ConvertFeature> present, ItemTraits t)
+    /// <summary>Adds the Items entry of one file and, for the kinds with their own category, the part of it they take.</summary>
+    private static void AddItems(Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, ScanEntry e, IEnumerable<KeyValuePair<string, YMap>> items)
     {
-        if (t.HasFlag(ItemTraits.Elytra)) present.Add(ConvertFeature.Elytras);
-        if (t.HasFlag(ItemTraits.PlayerArmor)) present.Add(ConvertFeature.PlayerArmor);
-        if (t.HasFlag(ItemTraits.MobArmor)) present.Add(ConvertFeature.MobArmor);
-        if (t.HasFlag(ItemTraits.MusicDisc)) present.Add(ConvertFeature.MusicDiscs);
-        if (t.HasFlag(ItemTraits.Painting)) present.Add(ConvertFeature.Paintings);
-        if (t.HasFlag(ItemTraits.Furniture)) present.Add(ConvertFeature.Furniture);
+        e.ByFeature = FeatureFilter.ClassifyAll(items).Values.GroupBy(FeatureOf).ToDictionary(g => g.Key, g => g.Count());
+        e.Count = e.ByFeature.Values.Sum();
+        cat(CategoryKind.Items).Entries.Add(e);
+        foreach (var (f, n) in e.ByFeature)
+        {
+            present.Add(f);
+            CategoryKind? kind = f switch
+            {
+                ConvertFeature.PlainItems => CategoryKind.PlainItems,
+                ConvertFeature.PlayerArmor => CategoryKind.Armor,
+                ConvertFeature.Furniture => CategoryKind.Furniture,
+                ConvertFeature.Blocks => CategoryKind.Blocks,
+                _ => null,
+            };
+            if (kind is { } k) cat(k).Entries.Add(new ScanEntry { Root = e.Root, RelPath = e.RelPath, Label = e.Label, Count = n, Files = e.Files, Bytes = e.Bytes });
+        }
     }
+
+    private static ConvertFeature FeatureOf(ItemTraits t) => t switch
+    {
+        ItemTraits.Elytra => ConvertFeature.Elytras,
+        ItemTraits.PlayerArmor => ConvertFeature.PlayerArmor,
+        ItemTraits.MobArmor => ConvertFeature.MobArmor,
+        ItemTraits.MusicDisc => ConvertFeature.MusicDiscs,
+        ItemTraits.Painting => ConvertFeature.Paintings,
+        ItemTraits.Furniture => ConvertFeature.Furniture,
+        ItemTraits.Block => ConvertFeature.Blocks,
+        _ => ConvertFeature.PlainItems,
+    };
 
     // ------------------------------------------------------------------ plain resource pack
     private static void ScanResourcePack(PluginRoot root, Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, CancellationToken ct, Action<double> report)
@@ -134,11 +158,11 @@ public static class Scanner
         ct.ThrowIfCancellationRequested();
         string prefix = "Pack " + plan.PackName;
         if (plan.Items.Count > 0)
-            cat(CategoryKind.Items).Entries.Add(new ScanEntry
+            AddItems(cat, present, new ScanEntry
             {
                 Root = root, RelPath = ResourcePackConverter.ItemsMarker, Label = $"{prefix} · models → items",
-                Count = plan.Items.Count, Files = plan.Items.Select(i => i.Source).Distinct().Count(),
-            });
+                Files = plan.Items.Select(i => i.Source).Distinct().Count(),
+            }, plan.Items.Select(i => KeyValuePair.Create(i.Id, new YMap { ["material"] = i.Material })));
         foreach (var ns in FileUtil.List(Path.Combine(root.Path, "assets")).Where(Directory.Exists))
         {
             ct.ThrowIfCancellationRequested();
@@ -169,19 +193,8 @@ public static class Scanner
                 try
                 {
                     var y = YamlIO.Load(f);
-                    var children = Nodes.ChildMaps(y).ToList();
-                    e.Count = children.Count;
-                    if (kind == CategoryKind.Items)
-                    {
-                        int furniture = 0;
-                        foreach (var kv in children)
-                        {
-                            AddTraits(present, FeatureFilter.Classify(kv.Key, kv.Value));
-                            if (FeatureFilter.IsFurniture(kv.Value)) furniture++;
-                        }
-                        if (furniture > 0)
-                            cat(CategoryKind.Furniture).Entries.Add(new ScanEntry { Root = root, RelPath = rel, Label = e.Label, Count = furniture, Files = 1, Bytes = e.Bytes });
-                    }
+                    if (kind == CategoryKind.Items) { AddItems(cat, present, e, Nodes.ChildMaps(y)); continue; }
+                    e.Count = Nodes.ChildMaps(y).Count();
                 }
                 catch (Exception ex) { e.Error = ex.Message; }
                 cat(kind).Entries.Add(e);
@@ -246,7 +259,37 @@ public static class Scanner
     {
         string prefix = root.Name;
         var contents = Path.Combine(root.Path, "contents");
+        void ScanConfig(string f, string name)
+        {
+            ct.ThrowIfCancellationRequested();
+            var rel = FileUtil.Rel(root.Path, f);
+            var label = $"{prefix} · {name}";
+            long len = Len(f);
+            YMap? y = null; string? err = null;
+            try { y = YamlIO.Load(f); } catch (Exception ex) { err = ex.Message; }
+
+            int glyphs = 0, recipes = 0;
+            if (y != null)
+            {
+                glyphs = Nodes.ChildMaps(Nodes.Map(y, "font_images")).Count();
+                foreach (var kv in Nodes.ChildMaps(Nodes.Map(y, "recipes")))
+                    recipes += Nodes.ChildMaps(kv.Value).Count();
+            }
+
+            void Add(CategoryKind k, int count)
+            {
+                if (count == 0) return;
+                cat(k).Entries.Add(new ScanEntry { Root = root, RelPath = rel, Label = label, Count = count, Files = 1, Bytes = len });
+            }
+            var itemSec = Nodes.ChildMaps(Nodes.Map(y, "items")).ToList();
+            if (itemSec.Count > 0 || err != null)
+                AddItems(cat, present, new ScanEntry { Root = root, RelPath = rel, Label = label, Files = 1, Bytes = len, Error = err }, itemSec);
+            Add(CategoryKind.Glyphs, glyphs);
+            Add(CategoryKind.Recipes, recipes);
+        }
+
         var nsDirs = FileUtil.List(contents).Where(Directory.Exists).ToList();
+        var configFiles = ItemsAdderConverter.ConfigFiles(root.Path);
         int nsDone = 0;
         foreach (var nsDir in nsDirs)
         {
@@ -254,47 +297,9 @@ public static class Scanner
             report(0.9 * nsDone++ / nsDirs.Count);
             var ns = Path.GetFileName(nsDir);
             onPack(ns);
-            var configs = Path.Combine(nsDir, "configs");
-            if (Directory.Exists(configs))
-            {
-                foreach (var f in FileUtil.ListYamlFiles(configs, true).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var rel = FileUtil.Rel(root.Path, f);
-                    var label = $"{prefix} · {ns}/{FileUtil.Rel(configs, f)}";
-                    long len = Len(f);
-                    YMap? y = null; string? err = null;
-                    try { y = YamlIO.Load(f); } catch (Exception ex) { err = ex.Message; }
-
-                    int items = 0, glyphs = 0, recipes = 0, armor = 0, furniture = 0;
-                    if (y != null)
-                    {
-                        var itemSec = Nodes.Map(y, "items");
-                        foreach (var kv in Nodes.ChildMaps(itemSec))
-                        {
-                            items++;
-                            AddTraits(present, FeatureFilter.Classify(kv.Key, kv.Value));
-                            if (FeatureFilter.IsFurniture(kv.Value)) furniture++;
-                        }
-                        glyphs = Nodes.ChildMaps(Nodes.Map(y, "font_images")).Count();
-                        foreach (var kv in Nodes.ChildMaps(Nodes.Map(y, "recipes")))
-                            recipes += Nodes.ChildMaps(kv.Value).Count();
-                        armor = Nodes.ChildMaps(Nodes.Map(y, "armors_rendering")).Count()
-                              + Nodes.ChildMaps(Nodes.Map(y, "equipments")).Count();
-                    }
-
-                    void Add(CategoryKind k, int count)
-                    {
-                        if (count == 0 && !(err != null && k == CategoryKind.Items)) return;
-                        cat(k).Entries.Add(new ScanEntry { Root = root, RelPath = rel, Label = label, Count = count, Files = 1, Bytes = len, Error = err });
-                    }
-                    Add(CategoryKind.Items, items);
-                    Add(CategoryKind.Glyphs, glyphs);
-                    Add(CategoryKind.Recipes, recipes);
-                    Add(CategoryKind.Armor, armor);
-                    Add(CategoryKind.Furniture, furniture);
-                }
-            }
+            var configs = Path.Combine(nsDir, "configs") + Path.DirectorySeparatorChar;
+            foreach (var f in configFiles.Where(x => x.StartsWith(nsDir + Path.DirectorySeparatorChar, StringComparison.Ordinal)).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+                ScanConfig(f, $"{ns}/{FileUtil.Rel(f.StartsWith(configs, StringComparison.Ordinal) ? configs : nsDir, f)}");
 
             foreach (var sub in new[] { "resourcepack", "textures", "models", "sounds" })
             {
@@ -309,6 +314,10 @@ public static class Scanner
                 });
             }
         }
+
+        var itemsPacks = Path.Combine(root.Path, "data", "items_packs") + Path.DirectorySeparatorChar;
+        foreach (var f in configFiles.Where(x => x.StartsWith(itemsPacks, StringComparison.Ordinal)))
+            ScanConfig(f, "data/items_packs/" + FileUtil.Rel(itemsPacks, f));
 
         var rp = Path.Combine(root.Path, "data", "resource_pack");
         if (Directory.Exists(rp))

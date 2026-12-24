@@ -82,7 +82,7 @@ nexoconv <input folder|zip> <output folder> [options]
 
   --mode auto|oraxen|itemsadder   which source format to convert (default: auto)
   --prefer <name>                 preferred source when several are found (default: ItemsAdder)
-  --no-items --no-glyphs --no-recipes --no-pack --no-settings
+  --no-items --no-plain-items --no-furniture --no-blocks --no-glyphs --no-recipes --no-pack --no-settings
   --sounds ia|nexo                custom sounds: keep sounds.json (default) or write Nexo's sounds.yml + pack/assets/<ns>/sounds
   --plain-pack ia|nexo|external   plain resource packs: as ItemsAdder (default), Nexo items or third-party pack
   --loose off|nexo|ia             loose model .json + .png folders (no assets/): leave out (default) or build a pack

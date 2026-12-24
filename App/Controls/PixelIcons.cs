@@ -24,7 +24,9 @@ public static class PixelIcons
         ConvertFeature.Settings => "settings",
         ConvertFeature.ResourcePack => "bundle",
         ConvertFeature.Furniture => "furniture",
-        ConvertFeature.Items => "sword",
+        ConvertFeature.Items => "chest",
+        ConvertFeature.PlainItems => "sword",
+        ConvertFeature.Blocks => "block",
         ConvertFeature.Recipes => "crafting",
         ConvertFeature.PlayerArmor => "chestplate",
         ConvertFeature.MobArmor => "saddle",
@@ -39,7 +41,8 @@ public static class PixelIcons
 
     public static ImageSource? ForCategory(CategoryKind k) => Pick(k switch
     {
-        CategoryKind.Items => "sword",
+        CategoryKind.Items => "chest",
+        CategoryKind.PlainItems => "sword",
         CategoryKind.Glyphs => "glyph",
         CategoryKind.Recipes => "crafting",
         CategoryKind.ResourcePack => "bundle",

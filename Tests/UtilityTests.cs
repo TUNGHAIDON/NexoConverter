@@ -110,6 +110,36 @@ public class UtilityTests
         Assert.False(FeatureFilter.Classify("sword", Nodes.Map(sword, "sword")!).HasFlag(ItemTraits.Furniture));
     }
 
+    [Theory]
+    // the structure decides first, whatever the material
+    [InlineData("material: PAPER\nMechanics:\n  furniture:\n    barrier: true", ItemTraits.Furniture)]
+    [InlineData("material: LEATHER_BOOTS\nMechanics:\n  furniture:\n    barrier: true", ItemTraits.Furniture)]
+    [InlineData("resource:\n  material: PAPER\nbehaviours:\n  furniture:\n    entity: item_display", ItemTraits.Furniture)]
+    [InlineData("material: PAPER\nMechanics:\n  custom_block:\n    type: NOTEBLOCK", ItemTraits.Block)]
+    [InlineData("resource:\n  material: PAPER\nspecific_properties:\n  block:\n    placed_model: {}", ItemTraits.Block)]
+    [InlineData("material: PAPER\nComponents:\n  equippable:\n    slot: HEAD", ItemTraits.PlayerArmor)]
+    [InlineData("resource:\n  material: PAPER\nbehaviours:\n  hat: true", ItemTraits.PlayerArmor)]
+    // then armor materials; anything left is a plain item
+    [InlineData("material: CHAINMAIL_HELMET", ItemTraits.PlayerArmor)]
+    [InlineData("material: PAPER", ItemTraits.Plain)]
+    [InlineData("material: LEATHER_HORSE_ARMOR", ItemTraits.Plain)]
+    [InlineData("material: DIAMOND_SWORD", ItemTraits.Plain)]
+    public void Every_item_has_one_kind(string yaml, ItemTraits kind) =>
+        Assert.Equal(kind, FeatureFilter.Classify("some_id", YamlIO.Parse(yaml + "\n")));
+
+    [Fact]
+    public void Plain_items_off_keeps_the_other_kinds_and_their_templates()
+    {
+        using var t = new TempDir();
+        var items = Path.Combine(t.Path, "items");
+        Directory.CreateDirectory(items);
+        File.WriteAllText(Path.Combine(items, "a.yml"),
+            "base:\n  material: PAPER\nchair:\n  template: base\n  Mechanics:\n    furniture:\n      barrier: true\n" +
+            "red_chair:\n  template: chair\nboots:\n  material: LEATHER_BOOTS\nsword:\n  material: DIAMOND_SWORD\n");
+        FeatureFilter.Apply(t.Path, new ConvertOptions { ConvertPlainItems = false }, new ConsoleLog());
+        Assert.Equal(new[] { "base", "chair", "red_chair", "boots" }, YamlIO.Load(Path.Combine(items, "a.yml")).Keys);
+    }
+
     [Fact]
     public void Furniture_off_removes_only_furniture_items()
     {
@@ -131,6 +161,35 @@ public class UtilityTests
 
 public class ContentFilterTests
 {
+    [Fact]
+    public void Itemsadder_config_files_are_found_in_any_folder_of_a_pack()
+    {
+        using var t = new TempDir();
+        var rels = new[] { "contents/a/configs/x.yml", "contents/b/config/heads/x.yml", "contents/c/items_packs/x.yml", "contents/d/x.yml", "data/items_packs/e/x.yml" };
+        foreach (var rel in rels.Append("contents/a/configs/readme.txt").Append("storage/items_ids_cache.yml"))
+        {
+            var f = Path.Combine(t.Path, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+            File.WriteAllText(f, "a: 1\n");
+        }
+        Assert.Equal(rels, NexoConverter.ItemsAdder.ItemsAdderConverter.ConfigFiles(t.Path).Select(f => FileUtil.Rel(t.Path, f)));
+    }
+
+    [Theory]
+    [InlineData("itemsadder")]
+    [InlineData("oraxen")]
+    public void Items_off_keeps_glyphs(string fixture)
+    {
+        using var on = new TempDir();
+        using var off = new TempDir();
+        Convert.Run(TestPaths.Fixture(fixture), on.Path);
+        Convert.Run(TestPaths.Fixture(fixture), off.Path, new ConvertOptions { ConvertItems = false });
+        string Glyphs(TempDir t) => string.Join("\n", Directory.GetFiles(Path.Combine(t.Path, "Nexo", "glyphs"), "*", SearchOption.AllDirectories).Order().Select(File.ReadAllText));
+        Assert.Equal(Glyphs(on), Glyphs(off));
+        Assert.False(Directory.Exists(Path.Combine(off.Path, "Nexo", "items")));
+        Assert.False(Directory.Exists(Path.Combine(off.Path, "Nexo", "recipes")));
+    }
+
     [Fact]
     public void Plain_packs_off_keeps_itemsadder_models_and_textures()
     {

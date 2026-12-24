@@ -101,13 +101,17 @@ public sealed class FeatureVm : ObservableObject
 
     private bool _available = true;
     /// <summary>False when a feature it depends on is off (e.g. music discs need items and sounds).</summary>
-    public bool IsAvailable { get => _available; set { if (Set(ref _available, value)) OnPropertyChanged(nameof(Note)); } }
+    public bool IsAvailable { get => _available; set { if (Set(ref _available, value)) { OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(HasNote)); } } }
 
     private bool? _present;
     /// <summary>After a scan: whether the input has this kind of content (null = not scanned / unknown).</summary>
     public bool? Present { get => _present; set { if (Set(ref _present, value)) { OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(HasNote)); } } }
 
     public string? DependsKey { get; set; }
+    /// <summary>On and not blocked by a feature it depends on: what the conversion really does.</summary>
+    public bool IsEffective => IsOn && IsAvailable;
+    /// <summary>Rows that depend on another switch are indented below it.</summary>
+    public Thickness Indent => new(DependsKey != null ? 22 : 0, 0, 0, 0);
     public string Note => !IsAvailable && DependsKey != null ? Loc.T(DependsKey) : Present == false ? Loc.T("F.NotInSource") : "";
     public bool HasNote => Note.Length > 0;
     internal void RaiseTexts() { RaiseAll(); }
@@ -125,6 +129,9 @@ public sealed class EntryVm : ObservableObject
     public required ScanEntry Entry { get; init; }
     public required SelectionNode Node { get; init; }
     public required CategoryKind Kind { get; init; }
+    /// <summary>Which item kinds are converted (Items entries count only those).</summary>
+    public required Func<ConvertFeature, bool> IsEffective { get; init; }
+    public int Count => Entry.ByFeature is { } by && Kind == CategoryKind.Items ? by.Where(x => IsEffective(x.Key)).Sum(x => x.Value) : Entry.Count;
     public PathRef? Path { get; init; }
     public string? PathTip => Path?.Tip;
     /// <summary>Comes from a plain resource pack (hidden while the "Resource pack" feature is off).</summary>
@@ -139,7 +146,7 @@ public sealed class EntryVm : ObservableObject
     public void Hook() => Node.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsChecked));
     public bool IsChecked { get => Node.IsChecked; set => Node.IsChecked = value; }
     public string Label => Entry.Label;
-    public string CountText => CategoryVm.FormatCount(Kind, Entry.Count, Entry.CountIsFiles) + (Entry.CountIsFiles ? " · " + AppServices.FormatBytes(Entry.Bytes) : "");
+    public string CountText => CategoryVm.FormatCount(Kind, Count, Entry.CountIsFiles) + (Entry.CountIsFiles ? " · " + AppServices.FormatBytes(Entry.Bytes) : "");
     public bool HasError => Entry.Error != null;
     public string? ErrorTip => Entry.Error == null ? null : Loc.F("Q.BrokenTip", Entry.Error);
 }
@@ -153,10 +160,12 @@ public sealed class CategoryVm : ObservableObject, ISegment
     public List<EntryVm> AllEntries { get; } = new();
     public Brush Color { get; }
     public string Icon { get; }
-    /// <summary>Every category can be switched on/off (header checkbox). Armor and furniture are subsets of Items.</summary>
+    /// <summary>Every category can be switched on/off (header checkbox).</summary>
     public bool HasFlag => true;
-    /// <summary>Counted in the hero number (armor/furniture are already counted as items).</summary>
-    public bool CountsInTotal => Kind is not (CategoryKind.Armor or CategoryKind.Furniture or CategoryKind.Assets or CategoryKind.ResourcePack);
+    /// <summary>Item kinds shown on their own: subsets of Items.</summary>
+    private bool IsPartOfItems => Kind is CategoryKind.PlainItems or CategoryKind.Armor or CategoryKind.Furniture or CategoryKind.Blocks;
+    /// <summary>Counted in the hero number (item kinds are already counted as items).</summary>
+    public bool CountsInTotal => !IsPartOfItems && Kind is not (CategoryKind.Assets or CategoryKind.ResourcePack);
     public ImageSource? Pixel => Controls.PixelIcons.ForCategory(Kind);
     public event Action? Changed;
 
@@ -215,8 +224,8 @@ public sealed class CategoryVm : ObservableObject, ISegment
     public bool IsExpanded { get => _expanded; set { if (Set(ref _expanded, value)) ExpandedChanged?.Invoke(this); } }
 
     public string Title => Loc.T("Cat." + Kind);
-    public int Count => Entries.Sum(e => e.Entry.Count);
-    public int SelectedCount => Entries.Where(e => e.IsChecked).Sum(e => e.Entry.Count);
+    public int Count => Entries.Sum(e => e.Count);
+    public int SelectedCount => Entries.Where(e => e.IsChecked).Sum(e => e.Count);
     public int Files => Entries.Sum(e => e.Entry.Files);
     public long Bytes => Entries.Sum(e => e.Entry.Bytes);
     public int Broken => Entries.Count(e => e.HasError);
@@ -226,17 +235,17 @@ public sealed class CategoryVm : ObservableObject, ISegment
         get
         {
             bool files = Kind is CategoryKind.ResourcePack or CategoryKind.Assets;
-            int n = Entries.Where(e => e.IsChecked).Sum(e => e.Entry.Count);
+            int n = Entries.Where(e => e.IsChecked).Sum(e => e.Count);
             var s = FormatCount(Kind, n, files);
             if (files) s = AppServices.FormatBytes(Entries.Where(e => e.IsChecked).Sum(e => e.Entry.Bytes)) + " · " + s;
             return s;
         }
     }
-    public string SubText => (Kind is CategoryKind.Armor or CategoryKind.Furniture ? Loc.T("Q.PartOfItems") + " · " : "") + Loc.F("Q.CountFiles", Entries.Count);
+    public string SubText => (IsPartOfItems ? Loc.T("Q.PartOfItems") + " · " : "") + Loc.F("Q.CountFiles", Entries.Count);
     public string BrokenText => Loc.F("Q.Broken", Broken);
 
     public static string FormatCount(CategoryKind k, int n, bool files) =>
-        files ? Loc.F("Q.CountFiles", n) : k == CategoryKind.Items || k == CategoryKind.Furniture ? Loc.F("Q.CountItems", n) : Loc.F("Q.CountEntries", n);
+        files ? Loc.F("Q.CountFiles", n) : k is CategoryKind.Items or CategoryKind.PlainItems or CategoryKind.Armor or CategoryKind.Furniture or CategoryKind.Blocks ? Loc.F("Q.CountItems", n) : Loc.F("Q.CountEntries", n);
 
     public void Refresh()
     {

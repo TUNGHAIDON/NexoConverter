@@ -64,7 +64,7 @@ public enum SoundFormat
 /// <summary>User-selectable options (Nexo's converter.yml flags plus app extras).</summary>
 public sealed class ConvertOptions
 {
-    /// <summary>converter.yml convertItems (item configs).</summary>
+    /// <summary>converter.yml convertItems: the master switch of every item kind (item configs).</summary>
     public bool ConvertItems { get; set; } = true;
     /// <summary>Glyph / font_images configs. (Nexo always converts these; the app lets the user skip them.)</summary>
     public bool ConvertGlyphs { get; set; } = true;
@@ -90,8 +90,12 @@ public sealed class ConvertOptions
     public bool ConvertMusicDiscs { get; set; } = true;
     /// <summary>dialogs/ folder.</summary>
     public bool ConvertDialogs { get; set; } = true;
-    /// <summary>Furniture and custom blocks (Mechanics.furniture/custom_block, IA behaviours.furniture/block).</summary>
+    /// <summary>Furniture (Mechanics.furniture, IA behaviours.furniture).</summary>
     public bool ConvertFurniture { get; set; } = true;
+    /// <summary>Custom blocks (Mechanics.custom_block/noteblock..., IA behaviours.block).</summary>
+    public bool ConvertBlocks { get; set; } = true;
+    /// <summary>Items of no other kind: weapons, tools, food, cosmetics...</summary>
+    public bool ConvertPlainItems { get; set; } = true;
     /// <summary>
     /// Plain resource packs (folders/zips without a plugin: CMD overrides, item definitions). Off: those roots are not
     /// converted. The pack assets of ItemsAdder/Oraxen items are not affected (see <see cref="ConvertResourcePack"/>).
@@ -111,6 +115,8 @@ public sealed class ConvertOptions
             ConvertFeature.Settings => ConvertSettings,
             ConvertFeature.ResourcePack => ConvertPlainPacks,
             ConvertFeature.Furniture => ConvertFurniture,
+            ConvertFeature.Blocks => ConvertBlocks,
+            ConvertFeature.PlainItems => ConvertPlainItems,
             ConvertFeature.Items => ConvertItems,
             ConvertFeature.MobArmor => ConvertMobArmor,
             ConvertFeature.Elytras => ConvertElytras,
@@ -130,6 +136,8 @@ public sealed class ConvertOptions
                 case ConvertFeature.Settings: ConvertSettings = value; break;
                 case ConvertFeature.ResourcePack: ConvertPlainPacks = value; break;
                 case ConvertFeature.Furniture: ConvertFurniture = value; break;
+                case ConvertFeature.Blocks: ConvertBlocks = value; break;
+                case ConvertFeature.PlainItems: ConvertPlainItems = value; break;
                 case ConvertFeature.Items: ConvertItems = value; break;
                 case ConvertFeature.MobArmor: ConvertMobArmor = value; break;
                 case ConvertFeature.Elytras: ConvertElytras = value; break;
@@ -152,7 +160,7 @@ public sealed class ConvertOptions
     public bool SanitizePack { get; set; } = true;
     /// <summary>Resize flat item textures whose sides are not powers of two (Nexo: "bad resolution-ratio"). On by default (user choice 21/12); only flat item textures Nexo would blur are touched.</summary>
     public bool PowerOfTwoTextures { get; set; } = true;
-    /// <summary>Client jar of the server's Minecraft version (<see cref="MinecraftClientJar"/>): vanilla item definitions are copied from it. Null = plain model definitions.</summary>
+    /// <summary>Client jar of the server's Minecraft version (<see cref="MinecraftClientJar"/>): vanilla item definitions are copied from it, glyphs on vanilla textures it lacks are left out. Null = plain model definitions.</summary>
     public string? VanillaJar { get; set; }
     /// <summary>Also write Nexo.zip next to the output Nexo folder.</summary>
     public bool ZipOutput { get; set; }

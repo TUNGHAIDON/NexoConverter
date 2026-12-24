@@ -65,10 +65,7 @@ internal sealed class IaConversion
         _log.Progress(0.0, "collect");
 
         // 1. collect item/config YAML files
-        var configFiles = new List<string>();
-        foreach (var dir in Children(Path.Combine(_iaFolder, "contents")))
-            if (Directory.Exists(dir)) WalkYml(dir, configFiles);
-        WalkYml(Path.Combine(_iaFolder, "data", "items_packs"), configFiles);
+        var configFiles = ConfigFiles(_iaFolder);
 
         // 2. IA storage caches
         string storage = Path.Combine(_iaFolder, "storage");
@@ -99,9 +96,10 @@ internal sealed class IaConversion
         }
 
         // 5. items / glyphs / recipe collection
-        if (_opt.ConvertItems)
+        // Nexo skips the whole file with convertItems off; its font_images are glyphs, not items
+        if (_opt.ConvertItems || _fix && _opt.ConvertGlyphs)
         {
-            if (_fix) CollectArmorNamespaces(configFiles);
+            if (_fix && _opt.ConvertItems) CollectArmorNamespaces(configFiles);
             for (int i = 0; i < configFiles.Count; i++)
             {
                 _ct.ThrowIfCancellationRequested();
@@ -180,7 +178,7 @@ internal sealed class IaConversion
 
         // 2.2 items
         YMap? items = Nodes.Map(iaNode, "items");
-        if (items != null)
+        if (items != null && _opt.ConvertItems)
         {
             foreach (var kv in items)
             {
@@ -213,7 +211,7 @@ internal sealed class IaConversion
         }
 
         // 2.9 recipe collection
-        if (_opt.ConvertRecipes)
+        if (_opt.ConvertRecipes && _opt.ConvertItems)
         {
             try
             {
@@ -1149,6 +1147,15 @@ internal sealed class IaConversion
     }
 
     /// <summary>walkBottomUp().filter { extension == "yml" } (files only), depth-first in listing order.</summary>
+    /// <summary>Every config file of an ItemsAdder folder: any .yml below contents/PACK (not only configs/) and data/items_packs.</summary>
+    internal static List<string> ConfigFiles(string iaFolder)
+    {
+        var files = new List<string>();
+        foreach (var dir in Children(Path.Combine(iaFolder, "contents"))) WalkYml(dir, files);
+        WalkYml(Path.Combine(iaFolder, "data", "items_packs"), files);
+        return files;
+    }
+
     private static void WalkYml(string dir, List<string> acc)
     {
         if (!Directory.Exists(dir)) return;

@@ -99,6 +99,8 @@ public static class YamlIO
 
     private static object? Convert(YamlNode node)
     {
+        // a self-referencing alias would overflow the stack, which cannot be caught; this throws instead
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
         switch (node)
         {
             case YamlScalarNode sc:

@@ -536,13 +536,13 @@
                                                             <Border.Style>
                                                                 <Style TargetType="Border">
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsAvailable}" Value="False"><Setter Property="Opacity" Value="0.55"/></DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsAvailable}" Value="False"><Setter Property="Opacity" Value="0.55"/><Setter Property="IsEnabled" Value="False"/></DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </Border.Style>
                                                             <Grid>
                                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                                <Border Width="28" Height="28" CornerRadius="8" VerticalAlignment="Center">
+                                                                <Border Width="28" Height="28" CornerRadius="8" VerticalAlignment="Center" Margin="{Binding Indent}">
                                                                     <Border.Style>
                                                                         <Style TargetType="Border">
                                                                             <Setter Property="Background" Value="{DynamicResource B.AccentSoft}"/>

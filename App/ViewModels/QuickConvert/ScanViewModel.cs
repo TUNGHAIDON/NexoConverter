@@ -463,6 +463,8 @@ public sealed class ScanViewModel : ObservableObject
             vm.Feature = c.Kind switch
             {
                 CategoryKind.Items => _options.FeatureOf(ConvertFeature.Items),
+                CategoryKind.PlainItems => _options.FeatureOf(ConvertFeature.PlainItems),
+                CategoryKind.Blocks => _options.FeatureOf(ConvertFeature.Blocks),
                 CategoryKind.Armor => _options.FeatureOf(ConvertFeature.PlayerArmor),
                 CategoryKind.Furniture => _options.FeatureOf(ConvertFeature.Furniture),
                 CategoryKind.Glyphs => _options.FeatureOf(ConvertFeature.Glyphs),
@@ -482,7 +484,7 @@ public sealed class ScanViewModel : ObservableObject
                 }
                 // the resource-pack "models → items" marker is not a real path: open the pack root instead
                 var path = e.RelPath == ResourcePackConverter.ItemsMarker ? e.Root.Path : Path.Combine(e.Root.Path, e.RelPath.Replace('/', Path.DirectorySeparatorChar));
-                var evm = new EntryVm { Entry = e, Node = node, Kind = c.Kind, Path = MakeRef(path) };
+                var evm = new EntryVm { Entry = e, Node = node, Kind = c.Kind, IsEffective = f => _options.FeatureOf(f).IsEffective, Path = MakeRef(path) };
                 evm.Hook();
                 vm.AllEntries.Add(evm);
             }
@@ -499,7 +501,7 @@ public sealed class ScanViewModel : ObservableObject
     /// "Content to convert" decides what the scan shows: a category whose feature is off is hidden (and not
     /// converted); entries of plain resource packs are hidden while "Resource pack" is off.
     /// </summary>
-    private bool IsVisible(CategoryVm c) => (c.Feature is not { } f || f.IsOn && f.IsAvailable) && VisibleEntries(c).Any();
+    private bool IsVisible(CategoryVm c) => (c.Feature is not { } f || f.IsEffective) && VisibleEntries(c).Any();
     private IEnumerable<EntryVm> VisibleEntries(CategoryVm c)
     {
         bool plain = _options.FeatureOf(ConvertFeature.ResourcePack).IsOn;

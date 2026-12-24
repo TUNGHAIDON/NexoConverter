@@ -32,6 +32,9 @@ public sealed class ItemsAdderConverter : IConverter
                || iaStorage;
     }
 
+    /// <summary>The config files <see cref="Convert"/> reads; the app scans the same ones.</summary>
+    public static List<string> ConfigFiles(string iaFolder) => IaConversion.ConfigFiles(iaFolder);
+
     public void Convert(string workDir, string nexoFolder, ConvertOptions options, ILog log, CancellationToken ct)
         => new IaConversion(workDir, nexoFolder, options, log, ct).Run();
 }
