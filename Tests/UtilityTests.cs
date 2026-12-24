@@ -140,6 +140,41 @@ public class UtilityTests
         Assert.Equal(new[] { "base", "chair", "red_chair", "boots" }, YamlIO.Load(Path.Combine(items, "a.yml")).Keys);
     }
 
+    [Theory]
+    // own armor material, but the template's structure makes it furniture
+    [InlineData("base:\n  material: PAPER\n  Mechanics:\n    furniture: {}\nx:\n  template: base\n  material: LEATHER_HELMET\n", ItemTraits.Furniture)]
+    [InlineData("base:\n  material: PAPER\n  Mechanics:\n    furniture: {}\nlook:\n  material: STICK\nx:\n  template: [base, look]\n", ItemTraits.Furniture)]
+    // own values win over the template's, a later template over an earlier one
+    [InlineData("base:\n  material: IRON_HELMET\nx:\n  template: base\n  material: STICK\n", ItemTraits.Plain)]
+    [InlineData("a:\n  material: STICK\nb:\n  material: IRON_HELMET\nx:\n  template: [a, b]\n", ItemTraits.PlayerArmor)]
+    [InlineData("x:\n  template: y\ny:\n  template: x\n  material: IRON_HELMET\n", ItemTraits.PlayerArmor)]   // cycle
+    public void Kind_includes_what_templates_add(string yaml, ItemTraits kind) =>
+        Assert.Equal(kind, FeatureFilter.ClassifyAll(Nodes.ChildMaps(YamlIO.Parse(yaml)))["x"]);
+
+    [Fact]
+    public void Templates_may_come_from_other_files_but_own_ids_win()
+    {
+        static IEnumerable<KeyValuePair<string, YMap>> Items(string yaml) => Nodes.ChildMaps(YamlIO.Parse(yaml));
+        var others = Items("base:\n  Mechanics:\n    furniture: {}\nhat:\n  material: IRON_HELMET\n").ToDictionary(kv => kv.Key, kv => kv.Value);
+        var kinds = FeatureFilter.ClassifyAll(Items("sofa:\n  template: base\nhat:\n  material: STICK\nx:\n  template: hat\n"), others);
+        Assert.Equal(new[] { ("sofa", ItemTraits.Furniture), ("hat", ItemTraits.Plain), ("x", ItemTraits.Plain) }, kinds.Select(k => (k.Key, k.Value)));
+    }
+
+    [Theory]
+    [InlineData(ConvertFeature.Furniture, "look,sword")]
+    [InlineData(ConvertFeature.PlainItems, "base,look,sofa,chair")]   // look: a template of a kept item
+    public void Switches_follow_templates(ConvertFeature off, string kept)
+    {
+        using var t = new TempDir();
+        var items = Path.Combine(t.Path, "items");
+        Directory.CreateDirectory(items);
+        File.WriteAllText(Path.Combine(items, "a.yml"),
+            "base:\n  material: PAPER\n  Mechanics:\n    furniture:\n      barrier: true\nlook:\n  material: STICK\n" +
+            "sofa:\n  template: [base, look]\nchair:\n  template: base\n  material: LEATHER_HELMET\nsword:\n  material: DIAMOND_SWORD\n");
+        FeatureFilter.Apply(t.Path, new ConvertOptions { [off] = false }, new ConsoleLog());
+        Assert.Equal(kept.Split(','), YamlIO.Load(Path.Combine(items, "a.yml")).Keys);
+    }
+
     [Fact]
     public void Furniture_off_removes_only_furniture_items()
     {

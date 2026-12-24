@@ -622,6 +622,7 @@ internal sealed class IaConversion
             Nodes.Set(fn, "0.625,0.625,0.625", "properties", "scale");
             Nodes.Set(fn, "0,1.1885,0", "properties", "translation");
         }
+        if (_fix) TurnToPlayer(fn, iaF, isItemFrame);
 
         YMap h = AsMap(iaF["hitbox"]);
         // Nexo reads furniture block positions with toIntOrNull: "1.0" becomes 0 (barriers collapse, lights land in a
@@ -679,6 +680,23 @@ internal sealed class IaConversion
             ConvertPlaceableOn(fn, Nodes.Map(iaF, "placeable_on"));
         }
         // literal: convertBlockSounds(fn, fn) and convertPlaceableOn(fn, fn.placeable_on) are no-ops
+    }
+
+    /// <summary>
+    /// ItemsAdder places an armor stand facing the way the player looks, Nexo its display facing the player: half a turn
+    /// apart. Item frames stand as in Nexo. opposite_direction is another half turn.
+    /// </summary>
+    private static void TurnToPlayer(YMap fn, YMap iaF, bool isItemFrame)
+    {
+        bool isHead = "HEAD".Equals(Nodes.GetString(fn, null, "properties", "display_transform"), StringComparison.OrdinalIgnoreCase);
+        bool opposite = Nodes.GetBool(iaF, false, "opposite_direction");
+        if (isHead ? opposite : !(isItemFrame && opposite)) return;
+        // Nexo lays FIXED furniture against its surface: there the model's upright axis is z
+        Nodes.Set(fn, isHead ? "0,1,0,0" : "0,0,1,0", "properties", "right_rotation");
+        // the translation is applied after the turn, so it has to turn along
+        if (!isHead || Nodes.GetString(fn, null, "properties", "translation")?.Split(',') is not { Length: 3 } t) return;
+        string Minus(string v) => v == "0" ? v : v.StartsWith('-') ? v[1..] : "-" + v;
+        Nodes.Set(fn, $"{Minus(t[0])},{t[1]},{Minus(t[2])}", "properties", "translation");
     }
 
     private static string S(double v) => RemoveSuffix(JavaFormat.Double(v), ".0");
@@ -1146,7 +1164,6 @@ internal sealed class IaConversion
         return a.Length - b.Length;
     }
 
-    /// <summary>walkBottomUp().filter { extension == "yml" } (files only), depth-first in listing order.</summary>
     /// <summary>Every config file of an ItemsAdder folder: any .yml below contents/PACK (not only configs/) and data/items_packs.</summary>
     internal static List<string> ConfigFiles(string iaFolder)
     {
@@ -1156,6 +1173,7 @@ internal sealed class IaConversion
         return files;
     }
 
+    /// <summary>walkBottomUp().filter { extension == "yml" } (files only), depth-first in listing order.</summary>
     private static void WalkYml(string dir, List<string> acc)
     {
         if (!Directory.Exists(dir)) return;

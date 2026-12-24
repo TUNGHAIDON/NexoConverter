@@ -116,10 +116,18 @@ public static class Scanner
         }
     }
 
-    /// <summary>Adds the Items entry of one file and, for the kinds with their own category, the part of it they take.</summary>
-    private static void AddItems(Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, ScanEntry e, IEnumerable<KeyValuePair<string, YMap>> items)
+    /// <summary>Adds the Items entries of a root's files (all at once: a template may be in another file).</summary>
+    private static void AddItems(Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, List<(ScanEntry Entry, List<KeyValuePair<string, YMap>> Items)> files)
     {
-        e.ByFeature = FeatureFilter.ClassifyAll(items).Values.GroupBy(FeatureOf).ToDictionary(g => g.Key, g => g.Count());
+        var all = new Dictionary<string, YMap>(StringComparer.Ordinal);
+        foreach (var kv in files.SelectMany(f => f.Items)) all.TryAdd(kv.Key, kv.Value);
+        foreach (var (e, items) in files) AddItems(cat, present, e, FeatureFilter.ClassifyAll(items, all).Values);
+    }
+
+    /// <summary>Adds the Items entry of one file and, for the kinds with their own category, the part of it they take.</summary>
+    private static void AddItems(Func<CategoryKind, ScanCategory> cat, HashSet<ConvertFeature> present, ScanEntry e, IEnumerable<ItemTraits> kinds)
+    {
+        e.ByFeature = kinds.GroupBy(FeatureOf).ToDictionary(g => g.Key, g => g.Count());
         e.Count = e.ByFeature.Values.Sum();
         cat(CategoryKind.Items).Entries.Add(e);
         foreach (var (f, n) in e.ByFeature)
@@ -162,7 +170,7 @@ public static class Scanner
             {
                 Root = root, RelPath = ResourcePackConverter.ItemsMarker, Label = $"{prefix} · models → items",
                 Files = plan.Items.Select(i => i.Source).Distinct().Count(),
-            }, plan.Items.Select(i => KeyValuePair.Create(i.Id, new YMap { ["material"] = i.Material })));
+            }, FeatureFilter.ClassifyAll(plan.Items.Select(i => KeyValuePair.Create(i.Id, new YMap { ["material"] = i.Material }))).Values);
         foreach (var ns in FileUtil.List(Path.Combine(root.Path, "assets")).Where(Directory.Exists))
         {
             ct.ThrowIfCancellationRequested();
@@ -181,6 +189,7 @@ public static class Scanner
     {
         string prefix = root.Name;
         bool isNexo = root.Name.Equals("Nexo", StringComparison.OrdinalIgnoreCase);
+        var itemFiles = new List<(ScanEntry, List<KeyValuePair<string, YMap>>)>();
         void YamlDir(string sub, CategoryKind kind, bool deep)
         {
             var dir = Path.Combine(root.Path, sub);
@@ -190,14 +199,10 @@ public static class Scanner
                 ct.ThrowIfCancellationRequested();
                 var rel = FileUtil.Rel(root.Path, f);
                 var e = new ScanEntry { Root = root, RelPath = rel, Label = $"{prefix} · {rel}", Files = 1, Bytes = Len(f) };
-                try
-                {
-                    var y = YamlIO.Load(f);
-                    if (kind == CategoryKind.Items) { AddItems(cat, present, e, Nodes.ChildMaps(y)); continue; }
-                    e.Count = Nodes.ChildMaps(y).Count();
-                }
-                catch (Exception ex) { e.Error = ex.Message; }
-                cat(kind).Entries.Add(e);
+                var children = new List<KeyValuePair<string, YMap>>();
+                try { children = Nodes.ChildMaps(YamlIO.Load(f)).ToList(); } catch (Exception ex) { e.Error = ex.Message; }
+                e.Count = children.Count;
+                if (kind == CategoryKind.Items) itemFiles.Add((e, children)); else cat(kind).Entries.Add(e);
             }
         }
         // what the converter copies besides items/glyphs/recipes/pack (the Nexo passthrough takes only sounds.yml)
@@ -211,6 +216,7 @@ public static class Scanner
             if (Directory.Exists(Path.Combine(root.Path, "dialogs"))) present.Add(ConvertFeature.Dialogs);
         }
         YamlDir("items", CategoryKind.Items, true);
+        AddItems(cat, present, itemFiles);
         report(0.5);
         YamlDir("glyphs", CategoryKind.Glyphs, true);
         report(0.65);
@@ -259,6 +265,7 @@ public static class Scanner
     {
         string prefix = root.Name;
         var contents = Path.Combine(root.Path, "contents");
+        var itemFiles = new List<(ScanEntry, List<KeyValuePair<string, YMap>>)>();
         void ScanConfig(string f, string name)
         {
             ct.ThrowIfCancellationRequested();
@@ -283,7 +290,7 @@ public static class Scanner
             }
             var itemSec = Nodes.ChildMaps(Nodes.Map(y, "items")).ToList();
             if (itemSec.Count > 0 || err != null)
-                AddItems(cat, present, new ScanEntry { Root = root, RelPath = rel, Label = label, Files = 1, Bytes = len, Error = err }, itemSec);
+                itemFiles.Add((new ScanEntry { Root = root, RelPath = rel, Label = label, Files = 1, Bytes = len, Error = err }, itemSec));
             Add(CategoryKind.Glyphs, glyphs);
             Add(CategoryKind.Recipes, recipes);
         }
@@ -318,6 +325,7 @@ public static class Scanner
         var itemsPacks = Path.Combine(root.Path, "data", "items_packs") + Path.DirectorySeparatorChar;
         foreach (var f in configFiles.Where(x => x.StartsWith(itemsPacks, StringComparison.Ordinal)))
             ScanConfig(f, "data/items_packs/" + FileUtil.Rel(itemsPacks, f));
+        AddItems(cat, present, itemFiles);
 
         var rp = Path.Combine(root.Path, "data", "resource_pack");
         if (Directory.Exists(rp))

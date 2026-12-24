@@ -96,29 +96,35 @@ public static class FeatureFilter
         return ItemTraits.Plain;
     }
 
-    /// <summary>Classifies entries that may build on each other: a plain-looking item with a template (ItemsAdder:
-    /// variant_of) is of the template's kind.</summary>
-    public static Dictionary<string, ItemTraits> ClassifyAll(IEnumerable<KeyValuePair<string, YMap>> entries)
+    /// <summary>Classifies entries that may build on each other: each one together with what it takes from its templates
+    /// (ItemsAdder: variant_of).</summary>
+    /// <param name="others">Entries of other files their templates may come from (own entries win on the same id).</param>
+    public static Dictionary<string, ItemTraits> ClassifyAll(IEnumerable<KeyValuePair<string, YMap>> entries, Dictionary<string, YMap>? others = null)
     {
         var maps = new Dictionary<string, YMap>(StringComparer.Ordinal);
         foreach (var kv in entries) maps[kv.Key] = kv.Value;
         var kinds = new Dictionary<string, ItemTraits>(StringComparer.Ordinal);
         foreach (var (id, map) in maps)
-        {
-            var kind = Classify(id, map);
-            var seen = new HashSet<string>(StringComparer.Ordinal) { id };
-            for (var t = TemplateOf(map); kind == ItemTraits.Plain && t != null && seen.Add(t) && maps.TryGetValue(t, out var parent); t = TemplateOf(parent))
-                kind = Classify(t, parent);
-            kinds[id] = kind;
-        }
+            kinds[id] = Classify(id, WithTemplates(map, t => maps.GetValueOrDefault(t) ?? others?.GetValueOrDefault(t), new HashSet<string>(StringComparer.Ordinal) { id }));
         return kinds;
     }
 
-    private static string? TemplateOf(YMap item)
+    /// <summary>The entry merged like Nexo does (ItemTemplate.parserTemplates): its own values win, then the last template's.</summary>
+    private static YMap WithTemplates(YMap item, Func<string, YMap?> find, HashSet<string> seen)
     {
-        var t = Nodes.GetString(item, null, "template") ?? Nodes.GetString(item, null, "variant_of");
-        return t?[(t.IndexOf(':') + 1)..];
+        var merged = item;
+        foreach (var t in Enumerable.Reverse(TemplatesOf(item)))
+        {
+            if (!seen.Add(t) || find(t) is not { } parent) continue;
+            if (ReferenceEquals(merged, item)) merged = (YMap)Nodes.DeepCopy(item)!;
+            Nodes.MergeKeepExisting(merged, WithTemplates(parent, find, seen));
+        }
+        return merged;
     }
+
+    /// <summary>template (Nexo: one id or a list) or variant_of, without namespace.</summary>
+    private static List<string> TemplatesOf(YMap item) =>
+        Nodes.StringList(item, Nodes.Has(item, "template") ? "template" : "variant_of").Select(t => t[(t.IndexOf(':') + 1)..]).ToList();
 
     private static readonly string[] BlockMechanics = { "custom_block", "noteblock", "stringblock", "chorusblock" };
 
@@ -216,9 +222,13 @@ public static class FeatureFilter
             // a template of a kept item stays, whatever its own kind
             var needed = new HashSet<string>(StringComparer.Ordinal);
             var maps = entries.GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.Last().Value, StringComparer.Ordinal);
+            void Need(YMap map)
+            {
+                foreach (var t in TemplatesOf(map))
+                    if (needed.Add(t) && maps.TryGetValue(t, out var parent)) Need(parent);
+            }
             foreach (var (id, map) in maps)
-                if ((kinds[id] & off) == ItemTraits.None)
-                    for (var t = TemplateOf(map); t != null && needed.Add(t) && maps.TryGetValue(t, out var parent); t = TemplateOf(parent)) { }
+                if ((kinds[id] & off) == ItemTraits.None) Need(map);
             foreach (var (f, y) in files)
             {
                 ct.ThrowIfCancellationRequested();

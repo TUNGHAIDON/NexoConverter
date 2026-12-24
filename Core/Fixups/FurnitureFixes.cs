@@ -58,7 +58,7 @@ public sealed class FurnitureBarriersFixup : IFixup
         }
         fn["limited_placing"] = new YMap { ["roof"] = false, ["wall"] = wall, ["floor"] = !wall };
         // Nexo turns FIXED furniture to the surface itself now; ItemsAdder's legacy turn would lay it on its side
-        Nodes.Map(fn, "properties")?.Remove("right_rotation");
+        if (Nodes.GetString(fn, null, "properties", "right_rotation") == "0.707,0,0,-0.707") Nodes.Map(fn, "properties")!.Remove("right_rotation");
         return true;
     }
 
@@ -144,6 +144,7 @@ public sealed class FurnitureBarriersFixup : IFixup
             * Matrix4x4.CreateRotationZ(rot.Z) * Matrix4x4.CreateRotationY(rot.Y) * Matrix4x4.CreateRotationX(rot.X)
             * Matrix4x4.CreateTranslation(Vec(display?["translation"], 0) / 16)
             * Matrix4x4.CreateRotationY(MathF.PI)
+            * Matrix4x4.CreateFromQuaternion(Turn(props))
             * Matrix4x4.CreateScale(Prop(props, "scale", isFixed ? 0.5f : 1))
             * Matrix4x4.CreateTranslation(Prop(props, "translation", 0))
             * Matrix4x4.CreateRotationX(isFixed ? -MathF.PI / 2 : 0)
@@ -197,6 +198,14 @@ public sealed class FurnitureBarriersFixup : IFixup
         n is JsonArray { Count: 3 } a ? new Vector3(Num(a[0], def), Num(a[1], def), Num(a[2], def)) : new Vector3(def);
 
     private static float Num(JsonNode? n, float def) => n is JsonValue v && v.TryGetValue(out double d) ? (float)d : def;
+
+    /// <summary>right_rotation "x,y,z,w"; no turn without one.</summary>
+    private static Quaternion Turn(YMap? props)
+    {
+        var q = (Nodes.GetString(props, null, "right_rotation") ?? "").Split(',')
+            .Select(s => float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0).ToArray();
+        return q.Length == 4 && q.Any(v => v != 0) ? Quaternion.Normalize(new Quaternion(q[0], q[1], q[2], q[3])) : Quaternion.Identity;
+    }
 
     /// <summary>A Nexo vector property: "x,y,z" or one number for all three.</summary>
     private static Vector3 Prop(YMap? props, string key, float def)

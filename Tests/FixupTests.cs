@@ -220,14 +220,15 @@ public class FixupTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, "apple,map")]   // no jar: only the textures known to be gone
-    [InlineData(true, "apple")]
+    [InlineData(false, "apple,map,gui")]   // no jar: only the textures known to be gone
+    [InlineData(true, "apple,gui")]   // gui/... may come from another pack on the server
     public void Glyphs_on_textures_minecraft_no_longer_has_are_left_out(bool withJar, string kept)
     {
         Write("glyphs/a.yml",
             "apple:\n  texture: minecraft:item/apple\n  char: a\n" +
             "egg:\n  texture: minecraft:item/spawn_egg\n  char: b\n" +
-            "map:\n  texture: item/some_map.png\n  char: c\n");
+            "map:\n  texture: item/some_map.png\n  char: c\n" +
+            "gui:\n  texture: minecraft:gui/other_pack\n  char: e\n");
         Write("glyphs/eggs.yml", "egg2:\n  texture: minecraft:item/spawn_egg_overlay\n  char: d\n");
         var o = new ConvertOptions();
         if (withJar)
@@ -239,7 +240,7 @@ public class FixupTests : IDisposable
         var ctx = Apply(new VanillaGlyphFontFixup(), Ctx(o));
         Assert.Equal(kept.Split(','), YamlIO.Load(Path.Combine(Root, "glyphs/a.yml")).Keys);
         Assert.False(File.Exists(Path.Combine(Root, "glyphs/eggs.yml")));
-        Assert.Equal(4, ctx.Records.Count);
+        Assert.Equal(5, ctx.Records.Count);
     }
 
     [Fact]

@@ -375,14 +375,15 @@ public sealed class MissingFontTexturesFix : IPackJsonFix
 /// a font of their own per texture, nexo:vanilla_glyphs/<texture path>. The client rejects a whole font when one
 /// bitmap is missing, and newer clients drop vanilla textures (item/filled_map_markings, item/spawn_egg in 26.x):
 /// in nexo:default that would break every Nexo glyph (menu backgrounds), in one shared font every emoji.
-/// A texture the server's own Minecraft version does not have can never be drawn: that glyph is left out.
+/// An item/block texture the server's own Minecraft version does not have can never be drawn: that glyph is left out.
+/// Other paths (gui/...) are often custom and may come from another pack on the server: those glyphs stay.
 /// </summary>
 public sealed class VanillaGlyphFontFixup : IFixup
 {
     public const string FontPrefix = "nexo:vanilla_glyphs/";
     public string Id => "font.vanilla-glyphs";
     public FixupGroup Group => FixupGroup.Pack;
-    public string Description => "Give glyphs that use vanilla textures (not in the pack) a font per texture (" + FontPrefix + "<path>) so a client missing one breaks only that glyph; leave out glyphs whose texture that Minecraft version does not have";
+    public string Description => "Give glyphs that use vanilla textures (not in the pack) a font per texture (" + FontPrefix + "<path>) so a client missing one breaks only that glyph; leave out glyphs whose item/block texture that Minecraft version does not have";
 
     public void Apply(FixupContext ctx)
     {
@@ -391,7 +392,9 @@ public sealed class VanillaGlyphFontFixup : IFixup
         var shipped = Directory.Exists(ctx.PackDir) ? new PackSanitizer.TextureIndex(ctx.PackDir).Keys : new HashSet<string>();
         using var jar = ctx.Options.VanillaJar is { } vj && File.Exists(vj) ? System.IO.Compression.ZipFile.OpenRead(vj) : null;
         // no jar chosen: only the textures every version since 1.21.5 lacks (spawn eggs got one texture each)
-        bool Gone(string path) => jar != null ? jar.GetEntry($"assets/minecraft/textures/{path}.png") == null : path is "item/spawn_egg" or "item/spawn_egg_overlay";
+        bool Gone(string path) => jar != null
+            ? (path.StartsWith("item/", StringComparison.Ordinal) || path.StartsWith("block/", StringComparison.Ordinal)) && jar.GetEntry($"assets/minecraft/textures/{path}.png") == null
+            : path is "item/spawn_egg" or "item/spawn_egg_overlay";
         int moved = 0;
         foreach (var f in Directory.EnumerateFiles(glyphs, "*.yml", SearchOption.AllDirectories))
         {
@@ -411,7 +414,7 @@ public sealed class VanillaGlyphFontFixup : IFixup
                 if (Gone(path))
                 {
                     y.Remove(id);
-                    ctx.Fixed(Id, f, LogLevel.Warn, $"Left out glyph {id} ({FileUtil.Rel(ctx.Root, f)}): Minecraft no longer has its texture {key}");
+                    ctx.Fixed(Id, f, LogLevel.Warn, $"Left out glyph {id} ({FileUtil.Rel(ctx.Root, f)}): neither Minecraft nor the pack has its texture {key}");
                     continue;
                 }
                 var font = FontPrefix + path;

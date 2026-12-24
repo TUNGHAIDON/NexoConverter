@@ -209,6 +209,32 @@ public class FurnitureBarrierTests
         Assert.Equal(new[] { "0,0,0", "0,1,0" }, Barriers(f));
     }
 
+    /// <summary>ItemsAdder 4.0.8 places armor stands with the player's yaw, Nexo 1.19.1 with the opposite one; item frames agree.</summary>
+    [Theory]
+    [InlineData("", "0,1,0,0")]
+    [InlineData("        entity: armor_stand\n", "0,1,0,0")]
+    [InlineData("        entity: armor_stand\n        opposite_direction: true\n", null)]
+    [InlineData(Frame, null)]
+    [InlineData(Frame + "        opposite_direction: true\n", "0,0,1,0")]
+    public void Furniture_faces_the_same_way_as_in_ItemsAdder(string entity, string? turn)
+    {
+        const string display = "{\"head\":{\"translation\":[0,-30.25,0],\"scale\":[1.6,1.6,1.6]},\"fixed\":{\"rotation\":[-90,0,0],\"translation\":[0,0,-16],\"scale\":[2,2,2]}}";
+        foreach (var placing in new[] { Floor, "" })
+        {
+            // two blocks wide towards the model's -x: the barriers turn with the model
+            var f = Furniture(entity + "        solid: true\n" + placing, Box("-16,0,0", "16,16,16"), display);
+            Assert.Equal(turn, Nodes.GetString(f, null, "properties", "right_rotation"));
+            Assert.Equal(turn == null ? new[] { "0,0,0", "1,0,0" } : new[] { "-1,0,0", "0,0,0" }, Barriers(f));
+        }
+    }
+
+    [Fact]
+    public void A_translation_turns_along_with_the_model()
+    {
+        var f = Furniture("        entity: item_display\n        solid: false\n        display_transformation:\n          transform: head\n          translation:\n            x: 0.25\n            y: 1\n            z: -0.5\n" + Floor, Box("0,0,0", "16,16,16"));
+        Assert.Equal("-0.25,1,0.5", Nodes.GetString(f, null, "properties", "translation"));
+    }
+
     [Fact]
     public void Armor_stand_furniture_stands_on_the_floor_at_its_real_size()
     {
