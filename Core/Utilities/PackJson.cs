@@ -21,6 +21,15 @@ public static class PackJson
         return Build(doc.RootElement);
     }
 
+    /// <summary>The first complete value of a file with leftover text after it (a pasted list, a second object).</summary>
+    public static JsonNode? ParseFirstValue(string text)
+    {
+        var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(text),
+            new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        using var doc = JsonDocument.ParseValue(ref reader);
+        return Build(doc.RootElement);
+    }
+
     private static JsonNode? Build(JsonElement e)
     {
         switch (e.ValueKind)

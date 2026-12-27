@@ -38,6 +38,7 @@
                                     <Style TargetType="Border">
                                         <Setter Property="Background" Value="{DynamicResource B.SuccessSoft}"/>
                                         <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Status}" Value="errors"><Setter Property="Background" Value="{DynamicResource B.WarnSoft}"/></DataTrigger>
                                             <DataTrigger Binding="{Binding Status}" Value="cancelled"><Setter Property="Background" Value="{DynamicResource B.WarnSoft}"/></DataTrigger>
                                             <DataTrigger Binding="{Binding Status}" Value="failed"><Setter Property="Background" Value="{DynamicResource B.ErrorSoft}"/></DataTrigger>
                                         </Style.Triggers>
@@ -49,6 +50,7 @@
                                             <Setter Property="Text" Value="&#xE73E;"/>
                                             <Setter Property="Foreground" Value="{DynamicResource B.Success}"/>
                                             <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status}" Value="errors"><Setter Property="Text" Value="&#xE7BA;"/><Setter Property="Foreground" Value="{DynamicResource B.Warn}"/></DataTrigger>
                                                 <DataTrigger Binding="{Binding Status}" Value="cancelled"><Setter Property="Text" Value="&#xE711;"/><Setter Property="Foreground" Value="{DynamicResource B.Warn}"/></DataTrigger>
                                                 <DataTrigger Binding="{Binding Status}" Value="failed"><Setter Property="Text" Value="&#xE783;"/><Setter Property="Foreground" Value="{DynamicResource B.Error}"/></DataTrigger>
                                             </Style.Triggers>

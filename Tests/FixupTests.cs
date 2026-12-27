@@ -131,7 +131,9 @@ public class FixupTests : IDisposable
     [Fact]
     public void Vanilla_item_definitions_are_written_next_to_third_party_overrides()
     {
-        void Override(string m) => Write($"pack/external_packs/X/assets/minecraft/models/item/{m}.json", "{\"parent\":\"item/generated\",\"overrides\":[]}");
+        void Override(string m) => Write($"pack/external_packs/X/assets/minecraft/models/item/{m}.json", "{\"parent\":\"item/generated\",\"overrides\":[{\"predicate\":{\"custom_model_data\":1},\"model\":\"item/stick\"}]}");
+        // nothing left once the broken override is gone
+        Write("pack/external_packs/X/assets/minecraft/models/item/shield.json", "{\"overrides\":[{\"predicate\":{\"blocking\":1},\"model\":\"item/shield_blocking\"},{\"predicate\":{\"custom_model_data\":1},\"model\":\"x/none\"}]}");
         foreach (var m in new[] { "sugar", "potion", "bone", "sea_lantern", "oak_fence", "player_head" }) Override(m);
         Write("pack/external_packs/Y/assets/minecraft/items/bone.json", "{}");      // already shipped
         var ctx = Apply(new VanillaItemDefinitionsFixup(), Ctx());
@@ -142,6 +144,7 @@ public class FixupTests : IDisposable
         Assert.Equal("minecraft:block/oak_fence_inventory", Json(dir + "oak_fence.json")["model"]!["model"]!.GetValue<string>());
         Assert.False(File.Exists(Path.Combine(Root, dir + "bone.json")));
         Assert.False(File.Exists(Path.Combine(Root, dir + "player_head.json")));
+        Assert.False(File.Exists(Path.Combine(Root, dir + "shield.json")));
         Assert.False(Directory.Exists(Path.Combine(Root, "pack/assets/minecraft")));
         Assert.Equal(4, ctx.Records.Count);
     }
@@ -157,7 +160,7 @@ public class FixupTests : IDisposable
             using (var w = new StreamWriter(z.CreateEntry("version.json").Open())) w.Write("{\"id\":\"1.21.11\"}");
         }
         Assert.Equal("1.21.11", MinecraftClientJar.Version(jar));
-        Write("pack/external_packs/X/assets/minecraft/models/item/bow.json", "{\"overrides\":[]}");
+        Write("pack/external_packs/X/assets/minecraft/models/item/bow.json", "{\"overrides\":[{\"predicate\":{\"custom_model_data\":1},\"model\":\"item/stick\"}]}");
         Apply(new VanillaItemDefinitionsFixup(), Ctx(new ConvertOptions { VanillaJar = jar }));
         Assert.Equal(bow, Read("pack/external_packs/X/assets/minecraft/items/bow.json"));
     }
@@ -260,6 +263,12 @@ public class FixupTests : IDisposable
         Assert.Equal("\uE000", Nodes.GetString(y, null, "z", "char"));
         Assert.Equal(2, ctx.Records.Count);
         Assert.Equal("\uE001", Nodes.GetString(YamlIO.Load(Path.Combine(Root, "glyphs/nexo_defaults/interface.yml")), null, "menu_items", "char"));
+
+        // converting again gives the same char, also when the earlier result is still in the output folder
+        Write("glyphs/earlier/a.yml", $"x:\n  texture: emo:x\n  char: \"{x}\"\n");
+        Write("glyphs/itemsadder/emo/a.yml", "x:\n  texture: emo:x\n  char: \"\\uA410\"\n");
+        Apply(new NexoGlyphCharsFixup(), Ctx());
+        Assert.Equal(x, Nodes.GetString(YamlIO.Load(Path.Combine(Root, "glyphs/itemsadder/emo/a.yml")), null, "x", "char"));
     }
 
     [Fact]
@@ -282,9 +291,15 @@ public class FixupTests : IDisposable
             "{\"parent\":\"item/generated\",\"overrides\":[" +
             "{\"predicate\":{\"custom_model_data\":1},\"model\":\"shaman_model/icon\"}," +
             "{\"predicate\":{\"custom_model_data\":2},\"model\":\"cosmetics:body/none\"}," +
+            "{\"predicate\":{\"blocking\":1,\"custom_model_data\":2},\"model\":\"cosmetics:body/none\"}," +
             "{\"predicate\":{\"custom_model_data\":3},\"model\":\"item/potion\"}]}");
+        const string blocking = "{\"predicate\":{\"blocking\":1},\"model\":\"item/shield_blocking\"}";
+        Write("pack/assets/minecraft/models/item/shield.json", "{\"overrides\":[" + blocking + ",{\"predicate\":{\"custom_model_data\":1},\"model\":\"x/none\"}]}");
+        Write("pack/external_packs/Y/assets/minecraft/models/item/shield.json", "{\"overrides\":[" + blocking + "]}");
         var ctx = Ctx();
         Fixups.Run(FixupGroup.Pack, ctx);
+        Assert.Null(Json("pack/assets/minecraft/models/item/shield.json")["overrides"]);                    // nothing of the pack's own left
+        Assert.NotNull(Json("pack/external_packs/Y/assets/minecraft/models/item/shield.json")["overrides"]); // not ours to change
         Assert.Null(Json("pack/assets/shaman/models/item/coal.json")["overrides"]);
         var ov = Json("pack/assets/minecraft/models/item/potion.json")["overrides"]!.AsArray();
         Assert.Equal(2, ov.Count);

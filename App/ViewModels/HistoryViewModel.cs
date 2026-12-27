@@ -17,8 +17,9 @@ public sealed class HistoryItemVm : ObservableObject
     public string Output => E.OutputNexo;
     public string Plugins => string.Join(" + ", E.Plugins);
     public string Line => Loc.F("H.Line", E.FilesWritten, E.FilesSkipped, E.Warnings, E.Errors, QuickConvertViewModel.FormatDuration(E.DurationSeconds));
-    public string StatusText => Loc.T("H.Status." + E.Status);
-    public string Status => E.Status;
+    public string StatusText => Loc.T("H.Status." + Status);
+    /// <summary>"ok", "errors" (written, with errors in the log), "cancelled" or "failed".</summary>
+    public string Status => E.Status == "ok" && E.Errors > 0 ? "errors" : E.Status;
     public string? Failure => E.FailureMessage;
 }
 

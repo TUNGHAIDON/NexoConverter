@@ -118,6 +118,8 @@ public static class PackJsonFixes
 /// </summary>
 public sealed class PackJsonFixup : IFixup
 {
+    internal const string TrailingTextId = "pack.json-trailing-text";
+
     public string Id => "pack.json";
     public FixupGroup Group => FixupGroup.Pack;
     public string Description => "Model and font JSON repairs (see the model.* and font.* fixes)";
@@ -151,8 +153,18 @@ public sealed class PackJsonFixup : IFixup
             var file = new PackJsonFile(f, FileUtil.Rel(packDir, f), PackSanitizer.OwnerNs(p), isModel ? PackJsonKind.Model : isFont ? PackJsonKind.Font : isAtlas ? PackJsonKind.Atlas : PackJsonKind.Sounds);
             try
             {
-                if (PackJson.Parse(FileUtil.ReadText(f), PackSanitizer.ReadOpts) is not JsonObject o) continue;
+                var text = FileUtil.ReadText(f);
                 bool changed = false;
+                JsonNode? node;
+                try { node = PackJson.Parse(text, PackSanitizer.ReadOpts); }
+                catch (JsonException) when (!ctx.IsDisabled(TrailingTextId))
+                {
+                    node = PackJson.ParseFirstValue(text);   // throws again when the JSON itself is broken
+                    if (node is not JsonObject) throw;
+                    changed = true;
+                    ctx.Fixed(TrailingTextId, f, LogLevel.Warn, $"Removed leftover text after the end of the JSON in {file.Rel}");
+                }
+                if (node is not JsonObject o) continue;
                 foreach (var fix in fixes)
                     if (fix.Kind == file.Kind && fix.Apply(o, file, jctx)) changed = true;
                 if (changed) { FileUtil.WriteText(f, o.ToJsonString(PackSanitizer.Compact)); fixedCount++; }
@@ -284,10 +296,33 @@ public sealed class OverrideRefsFix : IPackJsonFix
     public PackJsonKind Kind => PackJsonKind.Model;
     public string Description => "Fix or remove custom_model_data overrides that point to missing models or sit outside the minecraft namespace";
 
+    // may have a second predicate: a shield's {"blocking":1,"custom_model_data":1}
+    private static bool IsCmd(JsonNode? n) => n is JsonObject e && e["predicate"] is JsonObject p && p.ContainsKey("custom_model_data");
+
+    /// <summary>The model an override shows: itself, or the only one of that name in another namespace; null when there is none.</summary>
+    private static string? Target(string m, HashSet<string> models)
+    {
+        var full = m.Contains(':') ? m : "minecraft:" + m;
+        // vanilla models (item/bow_pulling_0) are not in the pack but exist in the game
+        if (models.Contains(full) || full.StartsWith("minecraft:item/") || full.StartsWith("minecraft:block/") || full.StartsWith("minecraft:builtin/")) return m;
+        var owners = m.Contains(':') ? new List<string>() : models.Where(k => k.EndsWith(":" + m, StringComparison.Ordinal)).ToList();
+        return owners.Count == 1 ? owners[0] : null;
+    }
+
+    /// <summary>False when this fix leaves no custom_model_data override in the model.</summary>
+    internal static bool KeepsOverrides(string json, HashSet<string> models)
+    {
+        try
+        {
+            return PackJson.Parse(json) is not JsonObject o || o["overrides"] is JsonArray ov
+                && ov.Any(e => IsCmd(e) && (e!["model"] is not JsonValue v || !v.TryGetValue<string>(out var m) || Target(m, models) != null));
+        }
+        catch (System.Text.Json.JsonException) { return true; }
+    }
+
     public bool Apply(JsonObject o, PackJsonFile file, PackJsonFixContext ctx)
     {
         if (o["overrides"] is not JsonArray ov || ov.Count == 0) return false;
-        static bool IsCmd(JsonNode? n) => n is JsonObject e && e["predicate"] is JsonObject p && p.Count == 1 && p.ContainsKey("custom_model_data");
         if (file.OwnerNs != "minecraft" && file.Rel.Replace('\\', '/').Contains("/models/item/") && ov.All(IsCmd))
         {
             o.Remove("overrides");
@@ -299,14 +334,12 @@ public sealed class OverrideRefsFix : IPackJsonFix
         for (int i = ov.Count - 1; i >= 0; i--)
         {
             if (!IsCmd(ov[i]) || ov[i]!["model"] is not JsonValue mv || !mv.TryGetValue<string>(out var m)) continue;
-            var full = m.Contains(':') ? m : "minecraft:" + m;
-            // vanilla models (item/bow_pulling_0) are not in the pack but exist in the game
-            if (models.Contains(full) || full.StartsWith("minecraft:item/") || full.StartsWith("minecraft:block/") || full.StartsWith("minecraft:builtin/")) continue;
-            var owners = m.Contains(':') ? new List<string>() : models.Where(k => k.EndsWith(":" + m, StringComparison.Ordinal)).ToList();
-            if (owners.Count == 1)
+            var target = Target(m, models);
+            if (target == m) continue;
+            if (target != null)
             {
-                ov[i]!["model"] = owners[0];
-                ctx.Fixup.Fixed(Id, file.FullPath, LogLevel.Warn, $"Override model '{m}' of {file.Rel} does not exist, now uses '{owners[0]}'");
+                ov[i]!["model"] = target;
+                ctx.Fixup.Fixed(Id, file.FullPath, LogLevel.Warn, $"Override model '{m}' of {file.Rel} does not exist, now uses '{target}'");
             }
             else
             {
@@ -315,6 +348,10 @@ public sealed class OverrideRefsFix : IPackJsonFix
             }
             changed = true;
         }
+        // Nexo rewrites the vanilla item's definition for any override left, also vanilla's own (a shield's "blocking"), which
+        // turns the shield around on 26.x clients.
+        // shortcut: clients before 1.21.4 lose that vanilla pose; delete the file instead if such servers matter
+        if (changed && !ov.Any(IsCmd)) o.Remove("overrides");
         return changed;
     }
 }
@@ -432,7 +469,8 @@ public sealed class VanillaGlyphFontFixup : IFixup
 /// <summary>
 /// Nexo's own glyphs come first: a converted glyph whose char is one Nexo's glyphs use (glyphs/nexo_defaults,
 /// or the chars Nexo assigns them itself: exit_icon U+A40F, then U+A410.. in file order) gets a free private-use
-/// char instead (random, easy to search for), with a warning so the user can update texts that type the old char.
+/// char instead, with a warning so the user can update texts that type the old char. The new char is scattered (easy to
+/// search for) but follows from the glyph's id: converting again must not break the texts already updated.
 /// </summary>
 public sealed class NexoGlyphCharsFixup : IFixup
 {
@@ -453,15 +491,15 @@ public sealed class NexoGlyphCharsFixup : IFixup
         var all = dirs.SelectMany(d => Directory.EnumerateFiles(d!, "*.yml", SearchOption.AllDirectories)).ToList();
 
         var nexo = NexoAutoChars.Select(c => ((char)c).ToString()).ToHashSet();
-        var used = new HashSet<string>(nexo);
+        var used = nexo.ToDictionary(c => c, _ => "");   // char -> glyph id
         foreach (var f in all)
         {
             YMap y;
             try { y = YamlIO.Load(f); } catch { continue; }
-            foreach (var (_, g) in Nodes.ChildMaps(y))
-                if (Nodes.GetString(g, null, "char") is { Length: > 0 } c) { used.Add(c); if (IsNexo(f)) nexo.Add(c); }
+            foreach (var (id, g) in Nodes.ChildMaps(y))
+                if (Nodes.GetString(g, null, "char") is { Length: > 0 } c) { used.TryAdd(c, id); if (IsNexo(f)) nexo.Add(c); }
         }
-        var free = Enumerable.Range(0xE000, 0xF900 - 0xE000).Where(c => !used.Contains(((char)c).ToString())).ToList();
+        const int First = 0xE000, Count = 0xF900 - First;
         foreach (var f in all.Where(f => !IsNexo(f) && f.StartsWith(glyphs + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
         {
             ctx.Ct.ThrowIfCancellationRequested();
@@ -472,10 +510,12 @@ public sealed class NexoGlyphCharsFixup : IFixup
             {
                 // shortcut: only "char" is checked, not rows/unicodes grids (IA converts to single chars)
                 if (Nodes.GetString(g, null, "char") is not { Length: > 0 } c || !nexo.Contains(c)) continue;
-                if (free.Count == 0) { ctx.Log.Warn($"Glyph {id} uses a char of a Nexo glyph and no free private-use char is left"); continue; }
-                // random rather than the next free one: a distinctive char is easier to search for in configs
-                int i = Random.Shared.Next(free.Count), next = free[i];
-                free.RemoveAt(i);
+                int start = (int)(BitConverter.ToUInt32(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(id))) % Count);
+                // a char this same glyph got in an earlier run counts as free
+                int next = Enumerable.Range(0, Count).Select(i => First + (start + i) % Count)
+                    .FirstOrDefault(n => !used.TryGetValue(((char)n).ToString(), out var owner) || owner == id);
+                if (next == 0) { ctx.Log.Warn($"Glyph {id} uses a char of a Nexo glyph and no free private-use char is left"); continue; }
+                used[((char)next).ToString()] = id;
                 g["char"] = ((char)next).ToString();
                 changed = true;
                 ctx.Fixed(Id, f, LogLevel.Warn, $"Glyph {id} ({FileUtil.Rel(ctx.Root, f)}): U+{(int)c[0]:X4} -> U+{next:X4} {(char)next}");
@@ -573,7 +613,7 @@ public sealed class UnusedBrokenModelsFixup : IFixup
             var missing = tex.Select(kv => kv.Value is JsonValue v && v.TryGetValue<string>(out var s) ? s : null)
                 .Where(s => s != null && !s.StartsWith('#') && PackSanitizer.KeyRx.IsMatch(s))
                 .Select(s => s!.Contains(':') ? s! : "minecraft:" + s)
-                .Where(k => !index.Keys.Contains(k) && !PackSanitizer.IsVanillaTexture(k))
+                .Where(k => !index.Keys.Contains(k) && !PackSanitizer.IsVanillaTexture(k) && !k.StartsWith(PackSanitizer.ModelEngineNs, StringComparison.Ordinal))
                 .Distinct().ToList();
             if (missing.Count == 0) continue;
             try

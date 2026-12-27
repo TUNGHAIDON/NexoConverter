@@ -37,6 +37,7 @@ public sealed class ScanViewModel : ObservableObject
         RescanCommand = new AsyncCommand(Rescan, () => !IsBusy && !string.IsNullOrEmpty(InputPath));
         CancelScanCommand = new RelayCommand(CancelScan, () => IsScanning);
         OpenPathCommand = new RelayCommand(p => { if (p is PathRef r) AppServices.OpenFolder(r.Target); });
+        BuildLooseCommand = new RelayCommand(() => _options.LoosePack = LoosePackMode.Nexo, () => CanBuildLoose);
         OpenSourceCommand = new RelayCommand(() => AppServices.OpenFolder(InputPath), () => HasInput);
         ExpandAllCommand = new RelayCommand(() => SetAllExpanded(true), () => HasCategories);
         CollapseAllCommand = new RelayCommand(() => SetAllExpanded(false), () => HasCategories);
@@ -46,6 +47,7 @@ public sealed class ScanViewModel : ObservableObject
         {
             foreach (var c in Categories) { c.RaiseAll(); foreach (var e in c.Entries) e.RaiseAll(); }
             foreach (var c in Chips) c.RaiseTexts();
+            if (HasContentsNotice) SetContentsNotice(_session);
             RaiseAll();
         };
     }
@@ -56,6 +58,9 @@ public sealed class ScanViewModel : ObservableObject
     public ICommand CancelScanCommand { get; }
     public ICommand OpenPathCommand { get; }
     public ICommand OpenSourceCommand { get; }
+    /// <summary>Turns "loose model folders" on, which scans the input again.</summary>
+    public ICommand BuildLooseCommand { get; }
+    public bool CanBuildLoose => !IsBusy && _session is { Roots.Count: 0, LooseModelDirs.Count: > 0 } && _options.LoosePack == LoosePackMode.Off;
     public ICommand ExpandAllCommand { get; }
     public ICommand CollapseAllCommand { get; }
 
@@ -115,7 +120,7 @@ public sealed class ScanViewModel : ObservableObject
     {
         if (!IsScanning) return;
         _userCancelledScan = true;
-        Status = Loc.T("Q.Cancelling");
+        ScanStage = Loc.T("Q.Cancelling");
         _cts?.Cancel();
     }
 
@@ -136,17 +141,18 @@ public sealed class ScanViewModel : ObservableObject
     public bool IsScanning { get => _scanning; private set { if (Set(ref _scanning, value)) { OnPropertyChanged(nameof(IsBusy)); CommandManager.InvalidateRequerySuggested(); } } }
     public bool IsBusy => IsScanning || _isRunning();
 
-    private string? _status;
-    /// <summary>Transient status line (opening, scanning, errors).</summary>
-    public string? Status { get => _status; private set => Set(ref _status, value); }
+    private Func<string>? _status;
+    /// <summary>Why the scan gave no result, or null. Kept as a function so it follows a language switch.</summary>
+    public string? Status => _status?.Invoke();
+    private void SetStatus(Func<string>? text) { _status = text; OnPropertyChanged(nameof(Status)); OnPropertyChanged(nameof(CanBuildLoose)); }
 
     public bool HasCategories => Categories.Count > 0;
     public bool ShowDropZone => !HasCategories && !IsScanning;
 
     public int SelectedCount => Categories.Where(c => c.CountsInTotal && c.IsChecked).Sum(c => c.SelectedCount);
-    public string SelectedText => SelectedCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+    public string SelectedText => SelectedCount.ToString("N0", Loc.Culture);
     public string FoundText => _scan == null
-        ? (IsScanning ? Loc.T("Q.Scanning") : HasInput ? Loc.T("Q.NotScanned") : Loc.T("Q.NoInput"))
+        ? Loc.T(IsScanning ? "Q.Scanning" : !HasInput ? "Q.NoInput" : _session != null ? "Q.NothingFound" : "Q.NotScanned")
         : Loc.F("Q.Found", _scan.ItemCount, _scan.TotalFiles, AppServices.FormatBytes(_scan.TotalBytes))
           + (ExcludedCount > 0 ? " · " + Loc.F("Q.ExcludedCount", ExcludedCount) : "");
 
@@ -290,7 +296,8 @@ public sealed class ScanViewModel : ObservableObject
         _userCancelledScan = false;
         IsScanning = true;
         ScanProgress = 0;
-        Status = ScanStage = Loc.T("Q.Opening");
+        SetStatus(null);
+        ScanStage = Loc.T("Q.Opening");
         ClearScan();
         var old = _session; _session = null;
         var input = InputPath;
@@ -329,13 +336,14 @@ public sealed class ScanViewModel : ObservableObject
             OnPropertyChanged(nameof(SkippedText)); OnPropertyChanged(nameof(HasSkipped));
             if (session.Roots.Count == 0)
             {
-                Status = session.LooseModelDirs.Count > 0 ? Loc.F("Q.LooseFound", session.LooseModelDirs.Count)
+                SetStatus(() => session.LooseModelDirs.Count > 0 ? Loc.F("Q.LooseFound", session.LooseModelDirs.Count)
                     : session.Unsupported.Count > 0 ? Loc.F("Q.NoPluginsFound", string.Join(", ", session.Unsupported))
-                    : Loc.T("Q.NoPlugins");
+                        + (session.Unsupported.Any(u => u.Contains("Mythic") || u.Contains("ModelEngine") || u.Contains("bbmodel")) ? ". " + Loc.T("Q.UseMobCard") : "")
+                    : Loc.T("Q.NoPlugins"));
                 return;
             }
 
-            Status = ScanStage = Loc.T("Q.Scanning");
+            ScanStage = Loc.T("Q.Scanning");
             ScanProgress = Math.Max(ScanProgress, OpenShare);
             var scanProgress = ProgressSink(cts, OpenShare, 1);
             // name of the pack being read under the bar: the chip's label for a root with one chip,
@@ -348,14 +356,13 @@ public sealed class ScanViewModel : ObservableObject
             {
                 var name = pack ?? (rootLabels.TryGetValue(r, out var l) ? l : null);
                 if (name == null) return;
-                void Apply() { if (_cts == cts && IsScanning) ScanStage = scanning + " · " + name; }
+                void Apply() { if (_cts == cts && IsScanning && !_userCancelledScan) ScanStage = scanning + " · " + name; }
                 if (ui == null || ui.CheckAccess()) Apply(); else ui.BeginInvoke(Apply);
             }
             var scan = await Task.Run(() => Scanner.Scan(session.Roots, cts.Token, scanProgress, OnPack), cts.Token);
             cts.Token.ThrowIfCancellationRequested();
             ScanProgress = 1;
             ApplyScan(scan);
-            Status = null;
         }
         catch (OperationCanceledException)
         {
@@ -365,16 +372,15 @@ public sealed class ScanViewModel : ObservableObject
                 if (session != null && _session == session) _session = null;
                 session?.Dispose();
                 ClearScan();
-                Status = null;
                 if (_userCancelledScan) AppServices.Notify(Loc.T("Q.ScanCancelled"));
             }
             else session?.Dispose();
         }
-        catch (Exception e) when (_cts == cts) { Status = Loc.F("Q.ScanFailed", e.Message); }
+        catch (Exception e) when (_cts == cts) { SetStatus(() => Loc.F("Q.ScanFailed", e.Message)); }
         catch (Exception) { }
         finally
         {
-            if (_cts == cts) { IsScanning = false; _userCancelledScan = false; }
+            if (_cts == cts) { IsScanning = false; _userCancelledScan = false; OnPropertyChanged(nameof(CanBuildLoose)); }
             NotifyHero();
         }
     }

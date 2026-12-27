@@ -158,12 +158,23 @@ public static class NexoUtilities
         }
         await t.PutFileAsync($"{PackSquashDir}/{exeName}", exe, ct);
         log.Success($"{PackSquashDir}/{exeName}");
-        if (await t.ReadTextAsync($"{PackSquashDir}/packsquash.toml", ct) == null)
+        var toml = await t.ReadTextAsync($"{PackSquashDir}/packsquash.toml", ct);
+        var wanted = toml == null ? DefaultPackSquashToml : RepairPackSquashToml(toml);
+        if (toml == wanted) log.Info("packsquash.toml already exists: kept");
+        else
         {
-            await t.WriteTextAsync($"{PackSquashDir}/packsquash.toml", DefaultPackSquashToml, ct);
-            log.Success($"{PackSquashDir}/packsquash.toml");
+            if (toml != null)
+            {
+                var bak = Path.Combine(workDir, "backup", $"packsquash-{DateTime.Now:yyyyMMdd-HHmmss}.toml");
+                Directory.CreateDirectory(Path.GetDirectoryName(bak)!);
+                await File.WriteAllTextAsync(bak, toml, ct);
+                log.Info("Backup of packsquash.toml: " + bak);
+            }
+            await t.WriteTextAsync($"{PackSquashDir}/packsquash.toml", wanted, ct);
+            log.Success($"{PackSquashDir}/packsquash.toml" + (toml == null ? "" : ": overlay folders kept, texture limit 8192"));
+            // Nexo reuses a compressed pack, even one from a failed run, until the pack itself changes
+            if (toml != null) log.Warn($"Delete {PackSquashDir}/.cache on the server once, or Nexo keeps sending the pack made with the old options");
         }
-        else log.Info("packsquash.toml already exists: kept");
 
         settings = YamlPatch.Set(settings, "true", "Pack", "generation", "packsquash", "enabled");
         settings = YamlPatch.Set(settings, $"plugins/Nexo/{PackSquashDir}/{exeName}", "Pack", "generation", "packsquash", "executable_path");
@@ -229,6 +240,27 @@ public static class NexoUtilities
         }
         await t.PutFileAsync($"{ExternalPacks}/{TextEffectsFile}", local, ct);
         log.Success($"{ExternalPacks}/{TextEffectsFile} ({v["version_number"]})");
+        await FreeTextShadersAsync(t, workDir, log, ct);
+    }
+
+    /// <summary>
+    /// Nexo 1.19.1 writes its GIF text shaders into its own overlays, which come last, even when there is no GIF glyph:
+    /// they replace those of Text Effects and no effect shows. Glyphs.generate_gif_shaders = false stops that.
+    /// </summary>
+    public static async Task FreeTextShadersAsync(INexoTarget t, string workDir, ILog log, CancellationToken ct)
+    {
+        string[] key = { "Glyphs", "generate_gif_shaders" };
+        var current = await t.ReadTextAsync(SettingsFile, ct);
+        if (current == null)
+        {
+            log.Warn("settings.yml not found in " + t.Describe + ": set Glyphs.generate_gif_shaders to false on the server, or no effect shows");
+            return;
+        }
+        if (string.Equals(YamlPatch.Get(current, key), "false", StringComparison.OrdinalIgnoreCase)) return;
+        var settings = await LoadSettingsAsync(t, Path.Combine(workDir, "backup"), log, ct);
+        await t.WriteTextAsync(SettingsFile, YamlPatch.Set(settings, "false", key), ct);
+        log.Success("settings.yml: Glyphs.generate_gif_shaders = false (Nexo keeps the old shaders in memory until the server restarts)");
+        log.Warn("Nexo's GIF glyphs that use a shader no longer animate: they and Text Effects replace the same text shaders");
     }
 
     /// <summary>Replaces text_effects_config.glsl in the pack zip with the given TEXT_EFFECT lines.</summary>
@@ -326,6 +358,26 @@ public static class NexoUtilities
         return rules;
     }
 
+    /// <summary>PackSquash 0.4 skips every file of an overlay folder (nexo_1_21_5/assets/…: armour, text shaders) unless told to keep it.</summary>
+    private const string KeepOverlays = """
+
+        # overlay folders (nexo_1_21_5/assets/...: armour, text shaders): PackSquash drops them without this
+        ['*/assets/**']
+        force_include = true
+
+        """;
+
+    /// <summary>
+    /// Brings a packsquash.toml already on the server up to date: earlier versions of this app (and the Nexo docs) stop
+    /// at textures over 2048 px, which cancels the whole run, and lose the overlay folders. Everything else is kept.
+    /// </summary>
+    public static string RepairPackSquashToml(string toml)
+    {
+        toml = Regex.Replace(toml, @"(?m)^(\s*maximum_width_and_height\s*=\s*)2048\b", "${1}8192");
+        toml = toml.Replace("'**/*.{fsh,vsh}'", "'**/*.{fsh,vsh,glsl}'");
+        return toml.Contains("'*/assets/**'") ? toml : toml.TrimEnd() + "\n" + KeepOverlays;
+    }
+
     /// <summary>packsquash.toml as suggested by the Nexo docs (Nexo fills pack_directory / output_file_path).</summary>
     public const string DefaultPackSquashToml = """
         # PackSquash options for Nexo (https://docs.nexomc.com/configuration/resourcepack#packsquash-integration)
@@ -351,11 +403,11 @@ public static class NexoUtilities
         ['**/*.png']
         image_data_compression_iterations = 15
         color_quantization_target = 'auto'
-        maximum_width_and_height = 2048
+        maximum_width_and_height = 8192
         skip_alpha_optimizations = true
 
         # core shaders (e.g. Text Effects by Akis) are kept as they are
-        ['**/*.{fsh,vsh}']
+        ['**/*.{fsh,vsh,glsl}']
         shader_source_transformation_strategy = 'keep_as_is'
 
         ['**/*.properties']
@@ -366,5 +418,5 @@ public static class NexoUtilities
         skip_alpha_optimizations = true
         color_quantization_target = 'none'
 
-        """;
+        """ + KeepOverlays;
 }

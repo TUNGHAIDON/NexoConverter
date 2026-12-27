@@ -60,6 +60,7 @@ public static class FeatureFilter
     {
         string material = (Nodes.GetString(item, null, "material") ?? Nodes.GetString(item, null, "resource", "material") ?? "")
             .Trim().ToUpperInvariant();
+        if (material.StartsWith("MINECRAFT:", StringComparison.Ordinal)) material = material["MINECRAFT:".Length..];
         var comps = Nodes.Map(item, "Components");
         var equip = Nodes.Map(comps, "equippable");
         string slot = Nodes.GetString(equip, "", "slot")!.Trim();

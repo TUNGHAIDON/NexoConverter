@@ -73,7 +73,10 @@ public static class Fixups
         foreach (var f in All)
         {
             if (f is PackJsonFixup)
+            {
+                yield return (PackJsonFixup.TrailingTextId, FixupGroup.Pack, "Remove leftover text after the end of a model or font JSON (Nexo cannot read the file)");
                 foreach (var j in PackJsonFixes.All) yield return (j.Id, FixupGroup.Pack, j.Description);
+            }
             else yield return (f.Id, f.Group, f.Description);
         }
     }

@@ -52,6 +52,22 @@ public partial class MainWindow : Window
     private void OnMaximize(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     private void OnClose(object s, RoutedEventArgs e) => Close();
 
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (Vm is { IsWorking: true }
+            && MessageBox.Show(this, Services.Loc.T("Close.Busy"), "Nexo Converter", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            e.Cancel = true;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        Vm?.Quick.Scan.Session?.Dispose(); // the extracted zips in %TEMP%
+        Vm?.Mobs.DisposeScan();
+        Services.SettingsService.Flush();
+    }
+
     private void UpdateMaxState()
     {
         bool max = WindowState == WindowState.Maximized;
@@ -106,20 +122,22 @@ public partial class MainWindow : Window
     private void OnSwallow(object s, MouseButtonEventArgs e) => e.Handled = true;
 
     // ---------------------------------------------------------------- drag & drop
-    private static string? DroppedPath(DragEventArgs e)
+    private string? DroppedPath(DragEventArgs e)
     {
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return null;
         var files = e.Data.GetData(DataFormats.FileDrop) as string[];
         var p = files?.FirstOrDefault();
         if (p == null) return null;
-        return Directory.Exists(p) || (File.Exists(p) && (p.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || IsJar(p))) ? p : null;
+        return Directory.Exists(p) || (File.Exists(p) && (p.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || IsJar(p)
+            || OnMobs && (p.EndsWith(".rar", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)))) ? p : null;
     }
 
+    private bool OnMobs => Vm != null && Vm.Current == Vm.Mobs;
     private static bool IsJar(string p) => p.EndsWith(".jar", StringComparison.OrdinalIgnoreCase);
 
     private void OnDragOver(object s, DragEventArgs e)
     {
-        var ok = DroppedPath(e) != null && Vm is { Quick.IsRunning: false };
+        var ok = DroppedPath(e) != null && Vm != null && !(OnMobs ? Vm.Mobs.IsRunning : Vm.Quick.IsRunning);
         e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
         DropOverlay.Visibility = ok ? Visibility.Visible : Visibility.Collapsed;
         e.Handled = true;
@@ -129,7 +147,9 @@ public partial class MainWindow : Window
     {
         DropOverlay.Visibility = Visibility.Collapsed;
         var p = DroppedPath(e);
-        if (p == null || Vm == null || Vm.Quick.IsRunning) return;
+        if (p == null || Vm == null) return;
+        if (OnMobs && !IsJar(p)) { await Vm.Mobs.OpenInputAsync(p); return; }
+        if (Vm.Quick.IsRunning) return;
         if (IsJar(p)) { Vm.Navigate("settings"); await Vm.Settings.ImportJarAsync(p); return; }
         Vm.Navigate("quick");
         await Vm.Quick.OpenInputAsync(p);

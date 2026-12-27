@@ -242,6 +242,8 @@ public sealed class VanillaItemDefinitionsFixup : IFixup
         var roots = new[] { ctx.PackDir }.Concat(Directory.Exists(ext) ? Directory.EnumerateDirectories(ext) : []).ToList();
         // the full vanilla definitions of the server's version (trim cases, bow pulling, ...) when its client jar is known
         using var jar = ctx.Options.VanillaJar is { } vj && File.Exists(vj) ? System.IO.Compression.ZipFile.OpenRead(vj) : null;
+        // overrides that the sanitize step drops need no definition (one for the shield turns it around on 26.x clients)
+        var models = ctx.Options.SanitizePack && !ctx.IsDisabled("model.override-refs") ? new Lazy<HashSet<string>>(() => new PackSanitizer.TextureIndex(ctx.PackDir).Models) : null;
         int n = 0, full = 0;
         foreach (var root in roots)
         {
@@ -257,6 +259,7 @@ public sealed class VanillaItemDefinitionsFixup : IFixup
                 // Nexo builds its own player_head definition; one shipped by any pack wins
                 if (m == "player_head" || !System.Text.RegularExpressions.Regex.IsMatch(m, "^[a-z0-9_]+$")
                     || !FileUtil.ReadText(f).Contains("\"overrides\"")
+                    || models != null && !OverrideRefsFix.KeepsOverrides(FileUtil.ReadText(f), models.Value)
                     || roots.Any(r => File.Exists(Path.Combine(r, "assets", "minecraft", "items", m + ".json")))) continue;
                 var file = Path.Combine(root, "assets", "minecraft", "items", m + ".json");
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);

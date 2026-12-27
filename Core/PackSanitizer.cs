@@ -96,6 +96,9 @@ public static class PackSanitizer
     { "block/", "item/", "entity/", "misc/", "gui/", "environment/", "painting/", "particle/", "mob_effect/",
       "models/", "trims/", "colormap/", "effect/", "font/", "map/", "trim_material/" };
 
+    /// <summary>The ModelEngine plugin writes these textures on the server, from its own model files: they are never in a pack to convert.</summary>
+    internal const string ModelEngineNs = "modelengine:";
+
     internal static bool IsVanillaTexture(string fullKey) =>
         fullKey.StartsWith("minecraft:", StringComparison.Ordinal)
         && VanillaTextureDirs.Any(d => fullKey.AsSpan(10).StartsWith(d, StringComparison.Ordinal));

@@ -28,6 +28,9 @@ public sealed class Loc : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Number format of the shown language (1.907 / 46,35 MB in Vietnamese, 1,907 / 46.35 MB in English).</summary>
+    public static System.Globalization.CultureInfo Culture => System.Globalization.CultureInfo.GetCultureInfo(I._lang == "en" ? "en-US" : "vi-VN");
+
     public string this[string key] => T(key);
 
     public static string T(string key)
@@ -38,7 +41,7 @@ public sealed class Loc : INotifyPropertyChanged
 
     public static string F(string key, params object?[] args)
     {
-        try { return string.Format(T(key), args); } catch { return T(key); }
+        try { return string.Format(Culture, T(key), args); } catch { return T(key); }
     }
 
     private static readonly Dictionary<string, (string Vi, string En)> Strings = new()
@@ -60,7 +63,7 @@ public sealed class Loc : INotifyPropertyChanged
         // ---- quick convert
         ["Q.Selected"] = ("Đã chọn", "Selected"),
         ["Q.Entries"] = ("mục", "entries"),
-        ["Q.Found"] = ("Tìm thấy {0} item · {1} file · {2}", "Found {0} items · {1} files · {2}"),
+        ["Q.Found"] = ("Tìm thấy {0:N0} item · {1:N0} file · {2}", "Found {0:N0} items · {1:N0} files · {2}"),
         ["Q.NoInput"] = ("Chưa chọn dữ liệu nguồn", "No input selected yet"),
         ["Q.Rescan"] = ("Quét lại", "Rescan"),
         ["Q.Convert"] = ("Chuyển đổi", "Convert"),
@@ -95,6 +98,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["U.Docs"] = ("Tài liệu", "Docs"),
         ["U.Working"] = ("đang chạy…", "working…"),
         ["U.DoneServer"] = ("xong. Chạy /nexo reload all để áp dụng.", "done. Run /nexo reload all to apply it."),
+        ["U.TE.DoneServer"] = ("xong. Restart server để áp dụng: chỉ reload thì shader GIF cũ của Nexo vẫn đè hiệu ứng.", "done. Restart the server to apply it: after a reload alone, Nexo's old GIF shaders still replace the effects."),
+        ["U.TE.DoneLocal"] = ("xong. Đẩy settings.yml và file mới lên server rồi restart server.", "done. Upload settings.yml and the new files, then restart the server."),
         ["U.DoneLocal"] = ("xong. Đẩy settings.yml và file mới lên server rồi chạy /nexo reload all.", "done. Upload settings.yml and the new files, then run /nexo reload all."),
         ["U.Cancelled"] = ("Đã huỷ", "Cancelled"),
         ["U.Copied"] = ("Đã chép {0}", "Copied {0}"),
@@ -118,13 +123,57 @@ public sealed class Loc : INotifyPropertyChanged
         ["U.Lob.What"] = ("Tác dụng: Nexo tải resource pack lên LobFile và gửi link đó cho người chơi, không cần mở cổng hay tự host. Cần API key từ tài khoản LobFile (lobfile.com). App ghi Pack.server.type: LOBFILE và Pack.server.lobfile.api_key vào settings.yml; app không lưu key.", "What it does: Nexo uploads the resource pack to LobFile and sends players that link: no open port or self-hosting needed. Needs an API key from your LobFile account (lobfile.com). The app writes Pack.server.type: LOBFILE and Pack.server.lobfile.api_key into settings.yml and does not keep the key."),
         ["U.Lob.Key"] = ("API key của LobFile", "LobFile API key"),
         ["U.Lob.Apply"] = ("Áp dụng", "Apply"),
+        ["U.Mob.Note"] = ("Tự xếp pack mob đã mua vào đúng thư mục của MythicMobs, ModelEngine và Nexo.", "Sorts bought mob packs into the right MythicMobs, ModelEngine and Nexo folders."),
+        ["M.Entries"] = ("mob", "mobs"),
+        ["M.NoneYet"] = ("Chưa có pack mob nào", "No mob packs yet"),
+        ["M.Found"] = ("Tìm thấy {0:N0} pack · {1:N0} model · {2:N0} mob", "Found {0:N0} packs · {1:N0} models · {2:N0} mobs"),
+        ["M.Copies"] = ("bỏ qua {0} bản trùng", "{0} copies left out"),
+        ["M.Summary"] = ("{0}/{1} pack được chọn", "{0}/{1} packs selected"),
+        ["M.PackSub"] = ("{0:N0} mob · {1:N0} model", "{0:N0} mobs · {1:N0} models"),
+        ["M.NoPacks"] = ("Không thấy pack mob (MythicMobs hoặc ModelEngine) trong {0}", "No mob packs (MythicMobs or ModelEngine) in {0}"),
+        ["M.Installing"] = ("Đang cài", "Installing"),
+        ["M.Target"] = ("Cài vào", "Install to"),
+        ["M.TargetHint"] = ("MythicMobs và ModelEngine được đặt cạnh thư mục Nexo này", "MythicMobs and ModelEngine go next to this Nexo folder"),
+        ["M.DropTitle"] = ("Kéo thả pack mob vào đây", "Drag a mob pack here"),
+        ["M.DropSub"] = ("Nhận file .zip, .rar, .7z hoặc thư mục, một pack hay nhiều pack cùng lúc. App tự tìm mob, model .bbmodel và âm thanh bên trong.", "Takes a .zip, .rar, .7z or a folder, one pack or many at once. The app finds the mobs, .bbmodel models and sounds inside."),
+        ["M.CopySpawn"] = ("Chép lệnh gọi mob", "Copy the spawn command"),
+        ["M.Done"] = ("Cài pack mob hoàn tất", "Mob packs installed"),
+        ["M.Cancelled"] = ("Đã huỷ cài pack mob", "Install cancelled"),
+        ["M.CancelledLine"] = ("File đã chép trước khi huỷ vẫn còn. Cài lại để chép nốt.", "Files copied before the cancel stay. Install again to copy the rest."),
+        ["M.Failed"] = ("Cài pack mob thất bại", "Install failed"),
+        ["M.DoneLine"] = ("{0:N0} pack · {1:N0} model · {2:N0} mob · {3:N0} file đã chép · {4:N0} đã có sẵn · {5:N0} giữ bản cũ · {6:N0} cảnh báo · {7}", "{0:N0} packs · {1:N0} models · {2:N0} mobs · {3:N0} files copied · {4:N0} already there · {5:N0} old ones kept · {6:N0} warnings · {7}"),
+        ["M.NextServer"] = ("Tiếp theo: chạy /meg reload, /mm reload rồi /nexo reload all.", "Next: run /meg reload, /mm reload, then /nexo reload all."),
+        ["M.NextLocal"] = ("Tiếp theo: chép MythicMobs, ModelEngine và Nexo vào plugins của server, rồi chạy /meg reload, /mm reload, /nexo reload all.", "Next: copy MythicMobs, ModelEngine and Nexo into the server's plugins folder, then run /meg reload, /mm reload, /nexo reload all."),
+        ["U.Mob.Pick"] = ("Chọn pack mob: file nén hoặc thư mục", "Choose the mob pack: an archive or a folder"),
+        ["U.Mob.Install"] = ("Cài pack mob", "Install mob pack"),
+        ["U.Mob.What"] = (
+            "Server cần có plugin MythicMobs và ModelEngine.\n\nApp xếp file\n• Mob, skill, item, drop: MythicMobs/Packs/<tên pack>, mỗi pack một thư mục riêng.\n• Model .bbmodel: ModelEngine/blueprints. ModelEngine tự tạo model và texture, Nexo tự gộp vào pack.\n• Âm thanh, model item riêng của pack: Nexo/pack/external_packs/<tên pack>, có sửa lỗi như khi chuyển đổi.\nMythicMobs và ModelEngine nằm cạnh thư mục Nexo đã chọn.\n\nApp tự làm\n• Mở file nén nằm trong pack, bỏ bản trùng và phần ModelEngine đã tạo sẵn.\n• Không ghi đè file .yml, .bbmodel đã có trên server mà nội dung khác.\n• Báo model thiếu, mob trùng tên, và liệt kê lệnh gọi từng mob.\n\nSau khi cài\n1. /meg reload\n2. /mm reload\n3. /nexo reload all\n4. /mm mobs spawn <tên mob>\n\nPhần ItemsAdder/Oraxen của pack: dùng trang Chuyển đổi nhanh.",
+            "The server needs the MythicMobs and ModelEngine plugins.\n\nWhere files go\n• Mobs, skills, items, drops: MythicMobs/Packs/<pack>, one folder per pack.\n• .bbmodel models: ModelEngine/blueprints. ModelEngine makes the models and textures, Nexo merges them into its pack.\n• The pack's own sounds and item models: Nexo/pack/external_packs/<pack>, with the same fixes as a conversion.\nMythicMobs and ModelEngine sit next to the chosen Nexo folder.\n\nThe app also\n• Opens archives inside the pack, leaves out copies and what ModelEngine had already generated.\n• Never replaces a .yml or .bbmodel on the server that has other content.\n• Reports missing models and mobs with the same name, and lists the spawn command of every mob.\n\nAfter installing\n1. /meg reload\n2. /mm reload\n3. /nexo reload all\n4. /mm mobs spawn <mob>\n\nItemsAdder/Oraxen parts of a pack: use the Quick convert page."),
         ["U.TE.Title"] = ("Text Effects by Akis", "Text Effects by Akis"),
-        ["U.TE.What"] = ("Tác dụng: chữ có hiệu ứng động (cầu vồng, gợn sóng, viền, 3D, phát sáng, rung…) bằng core shader. Màu của chữ chính là mã kích hoạt: dùng đúng mã màu, ví dụ <#E6FFFE>Chữ cầu vồng trong tên item, lore, chat, hologram. App tải bản mới nhất từ Modrinth (kiểm tra SHA-512) vào pack/external_packs, sau đó chạy /nexo reload all. Pack thay shader chữ khác (như MythicHud, glyph động bằng shader) phải gộp tay.", "What it does: animated text (rainbow, wave, outline, 3D, glow, shake…) through core shaders. The text colour is the trigger: use the exact colour, e.g. <#E6FFFE>Rainbow text in item names, lore, chat or holograms. The app downloads the latest version from Modrinth (SHA-512 checked) into pack/external_packs; then run /nexo reload all. Other packs that replace the text shaders (such as MythicHud or shader-animated glyphs) must be merged by hand."),
+        ["U.TE.What"] = ("Tác dụng: chữ có hiệu ứng động (cầu vồng, gợn sóng, viền, 3D, phát sáng, rung…) bằng core shader. Màu của chữ chính là mã kích hoạt: dùng đúng mã màu, ví dụ <#E6FFFE>Chữ cầu vồng trong tên item, lore, chat, hologram. App tải bản mới nhất từ Modrinth (kiểm tra SHA-512) vào pack/external_packs, sau đó restart server. App đặt Glyphs.generate_gif_shaders: false trong settings.yml, vì shader GIF của Nexo đè mất hiệu ứng: glyph GIF chạy bằng shader sẽ đứng yên. Pack thay shader chữ khác (như MythicHud) phải gộp tay.", "What it does: animated text (rainbow, wave, outline, 3D, glow, shake…) through core shaders. The text colour is the trigger: use the exact colour, e.g. <#E6FFFE>Rainbow text in item names, lore, chat or holograms. The app downloads the latest version from Modrinth (SHA-512 checked) into pack/external_packs; then restart the server. The app sets Glyphs.generate_gif_shaders: false in settings.yml, because Nexo's GIF shaders replace the effects: GIF glyphs animated by a shader stop moving. Other packs that replace the text shaders (such as MythicHud) must be merged by hand."),
         ["U.TE.Install"] = ("Tải & cài", "Download & install"),
         ["U.TE.CodesTitle"] = ("Mã màu hiệu ứng", "Effect colours"),
         ["U.TE.Codes"] = ("Bấm một ô để chép thẻ MiniMessage, rê chuột để xem các hàm hiệu ứng. Ảnh động chỉ mô phỏng gần đúng shader.", "Click a tile to copy its MiniMessage tag, hover to see its effect functions. The animation only approximates the shader."),
         ["U.TE.Reset"] = ("Về mặc định của pack", "Pack defaults"),
         ["U.TE.EditHelp"] = ("Mỗi dòng là một màu chữ và các hiệu ứng của nó, ghi vào text_effects_config.glsl của pack khi bấm Tải & cài: TEXT_EFFECT(0xFF00AA) { rainbow(); wave(); outline(0x000000); }. Hiệu ứng: màu recolor, rainbow, gradient, bands, flow, shine, sparkle, chromatic, pulse, blink; chuyển động wave, jump, sway, bounce, shake, glitch; hình dạng outline, extrude, glow, shadowColor, noShadow (tham số xem GitHub). Tránh hai mã chỉ lệch 1–3 mỗi kênh màu vì pack sẽ lẫn bóng chữ của chúng.", "One line per text colour and its effects, written into the pack's text_effects_config.glsl by Download & install: TEXT_EFFECT(0xFF00AA) { rainbow(); wave(); outline(0x000000); }. Effects: colour recolor, rainbow, gradient, bands, flow, shine, sparkle, chromatic, pulse, blink; movement wave, jump, sway, bounce, shake, glitch; shape outline, extrude, glow, shadowColor, noShadow (arguments on GitHub). Avoid two colours only 1–3 apart per channel: the pack mixes up their shadows."),
+        ["U.TE.Use"] = ("Cách dùng", "How to use"),
+        ["U.TE.Use.Intro"] = ("Đặt mã màu ngay trước chữ. Tuỳ plugin, mã viết dạng <#E6FFFE> hoặc &#E6FFFE. Đừng chèn mã màu khác (&f, &a…) hay chuyển màu vào giữa. Bấm một ví dụ để chép.", "Put the colour right before the text. Depending on the plugin it is written <#E6FFFE> or &#E6FFFE. Do not put another colour (&f, &a…) or a gradient in between. Click an example to copy it."),
+        ["U.TE.Use.Command"] = ("Lệnh trong chat", "Chat command"),
+        ["U.TE.Use.Command.Note"] = ("Cách thử nhanh nhất, cần OP. @a gửi cho mọi người, @s chỉ mình bạn.", "The quickest test, needs OP. @a sends it to everyone, @s only to you."),
+        ["U.TE.Use.Title"] = ("Chữ giữa màn hình", "Title on screen"),
+        ["U.TE.Use.Title.Note"] = ("Cần OP. Dòng nhỏ bên dưới: đổi title thứ hai thành subtitle.", "Needs OP. For the small line below, change the second title to subtitle."),
+        ["U.TE.Use.Chat"] = ("Người chơi tự gõ trong chat", "Players typing in chat"),
+        ["U.TE.Use.Chat.Note"] = ("Mặc định Nexo không đọc mã người chơi gõ. Muốn bật: Plugin.formatting.chat_standard_tags: true trong settings.yml của Nexo, rồi /nexo reload all. Lưu ý: khi đó ai cũng dùng được mọi thẻ, kể cả chữ bấm để mở link hoặc chạy lệnh. Có plugin chat riêng thì theo plugin đó (EssentialsXChat: &#E6FFFE, quyền essentials.chat.rgb).", "By default Nexo ignores tags typed by players. To allow them: Plugin.formatting.chat_standard_tags: true in Nexo's settings.yml, then /nexo reload all. Note: everyone can then use every tag, including text that opens a link or runs a command when clicked. With a chat plugin, follow that plugin (EssentialsXChat: &#E6FFFE, permission essentials.chat.rgb)."),
+        ["U.TE.Use.Nexo"] = ("Item Nexo", "Nexo items"),
+        ["U.TE.Use.Nexo.Note"] = ("Dùng cho itemname và lore trong Nexo/items, rồi /nexo reload all.", "For itemname and lore in Nexo/items, then /nexo reload all."),
+        ["U.TE.Use.DeluxeMenus"] = ("DeluxeMenus", "DeluxeMenus"),
+        ["U.TE.Use.DeluxeMenus.Note"] = ("Dùng cho menu_title, display_name và lore trong DeluxeMenus/gui_menus, rồi /dm reload.", "For menu_title, display_name and lore in DeluxeMenus/gui_menus, then /dm reload."),
+        ["U.TE.Use.Tab"] = ("Plugin TAB", "TAB plugin"),
+        ["U.TE.Use.Tab.Note"] = ("Tên: customtabname, tabprefix trong TAB/groups.yml. Đầu, cuối tab và scoreboard: TAB/config.yml. Xong chạy /tab reload. Tên trên đầu nhân vật chỉ nhận 16 màu thường; dùng được cho tagprefix, tagsuffix.", "Names: customtabname, tabprefix in TAB/groups.yml. Header, footer and scoreboard: TAB/config.yml. Then /tab reload. The name above a player's head only takes the 16 basic colours; tagprefix and tagsuffix work."),
+        ["U.TE.Use.LuckPerms"] = ("Tiền tố LuckPerms", "LuckPerms prefix"),
+        ["U.TE.Use.LuckPerms.Note"] = ("Đổi vip thành tên nhóm của bạn. Tiền tố chỉ hiện ở nơi có plugin đọc nó, như TAB hoặc plugin chat hỗ trợ &#.", "Change vip to your group. The prefix only shows where a plugin reads it, such as TAB or a chat plugin that supports &#."),
+        ["U.TE.Use.Hologram"] = ("Hologram", "Holograms"),
+        ["U.TE.Use.Hologram.Note"] = ("DecentHolograms: như ví dụ. FancyHolograms: <#E6EFFA>WELCOME.", "DecentHolograms: as shown. FancyHolograms: <#E6EFFA>WELCOME."),
         ["U.TE.Edit"] = ("Đổi hiệu ứng", "Change effects"),
         ["Q.Browse"] = ("Duyệt…", "Browse…"),
         ["Q.OutputHint"] = ("Thư mục Nexo sẽ được tạo bên trong", "A Nexo folder is created inside it"),
@@ -133,13 +182,15 @@ public sealed class Loc : INotifyPropertyChanged
         ["Q.SelectAll"] = ("Chọn tất cả", "Select all"),
         ["Q.Defaults"] = ("Mặc định", "Defaults"),
         ["Q.NoPlugins"] = ("Không tìm thấy thư mục ItemsAdder/Oraxen trong nguồn đã chọn", "No ItemsAdder/Oraxen data folder found in the selected input"),
+        ["Q.UseMobCard"] = ("Pack mob: vào trang Cài mob để cài.", "Mob pack: install it on the Install mobs page."),
         ["Q.NoPluginsFound"] = ("Không có dữ liệu ItemsAdder/Oraxen/Nexo để chuyển. Chỉ thấy: {0} (chưa hỗ trợ)", "No ItemsAdder/Oraxen/Nexo data to convert. Found only: {0} (not supported)"),
         ["Q.SkippedRoot"] = ("{0} · bỏ qua (trùng với bản {1})", "{0} · skipped (same as the {1} copy)"),
         ["Q.Options"] =("Tuỳ chọn chuyển đổi", "Conversion options"),
         ["Q.OptionsSub"] = ("Nội dung cần chuyển đổi", "Content to convert"),
         ["Q.MovedToUtils"] = ("Sửa lỗi & làm sạch, Đầu ra (zip, file trùng, resource pack thuần) và Pack thiếu cấu trúc nằm ở trang Tiện ích.", "Fixes & cleanup, Output (zip, conflicts, plain resource packs) and Loose model folders are on the Utilities page."),
         ["Q.OpenUtilOptions"] = ("Mở Tiện ích", "Open Utilities"),
-        ["Q.LooseFound"] = ("Tìm thấy {0} thư mục model rời (.json + .png, chưa có cấu trúc pack). Bật Tiện ích › Pack thiếu cấu trúc để app tự dựng pack rồi chuyển.", "Found {0} folder(s) of loose models (.json + .png, no pack structure). Turn on Utilities › Loose model folders to build a pack and convert it."),
+        ["Q.LooseFound"] = ("Tìm thấy {0} thư mục model rời (.json + .png, chưa có cấu trúc pack). App có thể tự dựng pack rồi chuyển; chọn dạng ItemsAdder trong Tiện ích › Pack thiếu cấu trúc.", "Found {0} folder(s) of loose models (.json + .png, no pack structure). The app can build a pack and convert it; pick the ItemsAdder form in Utilities › Loose model folders."),
+        ["Q.LooseBuild"] = ("Dựng pack Nexo", "Build a Nexo pack"),
         ["Q.LooseBuilt"] = ("Đã tự dựng cấu trúc pack cho {0} thư mục model rời ({2}): {1} item. Đổi kiểu trong Tiện ích › Pack thiếu cấu trúc.", "Built a pack structure for {0} loose model folder(s) ({2}): {1} item(s). Change it in Utilities › Loose model folders."),
         ["Q.FixBugs"] = ("Sửa lỗi converter của Nexo", "Fix Nexo converter bugs"),
         ["Q.FixBugsSub"] = ("Áp dụng hành vi đúng ở những chỗ converter Nexo 1.19.1 bị lỗi", "Apply the intended behaviour where Nexo 1.19.1's converter is buggy"),
@@ -168,18 +219,19 @@ public sealed class Loc : INotifyPropertyChanged
         ["Q.ClearLog"] = ("Xoá", "Clear"),
         ["Q.CopyLog"] = ("Sao chép", "Copy"),
         ["Q.ResultTitle"] = ("Chuyển đổi hoàn tất", "Conversion finished"),
+        ["Q.ResultErrors"] = ("Đã chuyển đổi, có {0} lỗi cần xem", "Converted, {0} error(s) to look at"),
         ["Q.ResultCancelled"] = ("Đã huỷ chuyển đổi", "Conversion cancelled"),
         ["Q.ResultFailed"] = ("Chuyển đổi thất bại", "Conversion failed"),
-        ["Q.ResultLine"] = ("{0} file đã ghi · {1} bỏ qua · {2} cảnh báo · {3} lỗi · {4}", "{0} written · {1} skipped · {2} warnings · {3} errors · {4}"),
+        ["Q.ResultLine"] = ("{0:N0} file đã ghi · {1:N0} bỏ qua · {2:N0} cảnh báo · {3:N0} lỗi · {4}", "{0:N0} written · {1:N0} skipped · {2:N0} warnings · {3:N0} errors · {4}"),
         ["Q.GlyphChanged"] = ("{0} glyph trùng ký tự với glyph của Nexo nên đã được đổi sang ký tự ngẫu nhiên (bôi đen để chép, tìm trong file glyph). Chỗ nào gõ ký tự cũ cần sửa lại hoặc dùng <glyph:id>:", "{0} glyph(s) used a char of a Nexo glyph and got a random char instead (select to copy, search the glyph files). Texts typing the old char need updating, or use <glyph:id>:"),
         ["Q.OpenFolder"] = ("Mở thư mục", "Open folder"),
         ["Q.NeedOutput"] = ("Hãy chọn thư mục đầu ra", "Please choose an output folder"),
         ["Q.Broken"] = ("{0} file lỗi", "{0} broken"),
         ["Q.BrokenTip"] = ("Không đọc được YAML: {0}", "Could not parse YAML: {0}"),
         ["Q.PartOfItems"] = ("thuộc Item", "part of Items"),
-        ["Q.CountItems"] = ("{0} item", "{0} items"),
-        ["Q.CountEntries"] = ("{0} mục", "{0} entries"),
-        ["Q.CountFiles"] = ("{0} file", "{0} files"),
+        ["Q.CountItems"] = ("{0:N0} item", "{0:N0} items"),
+        ["Q.CountEntries"] = ("{0:N0} mục", "{0:N0} entries"),
+        ["Q.CountFiles"] = ("{0:N0} file", "{0:N0} files"),
         ["Q.ScanFailed"] = ("Quét thất bại: {0}", "Scan failed: {0}"),
         ["Q.SkippedCount"] = ("{0} bản trùng bị bỏ qua", "{0} duplicates skipped"),
         ["Q.ContentsOnly.Cache"] = ("Bạn đang quét riêng thư mục contents. Ký tự của glyph (font_images) được ItemsAdder lưu trong {0}\\storage — hãy quét cả thư mục {0} để glyph giữ đúng ký tự như trên server cũ, nếu không Nexo sẽ cấp ký tự mới.",
@@ -198,6 +250,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Q.Cancelling"] = ("Đang huỷ quét…", "Cancelling scan…"),
         ["Q.ScanCancelled"] = ("Đã huỷ quét", "Scan cancelled"),
         ["Q.NotScanned"] = ("Chưa quét — bấm Quét lại", "Not scanned — click Rescan"),
+        ["Q.NothingFound"] = ("Đã quét, chưa có gì để chuyển", "Scanned, nothing to convert yet"),
         ["Q.ScanResult"] = ("Kết quả quét", "Scan result"),
         ["Q.ScanSummary"] = ("{0} nhóm · {1} mục", "{0} groups · {1} entries"),
         ["Q.ExpandAll"] = ("Mở tất cả", "Expand all"),
@@ -322,8 +375,10 @@ public sealed class Loc : INotifyPropertyChanged
         ["P.PickLocal"] = ("Chọn thư mục…", "Choose folder…"),
         ["P.Merge"] = ("Gộp converter.yml, sounds.yml", "Merge converter.yml, sounds.yml"),
         ["P.Upload"] = ("Tải lên", "Upload"),
+        ["P.BadRemote"] = ("Thư mục trên server phải có dạng /plugins/Nexo", "The remote folder must look like /plugins/Nexo"),
+        ["P.Confirm"] = ("Tải {0:N0} file lên server?\n\nSite: {1}\nThư mục: {2}\n\nFile trùng tên trên server sẽ bị ghi đè.", "Upload {0:N0} file(s) to the server?\n\nSite: {1}\nFolder: {2}\n\nFiles with the same name on the server are overwritten."),
         ["P.Retry"] = ("Thử lại file lỗi", "Retry failed"),
-        ["P.Files"] = ("{0}/{1} file được chọn · {2}", "{0}/{1} files selected · {2}"),
+        ["P.Files"] = ("{0:N0}/{1:N0} file được chọn · {2}", "{0:N0}/{1:N0} files selected · {2}"),
         ["P.NoFiles"] = ("Chưa có file. Hãy chạy chuyển đổi hoặc chọn một thư mục Nexo.", "No files yet. Run a conversion or choose a Nexo folder."),
         ["P.Reminder"] = ("Sau khi tải lên, chạy /nexo reload all trên server.", "After uploading, run /nexo reload all on the server."),
         ["P.Done"] = ("Đã tải {0} file · {1} lỗi", "Uploaded {0} files · {1} failed"),
@@ -348,8 +403,9 @@ public sealed class Loc : INotifyPropertyChanged
         ["H.Rescan"] = ("Quét lại nguồn", "Rescan input"),
         ["H.Delete"] = ("Xoá", "Delete"),
         ["H.ClearAll"] = ("Xoá tất cả", "Clear all"),
-        ["H.Line"] = ("{0} file · {1} bỏ qua · {2} cảnh báo · {3} lỗi · {4}", "{0} files · {1} skipped · {2} warnings · {3} errors · {4}"),
+        ["H.Line"] = ("{0:N0} file · {1:N0} bỏ qua · {2:N0} cảnh báo · {3:N0} lỗi · {4}", "{0:N0} files · {1:N0} skipped · {2:N0} warnings · {3:N0} errors · {4}"),
         ["H.Status.ok"] = ("Thành công", "Succeeded"),
+        ["H.Status.errors"] = ("Xong, có lỗi", "Finished with errors"),
         ["H.Status.cancelled"] = ("Đã huỷ", "Cancelled"),
         ["H.Status.failed"] = ("Thất bại", "Failed"),
 
@@ -429,13 +485,13 @@ public sealed class Loc : INotifyPropertyChanged
             "• Nexo: thư mục Nexo có sẵn trong pack được chép nguyên trạng.\n" +
             "• Resource pack thuần (chỉ có assets/ models, textures — như pack MMOItems/ModelEngine): mỗi model thành một item Nexo, giữ material và số custom_model_data (trong Components).\n" +
             "• Pack có nhiều bản (ItemsAdder + Oraxen, Current/Old Version…): app chỉ giữ một bản (ưu tiên Nexo › ItemsAdder › Oraxen › resource pack), các bản còn lại hiện là \"bỏ qua (trùng…)\".\n" +
-            "• MMOItems, ModelEngine, MythicMobs, cosmetics, .bbmodel: chưa hỗ trợ, app sẽ báo đã thấy gì.",
+            "• Pack mob (MythicMobs, ModelEngine, .bbmodel): cài ở trang Cài mob.\n• MMOItems, cosmetics: chưa hỗ trợ, app sẽ báo đã thấy gì.",
             "• ItemsAdder: an ItemsAdder folder (contents/) or a namespace folder with configs/ + resourcepack/.\n" +
             "• Oraxen: a folder with items/ and pack/.\n" +
             "• Nexo: a Nexo folder shipped with the pack is copied unchanged.\n" +
             "• Plain resource pack (assets/ only — models, textures, e.g. MMOItems/ModelEngine packs): each model becomes a Nexo item keeping its material and custom_model_data number (in Components).\n" +
             "• Packs shipped several times (ItemsAdder + Oraxen, Current/Old Version…): only one copy is kept (Nexo › ItemsAdder › Oraxen › resource pack), the others show as \"skipped (same as…)\".\n" +
-            "• MMOItems, ModelEngine, MythicMobs, cosmetics plugins, .bbmodel: not supported, the app tells you what it found."),
+            "• Mob packs (MythicMobs, ModelEngine, .bbmodel): install them on the Install mobs page.\n• MMOItems, cosmetics plugins: not supported, the app tells you what it found."),
         ["Help.Options.T"] = ("Tuỳ chọn chuyển đổi", "Conversion options"),
         ["Help.Options.B"] = (
             "• Sửa lỗi converter của Nexo: dùng cách xử lý đúng ở những chỗ converter Nexo bị lỗi (mũ, giáp, âm thanh…). Tắt để ra kết quả y hệt plugin.\n" +
@@ -539,13 +595,15 @@ public sealed class Loc : INotifyPropertyChanged
         ["Upd.AutoCheckSub"] = ("Kiểm tra GitHub Releases mỗi lần mở app, có bản mới thì hiện thông báo", "Checks GitHub Releases every time the app starts and shows a notice when a new version is out"),
         ["Upd.AutoInstall"] = ("Tự động tải bản cập nhật", "Download updates automatically"),
         ["Upd.AutoInstallSub"] = ("Tải sẵn bản mới ở chế độ nền, sau đó chỉ cần bấm \"Khởi động lại để cập nhật\"", "Downloads new versions in the background, then just click \"Restart to update\""),
-        ["Upd.Busy"] = ("Đang chuyển đổi hoặc tải lên server — đợi xong rồi hãy cập nhật.", "A conversion or upload is running — wait for it to finish before updating."),
+        ["Upd.Busy"] = ("App đang chuyển đổi, tải lên hoặc cài đặt. Đợi xong rồi hãy cập nhật.", "A conversion, upload or install is running. Update when it is done."),
+        ["Close.Busy"] = ("App đang chuyển đổi, tải lên hoặc cài đặt. Đóng bây giờ sẽ dừng giữa chừng.\n\nVẫn đóng?", "A conversion, upload or install is running. Closing now stops it halfway.\n\nClose anyway?"),
         ["Upd.DownloadFailed"] = ("Tải bản cập nhật thất bại: {0}", "Update download failed: {0}"),
         ["Upd.NoAsset"] = ("Bản phát hành {0} không có file cài đặt NexoConverter-Setup-*.exe", "Release {0} has no NexoConverter-Setup-*.exe installer"),
         ["Upd.Ready"] = ("Đã tải bản {0} — sẵn sàng cài đặt", "Version {0} downloaded — ready to install"),
         ["Upd.NoPortableAsset"] = ("Bản phát hành {0} không có file NexoConverter-Portable-*.exe", "Release {0} has no NexoConverter-Portable-*.exe"),
 
         // ---- "!" buttons, clean-up page, list of fixes
+        ["Nav.Mobs"] = ("Cài mob", "Install mobs"),
         ["Nav.Clean"] = ("Dọn dẹp", "Clean up"),
         ["I.ClickMore"] = ("Bấm để xem giải thích chi tiết", "Click for the full explanation"),
         ["U.PS.Note"] = ("Nén resource pack để người chơi tải nhanh hơn.", "Compresses the resource pack so players download less."),
@@ -610,7 +668,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["I.PackSquash"] = ("Chọn hệ điều hành của server (thường Linux x64) rồi bấm Cài & bật.", "Pick the server\u0027s OS (usually Linux x64), then Install & enable."),
         ["I.LobFile"] = ("Dán API key từ lobfile.com rồi bấm Áp dụng.", "Paste the API key from lobfile.com, then Apply."),
         ["I.LobFile.More"] = ("Cách làm\n1. Tạo tài khoản ở lobfile.com và lấy API key.\n2. Chọn Thư mục hoặc Lên server, dán key, bấm Áp dụng.\n3. Khởi động lại server.", "How\n1. Create an account on lobfile.com and get an API key.\n2. Pick Folder or Server, paste the key, press Apply.\n3. Restart the server."),
-        ["I.TextEffects"] = ("Bấm Tải & cài, chạy /nexo reload all, rồi dùng đúng mã màu.", "Download & install, run /nexo reload all, then use the exact colour codes."),
+        ["I.TextEffects"] = ("Bấm Tải & cài, restart server, rồi dùng đúng mã màu.", "Download & install, restart the server, then use the exact colour codes."),
+        ["I.Mobs"] = ("Thả pack vào, chọn pack cần cài, bấm Cài pack mob.", "Drop a pack, tick what you want, press Install."),
         ["I.TeEdit"] = ("Sửa dòng cần đổi rồi bấm Tải & cài.", "Edit the line, then press Download & install."),
         ["I.Jar"] = ("Chỉ cần khi Nexo ra bản mới: chọn file nexo-x.y.z.jar.", "Only needed for a new Nexo version: choose nexo-x.y.z.jar."),
         ["I.Reference"] = ("Chỉ cần khi vừa nạp Nexo mới.", "Only needed after loading a new Nexo version."),

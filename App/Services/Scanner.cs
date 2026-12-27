@@ -239,6 +239,7 @@ public static class Scanner
             }
         }
 
+        if (isNexo) return; // the Nexo passthrough leaves the plugin settings out
         foreach (var name in new[] { "settings.yml", "sound.yml", "mechanics.yml", "messages", "languages" })
         {
             var p = Path.Combine(root.Path, name);
@@ -336,14 +337,6 @@ public static class Scanner
                 Root = root, RelPath = "data/resource_pack", Label = $"{prefix} · data/resource_pack", CountIsFiles = true,
                 Count = fs.Count, Files = fs.Count, Bytes = fs.Sum(x => x.Length),
             });
-        }
-
-        var cfg = Path.Combine(root.Path, "config.yml");
-        if (File.Exists(cfg))
-        {
-            var e = new ScanEntry { Root = root, RelPath = "config.yml", Label = $"{prefix} · config.yml", Count = 1, Files = 1, Bytes = Len(cfg) };
-            try { YamlIO.Load(cfg); } catch (Exception ex) { e.Error = ex.Message; }
-            cat(CategoryKind.Settings).Entries.Add(e);
         }
     }
 

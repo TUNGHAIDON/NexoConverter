@@ -10,7 +10,7 @@
     <SolidColorBrush x:Key="B.SubCard" Color="#1C1D26"/>
     <SolidColorBrush x:Key="B.Text" Color="#ECECF3"/>
     <SolidColorBrush x:Key="B.Text2" Color="#A9ABBB"/>
-    <SolidColorBrush x:Key="B.Muted" Color="#7C7F91"/>
+    <SolidColorBrush x:Key="B.Muted" Color="#9396A8"/>
     <SolidColorBrush x:Key="B.Border" Color="#333542"/>
     <SolidColorBrush x:Key="B.BorderStrong" Color="#4A4C5C"/>
     <SolidColorBrush x:Key="B.Accent" Color="#7B6CF6"/>

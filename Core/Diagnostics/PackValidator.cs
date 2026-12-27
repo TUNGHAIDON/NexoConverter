@@ -20,6 +20,7 @@ public static class ValidationRules
     public static readonly ValidationRule EmptyElements = new("model.empty-elements", IssueSeverity.Error, "model.empty-elements");
     public static readonly ValidationRule TextureInvalid = new("model.texture-invalid", IssueSeverity.Error, "model.missing-textures");
     public static readonly ValidationRule TextureMissing = new("model.texture-missing", IssueSeverity.Error, "model.missing-textures");
+    public static readonly ValidationRule TextureModelEngine = new("model.texture-modelengine", IssueSeverity.Info);
     public static readonly ValidationRule OverlayName = new("pack.overlay-name", IssueSeverity.Error, "pack.overlay-names");
     public static readonly ValidationRule DuplicateId = new("item.duplicate-id", IssueSeverity.Error, "item.duplicate-ids");
     public static readonly ValidationRule ItemModelInvalid = new("item.model-invalid", IssueSeverity.Error);
@@ -35,7 +36,7 @@ public static class ValidationRules
 
     public static IReadOnlyList<ValidationRule> All { get; } = new[]
     {
-        JsonInvalid, JsonNotObject, YamlInvalid, ParentInvalid, ParentMissing, EmptyElements, TextureInvalid, TextureMissing,
+        JsonInvalid, JsonNotObject, YamlInvalid, ParentInvalid, ParentMissing, EmptyElements, TextureInvalid, TextureMissing, TextureModelEngine,
         OverlayName, DuplicateId, ItemModelInvalid, ItemModelMissing, ItemTextureInvalid, ItemTextureMissing, Unreferenced,
         ClientModelMissing, ClientTextureMissing, ClientFontTextureMissing, ClientItemFieldsLost,
     };
@@ -163,7 +164,9 @@ public static class PackValidator
                                 continue;
                             }
                             var key = NormKey(StripPng(v));
-                            if (!IsVanilla(key) && !textures.Contains(key))
+                            if (key.StartsWith(PackSanitizer.ModelEngineNs, StringComparison.Ordinal) && !textures.Contains(key))
+                                Add(ValidationRules.TextureModelEngine, f, null, kv.Key, v);
+                            else if (!IsVanilla(key) && !textures.Contains(key))
                             {
                                 var fix = PackSanitizer.ResolveTexture(StripPng(v), Path.GetFileName(nsDir), textures);
                                 var where = $"assets/{key.Split(':')[0]}/textures/{key.Split(':')[1]}.png";

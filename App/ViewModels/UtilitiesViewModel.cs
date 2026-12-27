@@ -25,6 +25,8 @@ public sealed class UtilitiesViewModel : ObservableObject
     /// <summary>Conversion options shown on this page (fixes, cleanup, output, loose folders); shared with Quick convert.</summary>
     public OptionsViewModel Options => _main.Quick.Options;
 
+    public SectionStates Open { get; } = new();
+
     /// <summary>Where each tool installs to (folder or NixSCP), chosen on its own card.</summary>
     public TargetChoice PsTarget { get; }
     public TargetChoice LobTarget { get; }
@@ -49,7 +51,7 @@ public sealed class UtilitiesViewModel : ObservableObject
         ApplyLobFileCommand = new AsyncCommand(p => RunAsync((TargetChoice)p!, Loc.T("U.Lob.Title"),
             (t, w, l, ct) => NexoUtilities.ApplyLobFileAsync(t, LobKey, w, l, ct)), p => CanRun(p) && !string.IsNullOrWhiteSpace(LobKey));
         InstallTextEffectsCommand = new AsyncCommand(p => RunAsync((TargetChoice)p!, Loc.T("U.TE.Title"),
-            (t, w, l, ct) => NexoUtilities.InstallTextEffectsAsync(t, SettingsService.Current.TextEffectsConfig, w, l, ct)), p => CanRun(p) && EffectsError == null);
+            (t, w, l, ct) => NexoUtilities.InstallTextEffectsAsync(t, SettingsService.Current.TextEffectsConfig, w, l, ct), "U.TE.Done"), p => CanRun(p) && EffectsError == null);
         ResetEffectsCommand = new RelayCommand(() => EffectsConfig = NexoUtilities.DefaultTextEffectsConfig, () => SettingsService.Current.TextEffectsConfig != null);
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy);
         OpenUrlCommand = new RelayCommand(p => AppServices.OpenUrl(p?.ToString()));
@@ -111,9 +113,22 @@ public sealed class UtilitiesViewModel : ObservableObject
         Effects = rules.Where(r => r.Hex.Length > 0).Select(r => new TextEffectVm(r.Hex,
             defaults.TryGetValue(r.Hex, out var c) && c == r.Calls && EffectNames.TryGetValue(r.Hex, out var n) ? (Loc.I.Language == "en" ? n.En : n.Vi) : r.Calls, r.Calls)).ToList();
         EffectsError = rules.Select(r => r.Error).FirstOrDefault(e => e != null);
-        OnPropertyChanged(nameof(Effects)); OnPropertyChanged(nameof(EffectsError));
+        OnPropertyChanged(nameof(Effects)); OnPropertyChanged(nameof(EffectsError)); OnPropertyChanged(nameof(EffectUses));
         CommandManager.InvalidateRequerySuggested();   // the text binding updates after a delay, past WPF's own requery
     }
+
+    /// <summary>"How to use": one example per place the coloured text can go (names and notes: Loc U.TE.Use.*).</summary>
+    public IEnumerable<TextEffectUse> EffectUses => new (string Key, string Code)[]
+    {
+        ("Command", "/minecraft:tellraw @a {\"text\":\"Rainbow\",\"color\":\"#E6FFFE\"}"),
+        ("Title", "/minecraft:title @a title {\"text\":\"NEXO\",\"color\":\"#E6EBFE\"}"),
+        ("Chat", "<#E6FFFE>Rainbow"),
+        ("Nexo", "itemname: \"<#E6FFFE>Rainbow Sword\""),
+        ("DeluxeMenus", "display_name: '&#E6FFFEVIP Shop'"),
+        ("Tab", "customtabname: \"&#E6FFFE%player%\""),
+        ("LuckPerms", "/lp group vip meta setprefix 100 \"&#E6EBFEVIP &f\""),
+        ("Hologram", "&#E6EFFAWELCOME"),
+    }.Select(u => new TextEffectUse(Loc.T("U.TE.Use." + u.Key), Loc.T("U.TE.Use." + u.Key + ".Note"), u.Code));
 
     private static readonly Dictionary<string, (string Vi, string En)> EffectNames = new()
     {
@@ -150,10 +165,22 @@ public sealed class UtilitiesViewModel : ObservableObject
     public bool ServerReady => Push.SelectedSite != null && Push.NixExists;
     public string ServerText => Push.SelectedSite is { } s ? $"{s.Name}:{Push.RemoteBase}" : Loc.T("U.NeedNix");
 
-    private INexoTarget MakeTarget(TargetChoice c) => c.OnServer
-        ? new ServerNexoTarget(new NixScpClient(Push.NixPath), Push.SelectedSite!.Name, Push.RemoteBase,
+    private INexoTarget MakeTarget(TargetChoice c, bool plugins = false) => c.OnServer
+        ? new ServerNexoTarget(new NixScpClient(Push.NixPath), Push.SelectedSite!.Name, plugins ? PluginsDir(true) : Push.RemoteBase,
             Path.Combine(WorkDir, "tmp"))
-        : new LocalNexoTarget(LocalFolder);
+        : new LocalNexoTarget(plugins ? PluginsDir(false) : LocalFolder);
+
+    /// <summary>The plugins folder around the chosen Nexo folder, and the Nexo folder's name in it.</summary>
+    public (INexoTarget Plugins, string NexoName) PluginsTarget(TargetChoice c) => (MakeTarget(c, true), NexoName(c.OnServer));
+    public bool PluginsReady(TargetChoice c) => (c.OnServer ? ServerReady : !string.IsNullOrWhiteSpace(LocalFolder)) && PluginsDir(c.OnServer).Length > 0;
+
+    // a mob pack also has files for MythicMobs and ModelEngine: the folders next to Nexo ("" = the Nexo folder has no parent)
+    private string NexoName(bool server) => Path.GetFileName((server ? Push.RemoteBase : LocalFolder).TrimEnd('/', '\\'));
+    private string PluginsDir(bool server)
+    {
+        var parent = Path.GetDirectoryName((server ? Push.RemoteBase : LocalFolder).TrimEnd('/', '\\')) ?? "";
+        return server ? parent.Replace('\\', '/').TrimEnd('/') : parent;
+    }
 
     private static string WorkDir => Path.Combine(SettingsService.Dir, "utilities");
 
@@ -182,7 +209,7 @@ public sealed class UtilitiesViewModel : ObservableObject
 
     private bool CanRun(object? p) => !IsBusy && p is TargetChoice c && (c.OnServer ? ServerReady : !string.IsNullOrWhiteSpace(LocalFolder));
 
-    private async Task RunAsync(TargetChoice choice, string title, Func<INexoTarget, string, ILog, CancellationToken, Task> action)
+    private async Task RunAsync(TargetChoice choice, string title, Func<INexoTarget, string, ILog, CancellationToken, Task> action, string done = "U.Done")
     {
         var cts = _cts = new CancellationTokenSource();
         IsBusy = true; Progress = 0; StatusIsError = false;
@@ -194,7 +221,7 @@ public sealed class UtilitiesViewModel : ObservableObject
             var target = MakeTarget(choice);
             log.Log(LogLevel.Info, "→ " + target.Describe);
             await Task.Run(() => action(target, WorkDir, log, cts.Token), cts.Token);
-            Status = title + " · " + Loc.T(choice.OnServer ? "U.DoneServer" : "U.DoneLocal");
+            Status = title + " · " + Loc.T(done + (choice.OnServer ? "Server" : "Local"));
         }
         catch (OperationCanceledException) { Status = Loc.T("U.Cancelled"); StatusIsError = true; }
         catch (Exception e) { Status = title + " · " + e.Message; StatusIsError = true; log.Log(LogLevel.Error, e.Message); }
@@ -215,6 +242,24 @@ public sealed class UtilitiesViewModel : ObservableObject
             Application.Current.Dispatcher.BeginInvoke(() => _vm.Progress = fraction);
     }
 }
+
+/// <summary>Which Utilities sections are open, saved so they survive a page switch (the view is rebuilt each time) and a restart.</summary>
+public sealed class SectionStates : ObservableObject
+{
+    public bool this[string key]
+    {
+        // the cards and the effect colours start open, the guide and the editor closed
+        get => SettingsService.Current.UtilitySections.TryGetValue(key, out var open) ? open : key is not ("TeUse" or "TeEdit");
+        set
+        {
+            if (this[key] == value) return;
+            SettingsService.Current.UtilitySections[key] = value; SettingsService.Save();
+            OnPropertyChanged("Item[]");
+        }
+    }
+}
+
+public sealed record TextEffectUse(string Name, string Note, string Code);
 
 public sealed class TextEffectVm
 {

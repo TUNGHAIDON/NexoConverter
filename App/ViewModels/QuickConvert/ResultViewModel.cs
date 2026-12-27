@@ -9,13 +9,14 @@ namespace NexoConverter.App.ViewModels;
 public sealed class ResultVm
 {
     public HistoryEntry? Entry { get; init; }
-    public string Title => Loc.T(Status switch { "ok" => "Q.ResultTitle", "cancelled" => "Q.ResultCancelled", _ => "Q.ResultFailed" });
+    public string Title => Status == "ok" && !Ok ? Loc.F("Q.ResultErrors", Entry!.Errors)
+        : Loc.T(Status switch { "ok" => "Q.ResultTitle", "cancelled" => "Q.ResultCancelled", _ => "Q.ResultFailed" });
     public string Line => Entry == null ? "" : Status == "failed" ? Entry.FailureMessage ?? ""
         : Loc.F("Q.ResultLine", Entry.FilesWritten, Entry.FilesSkipped, Entry.Warnings, Entry.Errors, QuickConvertViewModel.FormatDuration(Entry.DurationSeconds));
     public string OutputNexo { get; init; } = "";
     public string? ZipPath { get; init; }
     public string Status { get; init; } = "ok";
-    public bool Ok => Status == "ok";
+    public bool Ok => Status == "ok" && Entry is not { Errors: > 0 };
     public string? Failure { get; init; }
     /// <summary>Converted glyphs whose char clashed with a Nexo glyph and got a random one (header + one line each), or null.</summary>
     public string? GlyphNotice { get; init; }

@@ -1,0 +1,40 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:s="clr-namespace:NexoConverter.App.Services"
+                    xmlns:vm="clr-namespace:NexoConverter.App.ViewModels">
+    <!-- shared by the Utilities and Mobs pages -->
+    <!-- where a tool installs to: a folder (follows Quick convert's output) or the server's Nexo folder through NixSCP.
+         While NixSCP is not set up the NixSCP choice is dimmed and a click opens the NixSCP page. -->
+    <DataTemplate x:Key="TargetRow" DataType="{x:Type vm:TargetChoice}">
+        <DockPanel Margin="0,0,0,10">
+            <Border DockPanel.Dock="Left" Style="{StaticResource Seg.Host}" VerticalAlignment="Center" Margin="0,0,8,0">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource Seg.Item}" Content="{s:T U.TargetLocal}" IsChecked="{Binding OnLocal}"/>
+                    <Grid ToolTip="{Binding Vm.ServerText}">
+                        <RadioButton Content="{s:T U.TargetServer}" IsChecked="{Binding OnServer}">
+                            <RadioButton.Style>
+                                <Style TargetType="RadioButton" BasedOn="{StaticResource Seg.Item}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Vm.ServerReady}" Value="False"><Setter Property="Opacity" Value="0.45"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </RadioButton.Style>
+                        </RadioButton>
+                        <Button Cursor="Hand" Command="{Binding Vm.GoNixCommand}" Visibility="{Binding Vm.ServerReady, Converter={StaticResource NotVis}}"
+                                AutomationProperties.Name="{s:T U.TargetServer}">
+                            <Button.Template><ControlTemplate><Border Background="Transparent"/></ControlTemplate></Button.Template>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Grid Visibility="{Binding OnLocal, Converter={StaticResource Vis}}">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBox Style="{StaticResource Input}" Text="{Binding Vm.LocalFolder, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource F.Mono}"
+                         ToolTip="{s:T U.PickNexo}"/>
+                <Button Grid.Column="1" Style="{StaticResource Btn.Secondary}" Height="36" Margin="8,0,0,0" Command="{Binding Vm.BrowseLocalCommand}" Content="{s:T Q.Browse}"/>
+            </Grid>
+            <TextBlock Visibility="{Binding OnServer, Converter={StaticResource Vis}}" Text="{Binding Vm.ServerText}" VerticalAlignment="Center"
+                       FontFamily="{StaticResource F.Mono}" Style="{StaticResource T.Caption}" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+    </DataTemplate>
+</ResourceDictionary>

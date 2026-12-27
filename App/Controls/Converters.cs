@@ -128,15 +128,6 @@ public sealed class ProportionalPanel : Panel
 
 public interface ISegment { double Weight { get; } }
 
-/// <summary>Visible when any bound value is true / non-zero.</summary>
-public sealed class AnyTrueVis : IMultiValueConverter
-{
-    public static AnyTrueVis Instance { get; } = new();
-    public object Convert(object[] values, Type t, object? p, CultureInfo c) =>
-        values.Any(v => v is true || (v is int i && i != 0) || (v is string s && s.Length > 0)) ? Visibility.Visible : Visibility.Collapsed;
-    public object[] ConvertBack(object v, Type[] t, object? p, CultureInfo c) => throw new NotSupportedException();
-}
-
 /// <summary>True while the UI scale is not 100 % (styles drop their shadow effects then, see Styles.xaml "Card").</summary>
 public sealed class UiScaleState : System.ComponentModel.INotifyPropertyChanged
 {

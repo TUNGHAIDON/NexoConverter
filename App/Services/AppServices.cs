@@ -67,7 +67,7 @@ public static class AppServices
         string[] u = { "B", "KB", "MB", "GB" };
         double v = b; int i = 0;
         while (v >= 1024 && i < u.Length - 1) { v /= 1024; i++; }
-        return i == 0 ? $"{b} B" : $"{v:0.##} {u[i]}";
+        return i == 0 ? $"{b} B" : v.ToString("0.##", Loc.Culture) + " " + u[i];
     }
 }
 

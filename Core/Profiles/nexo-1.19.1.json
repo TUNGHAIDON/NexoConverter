@@ -12,6 +12,7 @@
     "model.override-refs",
     "model.vanilla-overrides",
     "pack.overlay-names",
+    "pack.json-trailing-text",
     "model.invalid-parent",
     "model.empty-elements",
     "model.missing-textures",

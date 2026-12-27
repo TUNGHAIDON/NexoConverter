@@ -80,6 +80,8 @@ public sealed class AppSettings
     public bool ScanCollapsed { get; set; }
     /// <summary>Quick convert: category groups shown expanded (CategoryKind names).</summary>
     public List<string> ExpandedGroups { get; set; } = new();
+    /// <summary>Utilities: sections the user opened (true) or closed (false); a missing one keeps its default.</summary>
+    public Dictionary<string, bool> UtilitySections { get; set; } = new();
     public List<HistoryEntry> History { get; set; } = new();
 }
 
@@ -138,15 +140,24 @@ public static class SettingsService
             if (File.Exists(FilePath))
                 Current = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
         }
-        catch { Current = new AppSettings(); }
+        catch
+        {
+            Current = new AppSettings();
+            // the next save replaces the unreadable file: keep it, it holds the history and paths
+            try { File.Copy(FilePath, FilePath + ".bad", true); } catch { }
+        }
     }
+
+    private static Task _lastSave = Task.CompletedTask;
+    /// <summary>Waits for a save still being written (app exit).</summary>
+    public static void Flush() => _lastSave.Wait(2000);
 
     private static long _saved, _written;
     public static void Save()
     {
         string text; long seq;
         lock (Gate) { text = JsonSerializer.Serialize(Current, Json); seq = ++_saved; }
-        Task.Run(() =>
+        _lastSave = Task.Run(() =>
         {
             lock (Gate)
             {

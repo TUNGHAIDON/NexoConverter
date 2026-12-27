@@ -41,6 +41,12 @@ internal sealed class IaConversion
     // fix mode: namespaces whose config files (any of them) define custom armor; an IA hat in another file of the
     // same namespace (e.g. thewildset.yml vs thewildset_armor.yml) would otherwise clash with the armor's new id
     private readonly HashSet<string> _armorNamespaces = new(StringComparer.Ordinal);
+    // fix mode: every item and armor texture set as "namespace:id" (a variant or an armor piece may be in another file)
+    private readonly Dictionary<string, YMap> _iaItems = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string[]> _iaArmorLayers = new(StringComparer.Ordinal);
+    private readonly List<(string Ns, string Type, string Id, YMap Recipe)> _iaRecipes = new();
+    // fix mode: ItemsAdder settings that were left out -> who used them
+    private readonly SortedDictionary<string, List<string>> _dropped = new(StringComparer.Ordinal);
 
     internal IaConversion(string workDir, string nexoFolder, ConvertOptions options, ILog log, CancellationToken ct)
     {
@@ -118,6 +124,8 @@ internal sealed class IaConversion
         _log.Progress(0.9, "write");
         MergeIntoNexo();
         WriteConverterYml();
+        foreach (var (what, who) in _dropped)
+            _log.Warn($"Not converted, set it up in Nexo by hand: {what} ({who.Count}: {string.Join(", ", who.Take(5))}{(who.Count > 5 ? ", ..." : "")})");
         try { FileUtil.DeleteRecursively(_out); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         _log.Progress(1.0, "write");
         _log.Success("Finished conversion of ItemsAdder- to Nexo-setup!.");
@@ -185,7 +193,14 @@ internal sealed class IaConversion
                 if (kv.Value == null) continue;
                 try
                 {
-                    ConvertItem(kv.Key, AsMap(kv.Value), ns, nexoItemNode, armorLayerPaths);
+                    YMap iaItem = AsMap(kv.Value);
+                    if (_fix)
+                    {
+                        if (Nodes.GetBool(iaItem, false, "template")) continue;   // only holds settings for its variants
+                        iaItem = Resolve(ns, kv.Key, iaItem);
+                        NoteDropped(ns + ":" + kv.Key, iaItem);
+                    }
+                    ConvertItem(kv.Key, iaItem, ns, nexoItemNode, armorLayerPaths);
                 }
                 catch (Exception ex)
                 {
@@ -217,6 +232,11 @@ internal sealed class IaConversion
             {
                 foreach (var kv in ChildrenMap(Nodes.Get(iaNode, "recipes")))
                 {
+                    if (_fix)
+                    {
+                        foreach (var r in Nodes.ChildMaps(kv.Value as YMap)) _iaRecipes.Add((ns, kv.Key, r.Key, r.Value));
+                        continue;
+                    }
                     string? nexoType = kv.Key switch
                     {
                         "crafting_table" => "shaped",
@@ -255,6 +275,38 @@ internal sealed class IaConversion
     // 2.3 - 2.8 per item
     // =====================================================================================================
 
+    private void Drop(string what, string who)
+    {
+        if (!_dropped.TryGetValue(what, out var l)) _dropped[what] = l = new List<string>();
+        l.Add(who);
+    }
+
+    private void NoteDropped(string id, YMap iaItem)
+    {
+        foreach (var kv in ChildrenMap(iaItem["behaviours"]))
+            if (kv.Key is not ("furniture" or "furniture_sit" or "hat" or "block") && !(kv.Value is false || kv.Value is YMap b && !Nodes.GetBool(b, true, "enabled")))
+                Drop("behaviour " + kv.Key, id);
+        if (iaItem["events"] != null) Drop("events (actions on click, break ...)", id);
+        if (Nodes.GetInt(iaItem, 0, "specific_properties", "block", "light_level") > 0) Drop("light of a block", id);
+        if (Nodes.Has(iaItem, "resource", "nexo_icon") || Nodes.Has(iaItem, "resource", "icon")) Drop("separate inventory icon", id);
+    }
+
+    /// <summary>Fix mode: the item in the older ItemsAdder syntax, with the settings of the template it is a variant_of.</summary>
+    private YMap Resolve(string ns, string id, YMap iaItem, int depth = 0)
+    {
+        YMap item = IaModern.Normalize(iaItem);
+        string? parent = Nodes.GetString(item, null, "variant_of");
+        item.Remove("variant_of");
+        item.Remove("template");
+        if (parent == null) return item;
+        if (depth > 8 || !_iaItems.TryGetValue(parent.Contains(':') ? parent : ns + ":" + parent, out var template))
+        {
+            _log.Warn($"Item {ns}:{id} is a variant of {parent}, which does not exist: converted without the template's settings");
+            return item;
+        }
+        return IaModern.Merge(Resolve(ns, parent, template, depth + 1), item);
+    }
+
     private bool IsRegistered(string id) => _registeredItemIds.ContainsKey(id);
     private void Register(string id) => _registeredItemIds[id] = _registeredItemIds.GetValueOrDefault(id) + 1;
     private void Unregister(string id)
@@ -284,6 +336,8 @@ internal sealed class IaConversion
             if (dn != null) nexoItem["itemname"] = IaText.DisplayName(dn);
         }
         nexoItem["material"] = Nodes.GetString(iaItem, "PAPER", "resource", "material");
+        if (iaItem["nexo_color"] != null) nexoItem["color"] = iaItem["nexo_color"];
+        foreach (var kv in ChildrenMap(iaItem["nexo_components"])) Nodes.Set(nexoItem, kv.Value, "Components", kv.Key);
         if (Nodes.Has(iaItem, "lore"))
         {
             var lore = Nodes.StringList(iaItem, "lore");
@@ -320,6 +374,8 @@ internal sealed class IaConversion
 
         // 2.8 pack
         ConvertPack(iaItem, ns, itemId, nexoItem, armorLayerPaths);
+        // fix: Nexo reads a block's model without a namespace as minecraft's
+        if (_fix && Nodes.Map(nexoItem, "Mechanics", "custom_block") is { } cb && Nodes.Get(nexoItem, "Pack", "model") is { } blockModel) cb["model"] = blockModel;
 
         // Extra (fix mode, not in Nexo 1.19.1): behaviours.hat
         if (_fix && Nodes.GetBool(iaItem, false, "behaviours", "hat") && armor == null)
@@ -358,10 +414,18 @@ internal sealed class IaConversion
             bool armor = false;
             foreach (var sec in new[] { "armors_rendering", "equipments" })
                 foreach (var kv in ChildrenMap(Nodes.Get(ia, sec)))
-                    if (kv.Value is YMap a && (Nodes.Has(a, "layer_1") || Nodes.Has(a, "layer_2"))) armor = true;
+                    if (kv.Value is YMap a && (Nodes.GetString(a, null, "layer_1") ?? Nodes.GetString(a, null, "layer_2")) is { } layer1)
+                    {
+                        armor = true;
+                        string layer2 = Nodes.GetString(a, null, "layer_2") ?? layer1;
+                        _iaArmorLayers[ns + ":" + kv.Key] = new[] { layer1.Contains(':') ? layer1 : ns + ":" + layer1, layer2.Contains(':') ? layer2 : ns + ":" + layer2 };
+                    }
             foreach (var kv in Nodes.ChildMaps(Nodes.Map(ia, "items")))
+            {
+                _iaItems[ns + ":" + kv.Key] = kv.Value;
                 if (Nodes.GetString(kv.Value, null, "specific_properties", "armor", "slot") is string s
                     && Upper(s) is "HEAD" or "CHEST" or "LEGS" or "FEET") armor = true;
+            }
             if (armor) _armorNamespaces.Add(ns);
         }
     }
@@ -453,7 +517,7 @@ internal sealed class IaConversion
             case "FEET": material = "CHAINMAIL_BOOTS"; suffix = "boots"; break;
             default: return null;   // HAND, OFF_HAND, BODY, SADDLE, or invalid
         }
-        if (_fix) nexoItem["material"] = material;
+        if (_fix) nexoItem["material"] = Nodes.GetString(armor, material, "nexo_material");
         else nexoItemNode["material"] = material;   // literal Nexo bug: written on the file root
 
         var filtered = new StringBuilder();
@@ -483,7 +547,22 @@ internal sealed class IaConversion
     private void ConvertCustomBlock(YMap iaItem, string ns, string itemId, YMap nexoItem, string type)
     {
         YMap blockNode;
-        if (type == "REAL_NOTE")
+        string blockId = ns + ":" + itemId;
+        if (_fix && type is "REAL" or "TILE" or "ENTITY" or "REAL_TRANSPARENT")
+        {
+            blockNode = Nodes.MapOrCreate(nexoItem, "Mechanics", "custom_block");
+            blockNode["type"] = type == "REAL_TRANSPARENT" ? "CHORUSBLOCK" : "NOTEBLOCK";
+            _log.Warn($"Block {blockId} has ItemsAdder's type {type}, converted to {blockNode["type"]}: place it again, the ones already in the world are not taken over");
+        }
+        // fix: a block the cache does not know (packs from a shop ship no cache) would get a made-up number shared with
+        // the next one; Nexo picks a free number when there is none
+        else if (_fix && type is "REAL_NOTE" or "REAL_WIRE" && Nodes.Get(type == "REAL_NOTE" ? _noteBlockVariationCache : _stringBlockVariationCache, blockId) == null)
+        {
+            blockNode = Nodes.MapOrCreate(nexoItem, "Mechanics", "custom_block");
+            blockNode["type"] = type == "REAL_NOTE" ? "NOTEBLOCK" : "STRINGBLOCK";
+            if (type == "REAL_WIRE") blockNode["is_tall"] = Nodes.GetBool(iaItem, false, "specific_properties", "block", "shift_up");
+        }
+        else if (type == "REAL_NOTE")
         {
             blockNode = Nodes.MapOrCreate(nexoItem, "Mechanics", "custom_block");
             blockNode["type"] = "NOTEBLOCK";
@@ -518,6 +597,7 @@ internal sealed class IaConversion
             hardness = Nodes.GetDouble(iaItem, 2.0, "block", "hardness");
         }
         blockNode["hardness"] = hardness;
+        if (_fix && Nodes.GetBool(iaItem, false, "specific_properties", "block", "no_explosion")) blockNode["blast_resistant"] = true;
         ConvertBlockSounds(blockNode, Nodes.Map(iaItem, "specific_properties", "block"));
         ConvertPlaceableOn(blockNode, iaItem);
     }
@@ -707,8 +787,13 @@ internal sealed class IaConversion
         YMap pack = attach ? new YMap() : (YMap)nexoItem["Pack"]!;
 
         string? t = Nodes.GetString(iaItem, null, "specific_properties", "block", "placed_model", "type");
-        if (t == "REAL_NOTE") pack["parent_model"] = "block/cube_all";
+        if (t == "REAL_NOTE" || _fix && t is "REAL" or "TILE" or "ENTITY" or "REAL_TRANSPARENT") pack["parent_model"] = "block/cube_all";
         else if (t == "REAL_WIRE") pack["parent_model"] = "block/cross";
+        YMap? textureMap = _fix ? Nodes.Map(iaItem, "resource", "textures") : null;
+        if (textureMap != null && t is not (null or "REAL_WIRE")) pack["parent_model"] = "block/cube";
+        if (_fix && Nodes.GetString(iaItem, null, "resource", "nexo_parent") is { } ownParent) pack["parent_model"] = ParentModel(ownParent, ns);
+        if (_fix && Nodes.GetBool(iaItem, false, "resource", "nexo_oversized_in_gui")) pack["oversized_in_gui"] = true;
+        if (_fix && !Nodes.GetBool(iaItem, true, "resource", "nexo_hand_animation_on_swap")) pack["hand_swap_animation"] = false;
 
         bool modelRan = false;
         // fix: with generate: true IA builds the model from textures, model_path is only its name (no such file in the pack)
@@ -721,7 +806,13 @@ internal sealed class IaConversion
             string full = mp.Contains(':') ? mp : ns + ":" + mp;
             pack["model"] = RemoveSuffix(RemovePrefix(full, "minecraft:"), ".json");
         }
-        if (!modelRan && Nodes.Get(iaItem, "resource", "textures") != null)
+        if (textureMap != null && !modelRan)
+        {
+            var map = new YMap();
+            foreach (var kv in textureMap) map[kv.Key] = PackRef(JavaString(kv.Value), ns);
+            pack["textures"] = map;
+        }
+        else if (!modelRan && Nodes.Get(iaItem, "resource", "textures") != null)
         {
             var list = new List<object?>();
             foreach (var s in Nodes.StringList(iaItem, "resource", "textures"))
@@ -765,6 +856,8 @@ internal sealed class IaConversion
         else if (_fix && pack["texture"] is string single) raw = single;
         else raw = itemId;
         string path = raw != null ? RemoveSuffix(PrependIfMissing(raw, ns + ":"), ".png") : PrependIfMissing(itemId, ns + ":");
+        // fix: "minecraft:x" and "other_pack:x" already have their namespace
+        if (_fix && raw != null && raw.Contains(':')) path = PackRef(raw, ns);
         switch (JavaString(nexoItem["material"]))
         {
             case "BOW":
@@ -779,13 +872,40 @@ internal sealed class IaConversion
             case "SHIELD": pack["blocking_" + prefix] = path + "_blocking"; break;
         }
 
+        // fix: states the item names itself instead of ItemsAdder's _0, _1 ... file names
+        if (_fix && Nodes.Map(iaItem, "resource", "nexo_states") is { } states)
+        {
+            foreach (var key in new[] { "pulling_" + prefix + "s", "charged_" + prefix, "firework_" + prefix, "cast_" + prefix, "blocking_" + prefix }) pack.Remove(key);
+            string kind = JavaString(states["kind"]);
+            var pulling = states.Where(kv => kv.Key.StartsWith("pulling_", StringComparison.Ordinal))
+                .OrderBy(kv => int.Parse(kv.Key[8..], CultureInfo.InvariantCulture)).Select(kv => (object?)PackRef(JavaString(kv.Value), ns)).ToList();
+            if (pulling.Count > 0) pack["pulling_" + kind + "s"] = pulling;
+            foreach (var (ia, nexo) in new[] { ("arrow", "charged_"), ("rocket", "firework_"), ("cast", "cast_"), ("blocking", "blocking_") })
+                if (states[ia] != null) pack[nexo + kind] = PackRef(JavaString(states[ia]), ns);
+        }
+
         // custom armor layers
         string? eq = Nodes.GetString(iaItem, null, "equipment", "id");
-        if (eq != null) SetLayers(pack, armorLayerPaths.GetValueOrDefault(eq));
+        if (eq != null) SetLayers(pack, ArmorLayers(eq, ns, armorLayerPaths));
         string? ca = Nodes.GetString(iaItem, null, "specific_properties", "armor", "custom_armor");
-        if (ca != null) SetLayers(pack, armorLayerPaths.GetValueOrDefault(ca));
+        if (ca != null) SetLayers(pack, ArmorLayers(ca, ns, armorLayerPaths));
 
         if (attach && pack.Count > 0) nexoItem["Pack"] = pack;
+    }
+
+    private string[]? ArmorLayers(string id, string ns, Dictionary<string, string[]> sameFile) =>
+        sameFile.GetValueOrDefault(id) ?? _iaArmorLayers.GetValueOrDefault(id.Contains(':') ? id : ns + ":" + id);
+
+    /// <summary>A model or texture path of an ItemsAdder config as Nexo wants it: with its namespace, without file ending.</summary>
+    private static string PackRef(string path, string ns) =>
+        RemoveSuffix(RemoveSuffix(RemovePrefix(path.Contains(':') ? path : ns + ":" + path, "minecraft:"), ".json"), ".png");
+
+    /// <summary>A parent model without a namespace is the pack's own, or Minecraft's (block/cross) when the pack has none.</summary>
+    private string ParentModel(string parent, string ns)
+    {
+        bool vanilla = !parent.Contains(':') && (parent.StartsWith("block/", StringComparison.Ordinal) || parent.StartsWith("item/", StringComparison.Ordinal))
+            && !File.Exists(Path.Combine(_out, "pack", "external_packs", "ItemsAdder", "assets", ns, "models", RemoveSuffix(parent, ".json") + ".json"));
+        return vanilla ? parent : PackRef(parent, ns);
     }
 
     private static void SetLayers(YMap pack, string[]? layers)
@@ -816,7 +936,9 @@ internal sealed class IaConversion
             Nodes.Set(g, Nodes.DeepCopy(fi["scale_ratio"]), fontImageId, "height");
             Nodes.Set(g, Nodes.DeepCopy(fi["y_position"]), fontImageId, "ascent");
             Nodes.Set(g, Nodes.DeepCopy(fi["permission"]), fontImageId, "permission");
-            Nodes.Set(g, Nodes.DeepCopy(_glyphCharCache[ns + ":" + fontImageId]), fontImageId, "char");
+            // fix: a pack without ItemsAdder's cache still names its fixed characters; other plugins' configs contain them
+            object? ch = _glyphCharCache[ns + ":" + fontImageId] ?? (_fix ? fi["symbol"] : null);
+            Nodes.Set(g, Nodes.DeepCopy(ch), fontImageId, "char");
         }
     }
 
@@ -824,8 +946,108 @@ internal sealed class IaConversion
     // 2.9 recipes
     // =====================================================================================================
 
+    /// <summary>
+    /// Fix mode: sorts ItemsAdder's recipes into the files Nexo reads. Nexo's own converter writes shapeless recipes as
+    /// shaped ones without a shape and furnace recipes under "ingredient" (Nexo reads "input"), so both fail to load.
+    /// </summary>
+    private void CollectRecipes()
+    {
+        // Nexo registers every recipe as nexo:<name>: one name for a crafting and a furnace recipe would clash
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        void Add(string type, string ns, string name, YMap recipe)
+        {
+            string key = Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9/._-]", "_");
+            if (!used.Add(key))
+            {
+                string first = key;
+                key = Lower(ns) + "_" + first;
+                for (int n = 2; !used.Add(key); n++) key = Lower(ns) + "_" + first + "_" + n;
+            }
+            foreach (var part in new[] { recipe["result"], recipe["input"] }.Concat(ChildrenMap(recipe["ingredients"]).Select(kv => kv.Value)))
+                if (Nodes.GetString(part as YMap, null, "nexo_item") is { } item && !IsRegistered(item))
+                    _log.Warn($"Recipe {key} uses the item {item}, which is not in this pack: Nexo only loads it if the server has that item");
+            if (!_recipeNodes.TryGetValue(type, out var list))
+            {
+                _recipeNodes[type] = list = new List<YMap>();
+                _recipeOrder.Add(type);
+            }
+            list.Add(new YMap { [key] = recipe });
+        }
+
+        foreach (var (ns, type, id, source) in _iaRecipes)
+        {
+            if (!Nodes.GetBool(source, true, "enabled")) continue;
+            if (type is not ("crafting_table" or "cooking")) { Drop("recipe type " + type, ns + ":" + id); continue; }
+            try
+            {
+                var r = (YMap)Nodes.DeepCopy(source)!;
+                if (r.Pop("return_items") != null) Drop("recipe return_items", ns + ":" + id);
+                bool shapeless = Nodes.GetBool(r, false, "shapeless");
+                r.Remove("shapeless");
+                if (r["result"] is YMap res && res["item"] is string item) res["item"] = Qualify(item, ns);
+                foreach (var kv in ChildrenMap(r["ingredients"])) ((YMap)r["ingredients"]!)[kv.Key] = Ingredient(kv.Value, ns, id);
+                if (r["ingredient"] != null) r["ingredient"] = Ingredient(r["ingredient"], ns, id);
+
+                if (type == "cooking")
+                {
+                    var machines = Nodes.StringList(r, "machines");
+                    ConvertRecipe(r);
+                    Nodes.Rename(r, "ingredient", "input");
+                    r.PutIfAbsent("cookingTime", 200);
+                    foreach (var machine in machines.Count > 0 ? machines : new List<string> { "FURNACE" })
+                    {
+                        string? nexoType = Upper(machine) switch { "FURNACE" => "furnace", "BLAST_FURNACE" => "blasting", "SMOKER" => "smoking", "CAMPFIRE" => "campfire", _ => null };
+                        if (nexoType != null) Add(nexoType, ns, nexoType == "furnace" ? id : id + "_" + nexoType, (YMap)Nodes.DeepCopy(r)!);
+                    }
+                    continue;
+                }
+
+                var patterns = r.Where(kv => kv.Key.StartsWith("pattern", StringComparison.Ordinal)).ToList();
+                foreach (var p in patterns) r.Remove(p.Key);
+                if (shapeless)
+                {
+                    ConvertRecipe(r);
+                    // Nexo adds an ingredient "amount" times; without the key that is 0 and the recipe has no ingredients
+                    foreach (var kv in ChildrenMap(r["ingredients"])) (kv.Value as YMap)?.PutIfAbsent("amount", 1);
+                    Add("shapeless", ns, id, r);
+                    continue;
+                }
+                foreach (var p in patterns)
+                {
+                    var one = (YMap)Nodes.DeepCopy(r)!;
+                    one["pattern"] = p.Value;
+                    ConvertRecipe(one);
+                    // Nexo drops the whole recipe over an ingredient letter that is not in the shape
+                    string letters = string.Concat(Nodes.StringList(one, "shape"));
+                    foreach (var kv in ChildrenMap(one["ingredients"]).ToList())
+                        if (!letters.Contains(kv.Key, StringComparison.Ordinal)) ((YMap)one["ingredients"]!).Remove(kv.Key);
+                    Add("shaped", ns, id + p.Key["pattern".Length..], one);
+                }
+            }
+            catch (Exception e)
+            {
+                _log.Error($"Failed to convert recipe {ns}:{id}", e);
+            }
+        }
+    }
+
+    /// <summary>A bare custom id means the recipe's own namespace; materials stay as they are.</summary>
+    private static string Qualify(string item, string ns) =>
+        item.Contains(':') || IaStaticData.MatchMaterial(Upper(item)) ? item : ns + ":" + item;
+
+    private object? Ingredient(object? v, string ns, string recipe)
+    {
+        if (v is YMap m)
+        {
+            if (m["potion_type"] != null) Drop("potion_type of a recipe ingredient (any potion works)", ns + ":" + recipe);
+            v = m["item"] ?? v;
+        }
+        return v is string s ? Qualify(s, ns) : v;
+    }
+
     private void WriteRecipes()
     {
+        if (_fix) CollectRecipes();
         foreach (var type in _recipeOrder)
         {
             string f = Path.Combine(_out, "recipes", type + ".yml");

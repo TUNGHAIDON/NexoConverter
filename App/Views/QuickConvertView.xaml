@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:s="clr-namespace:NexoConverter.App.Services"
              xmlns:c="clr-namespace:NexoConverter.App.Controls"
+             xmlns:v="clr-namespace:NexoConverter.App.Views"
              xmlns:core="clr-namespace:NexoConverter.Core;assembly=NexoConverter.Core">
     <UserControl.Resources>
                                     <DataTemplate x:Key="PluginChip">
@@ -330,15 +331,18 @@
                             <TextBlock Text="{Binding Result.Title}" FontWeight="SemiBold" FontSize="14.5"/>
                             <TextBlock Text="{Binding Result.Line}" Foreground="{DynamicResource B.Text2}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                             <TextBlock Text="{Binding Result.OutputNexo}" Style="{StaticResource T.Caption}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
-                            <TextBox Text="{Binding Result.GlyphNotice, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource B.Warn}" Margin="0,6,0,0" Visibility="{Binding Result.HasGlyphNotice, Converter={StaticResource Vis}}"/>
+                            <TextBox Text="{Binding Result.GlyphNotice, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource B.Text}" Margin="0,6,0,0" Visibility="{Binding Result.HasGlyphNotice, Converter={StaticResource Vis}}"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Style="{StaticResource Btn.Icon}" Content="&#xE711;" FontSize="11" Width="28" Height="28" VerticalAlignment="Top" Command="{Binding DismissResultCommand}"/>
+                        <Button Grid.Column="2" Style="{StaticResource Btn.Icon}" Content="&#xE711;" FontSize="11" Width="28" Height="28" VerticalAlignment="Top" Command="{Binding DismissResultCommand}" ToolTip="{s:T Common.Close}"/>
                         <!-- below the text: next to it they squeezed the text to nothing in a small window -->
                         <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="14,12,0,0">
                             <Button Style="{StaticResource Btn.Small}" Command="{Binding ToggleLogCommand}" Margin="0,0,6,0" Visibility="{Binding HasLog, Converter={StaticResource Vis}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE9F9;" FontFamily="{StaticResource F.Icons}" FontSize="12" VerticalAlignment="Center"/>
                                     <TextBlock Text="{s:T Q.Log}" Margin="7,0,0,1"/>
+                                    <Border CornerRadius="6" Padding="5,0,5,1" Margin="6,0,0,0" Background="{DynamicResource B.ErrorSoft}" Visibility="{Binding LogErrors, Converter={StaticResource Vis}}">
+                                        <TextBlock Text="{Binding LogErrors}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource B.Error}"/>
+                                    </Border>
                                     <Border CornerRadius="6" Padding="5,0,5,1" Margin="6,0,0,0" Background="{DynamicResource B.WarnSoft}" Visibility="{Binding LogWarnings, Converter={StaticResource Vis}}">
                                         <TextBlock Text="{Binding LogWarnings}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource B.Warn}"/>
                                     </Border>
@@ -362,6 +366,8 @@
                         Visibility="{Binding Status, Converter={StaticResource Vis}}">
                     <DockPanel>
                         <TextBlock Text="&#xE946;" FontFamily="{StaticResource F.Icons}" Foreground="{DynamicResource B.AccentText}" VerticalAlignment="Center"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Small}" Margin="12,0,0,0" VerticalAlignment="Center" Content="{s:T Q.LooseBuild}"
+                                Command="{Binding BuildLooseCommand}" Visibility="{Binding CanBuildLoose, Converter={StaticResource Vis}}"/>
                         <TextBlock Text="{Binding Status}" Margin="10,0,0,1" Foreground="{DynamicResource B.AccentText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>
@@ -600,77 +606,6 @@
 
         <!-- ======================================== log drawer -->
         <!-- floats over the page; opened from the result card ("Log") and slides up from the bottom -->
-        <Border Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Bottom" Padding="0" Margin="10,0,30,16">
-            <Border.RenderTransform><TranslateTransform Y="0"/></Border.RenderTransform>
-            <Border.Style>
-                <Style TargetType="Border" BasedOn="{StaticResource FloatCard}">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsLogOpen}" Value="True">
-                            <DataTrigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}"/>
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="300" To="0" Duration="0:0:0.34">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.22"/>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </DataTrigger.EnterActions>
-                            <DataTrigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" To="300" Duration="0:0:0.24">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseIn"/></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.24"/>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
-                                            <DiscreteObjectKeyFrame KeyTime="0:0:0.24" Value="{x:Static Visibility.Collapsed}"/>
-                                        </ObjectAnimationUsingKeyFrames>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </DataTrigger.ExitActions>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <StackPanel>
-                <Grid Height="44" Margin="16,0,8,0">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="&#xE9F9;" FontFamily="{StaticResource F.Icons}" FontSize="14" Foreground="{DynamicResource B.Accent}" VerticalAlignment="Center"/>
-                        <TextBlock Text="{s:T Q.Log}" FontWeight="SemiBold" Margin="10,0,0,1" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding Log.Count}" Style="{StaticResource T.Caption}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                        <Border CornerRadius="7" Padding="7,1,7,2" Margin="12,0,0,0" Background="{DynamicResource B.WarnSoft}" Visibility="{Binding LogWarnings, Converter={StaticResource Vis}}">
-                            <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource B.Warn}"><Run Text="{Binding LogWarnings, Mode=OneWay}"/><Run Text=" "/><Run Text="{s:T C.Warnings}"/></TextBlock>
-                        </Border>
-                        <Border CornerRadius="7" Padding="7,1,7,2" Margin="6,0,0,0" Background="{DynamicResource B.ErrorSoft}" Visibility="{Binding LogErrors, Converter={StaticResource Vis}}">
-                            <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource B.Error}"><Run Text="{Binding LogErrors, Mode=OneWay}"/><Run Text=" "/><Run Text="{s:T C.Errors}"/></TextBlock>
-                        </Border>
-                    </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal">
-                        <Button Style="{StaticResource Btn.Link}" Content="{s:T Q.CopyLog}" Command="{Binding CopyLogCommand}" FontSize="12.5"/>
-                        <Button Style="{StaticResource Btn.Link}" Content="{s:T Q.ClearLog}" Command="{Binding ClearLogCommand}" FontSize="12.5"/>
-                        <Button Style="{StaticResource Btn.Icon}" Content="&#xE711;" FontSize="11" Width="28" Height="28" Command="{Binding ToggleLogCommand}" ToolTip="{s:T Caption.Close}"/>
-                    </StackPanel>
-                </Grid>
-                <Border Height="260" Background="{DynamicResource B.LogBg}" CornerRadius="0,0,14,14" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource B.Border}">
-                    <ListBox x:Name="LogList" Style="{StaticResource List.Plain}" ItemsSource="{Binding Log}" Padding="14,6" FontFamily="{StaticResource F.Mono}" FontSize="12">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate DataType="{x:Type s:LogLine}">
-                                <Grid Margin="0,1">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Time}" Foreground="{DynamicResource B.Muted}"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" Foreground="{Binding Level, Converter={StaticResource LevelBrush}}"/>
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Border>
-            </StackPanel>
-        </Border>
+        <v:LogDrawer Grid.Row="0" Grid.RowSpan="2"/>
     </Grid>
 </UserControl>

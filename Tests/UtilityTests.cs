@@ -124,6 +124,7 @@ public class UtilityTests
     [InlineData("material: PAPER", ItemTraits.Plain)]
     [InlineData("material: LEATHER_HORSE_ARMOR", ItemTraits.Plain)]
     [InlineData("material: DIAMOND_SWORD", ItemTraits.Plain)]
+    [InlineData("material: minecraft:diamond_helmet", ItemTraits.PlayerArmor)]
     public void Every_item_has_one_kind(string yaml, ItemTraits kind) =>
         Assert.Equal(kind, FeatureFilter.Classify("some_id", YamlIO.Parse(yaml + "\n")));
 
@@ -374,5 +375,36 @@ public class UnsafePathTests
             z.CreateEntry("../input2/x.yml");
         Assert.Throws<IOException>(() => FileUtil.Unzip(zip, Path.Combine(t.Path, "input")));
         Assert.False(Directory.Exists(Path.Combine(t.Path, "input2")));
+    }
+    [Fact]
+    public void An_old_packsquash_toml_is_repaired_once_and_keeps_the_users_values()
+    {
+        var old = "pack_directory = 'x'\nzip_compression_iterations = 9\n['**/*.png']\nmaximum_width_and_height = 2048\n['**/*.{fsh,vsh}']\nshader_source_transformation_strategy = 'keep_as_is'\n";
+        var s = NexoUtilities.RepairPackSquashToml(old).Replace("\r\n", "\n");
+        Assert.Contains("zip_compression_iterations = 9\n", s);
+        Assert.Contains("maximum_width_and_height = 8192\n", s);
+        Assert.Contains("['**/*.{fsh,vsh,glsl}']\n", s);
+        Assert.EndsWith("['*/assets/**']\nforce_include = true\n", s);
+        Assert.Equal(s, NexoUtilities.RepairPackSquashToml(s));
+        Assert.Equal(NexoUtilities.DefaultPackSquashToml, NexoUtilities.RepairPackSquashToml(NexoUtilities.DefaultPackSquashToml));
+        Assert.Contains("maximum_width_and_height = 4096", NexoUtilities.RepairPackSquashToml("maximum_width_and_height = 4096"));
+    }
+    [Fact]
+    public async Task Text_effects_switch_off_the_gif_shaders_that_would_replace_theirs()
+    {
+        var dir = Directory.CreateTempSubdirectory("nxte").FullName;
+        try
+        {
+            var t = new LocalNexoTarget(Path.Combine(dir, "Nexo"));
+            await NexoUtilities.FreeTextShadersAsync(t, dir, new ListLog(), default);
+            Assert.Null(await t.ReadTextAsync("settings.yml", default));   // never made up from the defaults
+            await t.WriteTextAsync("settings.yml", "Glyphs:\n  generate_gif_shaders: true # x\n  shift_font: a\n", default);
+            await NexoUtilities.FreeTextShadersAsync(t, dir, new ListLog(), default);
+            var s = (await t.ReadTextAsync("settings.yml", default))!;
+            Assert.Equal("false", YamlPatch.Get(s, "Glyphs", "generate_gif_shaders"));
+            Assert.Contains("shift_font: a", s);
+            Assert.Single(Directory.GetFiles(Path.Combine(dir, "backup")));
+        }
+        finally { Directory.Delete(dir, true); }
     }
 }

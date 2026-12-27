@@ -40,6 +40,63 @@ public class PipelineTests
     }
 
     [Fact]
+    public void Output_that_is_the_input_is_refused()
+    {
+        using var tmp = new TempDir();
+        Tree.ReplaceWith(Path.Combine(tmp.Path, "Nexo"), TestPaths.Fixture("oraxen"));
+        var ex = Assert.Throws<IOException>(() => Convert.Run(Path.Combine(tmp.Path, "Nexo"), tmp.Path));
+        Assert.Contains("must not be inside", ex.Message);
+    }
+
+    [Fact]
+    public void Read_only_input_can_be_converted_again_into_the_same_output()
+    {
+        using var tmp = new TempDir();
+        string input = Path.Combine(tmp.Path, "in"), output = Path.Combine(tmp.Path, "out");
+        Tree.ReplaceWith(input, TestPaths.Fixture("itemsadder"));
+        foreach (var f in FileUtil.WalkFiles(input)) File.SetAttributes(f, FileAttributes.ReadOnly);
+        try
+        {
+            var opts = new ConvertOptions { Conflict = ConflictMode.Overwrite };
+            Convert.Run(input, output, opts);
+            var r = Convert.Run(input, output, opts);
+            Assert.Equal(0, r.Errors);
+            Assert.DoesNotContain(FileUtil.WalkFiles(r.OutputNexo), f => File.GetAttributes(f).HasFlag(FileAttributes.ReadOnly));
+        }
+        finally { FileUtil.DeleteRecursively(input); }
+    }
+
+    [Fact]
+    public void Files_open_in_another_program_are_reported_and_the_rest_is_written()
+    {
+        using var tmp = new TempDir();
+        var opts = new ConvertOptions { Conflict = ConflictMode.Overwrite, ZipOutput = true };
+        var first = Convert.Run(TestPaths.Fixture("itemsadder"), tmp.Path, opts);
+        var zip = File.ReadAllBytes(first.ZipPath!);
+        var locked = Path.Combine(first.OutputNexo, "items", "itemsadder", "testpack", "items.yml");
+        RunResult r;
+        using (File.Open(locked, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (File.Open(first.ZipPath!, FileMode.Open, FileAccess.Read, FileShare.Read))
+            r = Convert.Run(TestPaths.Fixture("itemsadder"), tmp.Path, opts);
+        Assert.Equal(2, r.Errors);
+        Assert.Null(r.ZipPath);
+        Assert.Equal(first.FilesWritten - 1, r.FilesWritten);
+        Assert.Equal(zip, File.ReadAllBytes(first.ZipPath!));
+        Assert.False(File.Exists(first.ZipPath + ".tmp"));
+    }
+
+    [Fact]
+    public void A_broken_nested_zip_is_reported()
+    {
+        using var tmp = new TempDir();
+        Tree.ReplaceWith(Path.Combine(tmp.Path, "Oraxen"), TestPaths.Fixture("oraxen"));
+        File.WriteAllText(Path.Combine(tmp.Path, "broken.zip"), "not a zip");
+        using var s = InputSession.Open(tmp.Path, Convert.AllConverters());
+        Assert.Contains("broken.zip", Assert.Single(s.Unreadable));
+        Assert.NotEmpty(s.Roots);
+    }
+
+    [Fact]
     public void Zip_leaves_out_app_metadata()
     {
         using var tmp = new TempDir();

@@ -34,7 +34,8 @@ public static class ServerUpload
     public static async Task<FileResult> UploadFileAsync(NixScpClient client, string site, string local, string rel, string remoteBase,
         bool mergeConverterYml, CancellationToken ct)
     {
-        var remote = CheckRemotePath(remoteBase.TrimEnd('/') + "/" + rel);
+        // checked before joining: an empty base would become the server's root folder
+        var remote = CheckRemotePath(remoteBase).TrimEnd('/') + "/" + rel;
         string? temp = null;
         bool merged = false;
         string? message = null;

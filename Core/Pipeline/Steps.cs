@@ -19,7 +19,10 @@ public sealed class PrepareStep : IPipelineStep
         }
         foreach (var s in session.SkippedRoots)
             ctx.Counting.Warn($"Skipped {s.Root.Name} at {s.Root.Path}: {s.Reason}");
-        if (ctx.OutputNexo.StartsWith(Path.GetFullPath(session.SourceDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        foreach (var u in session.Unreadable)
+            ctx.Counting.Warn("Could not read " + u);
+        // the trailing separator on both sides also catches output == input
+        if ((ctx.OutputNexo + Path.DirectorySeparatorChar).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(session.SourceDir)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             throw new IOException("The output folder must not be inside the input folder");
         ctx.Staging = session.NewTempDir("staging");
     }
@@ -45,7 +48,7 @@ public sealed class ConvertRootsStep : IPipelineStep
             ctx.Counting.Info($"== {c.Name} detected at: {root.Path}");
             string work = Path.Combine(ctx.Session.NewTempDir("work" + i), c.Name);
             ctx.Options.Excluded.TryGetValue(Path.GetFullPath(root.Path), out var excluded);
-            FileUtil.CopyRecursively(root.Path, work, include: rel => !IsExcluded(rel, excluded));
+            FileUtil.CopyRecursively(root.Path, work, include: rel => !IsExcluded(rel, excluded), ct: ctx.Ct);
             if (c is ResourcePackConverter)
             {
                 Directory.CreateDirectory(work);
@@ -158,7 +161,6 @@ public sealed class MergeStep : IPipelineStep
         {
             var rel = FileUtil.Rel(staging, f);
             var target = Path.Combine(nexo, rel);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             if (File.Exists(target))
             {
                 if (ctx.Options.Conflict == ConflictMode.Rename)
@@ -177,7 +179,7 @@ public sealed class MergeStep : IPipelineStep
                             continue; // an identical numbered copy already exists
                         }
                         var (newRel, newTarget) = free.Value;
-                        File.Copy(f, newTarget, false);
+                        if (!TryCopy(f, newTarget, newRel, log)) continue;
                         result.FilesRenamed++;
                         Produced(result, newRel, rel);
                         log.Warn($"<gold>{rel}</gold> already exists, saved as <gold>{newRel}</gold>");
@@ -200,7 +202,7 @@ public sealed class MergeStep : IPipelineStep
                     if (manifest != null && manifest.Files.TryGetValue(rel, out var own)
                         && own.SourcePath == OutputManifest.SourceOf(ctx, rel).Path && OutputManifest.IsUnchanged(nexo, own))
                     {
-                        File.Copy(f, target, true);
+                        if (!TryCopy(f, target, rel, log)) continue;
                         result.FilesOverwritten++;
                         updated++;
                         Produced(result, rel, rel);
@@ -210,9 +212,10 @@ public sealed class MergeStep : IPipelineStep
                     log.Warn($"Skipping copying of <gold>{rel}</gold> as it already exists...");
                     continue;
                 }
-                result.FilesOverwritten++;
             }
-            File.Copy(f, target, true);
+            bool existed = File.Exists(target);
+            if (!TryCopy(f, target, rel, log)) continue;
+            if (existed) result.FilesOverwritten++;
             Produced(result, rel, rel);
         }
         if (manifest != null && Fixups.GroupEnabled(FixupGroup.Items, ctx.Options) && !ctx.Options.DisabledFixups.Contains("item.cmd-component"))
@@ -235,6 +238,17 @@ public sealed class MergeStep : IPipelineStep
             }
         if (gone.Count > 0)
             log.Warn($"Removed {gone.Count} file(s) of an earlier run that are no longer needed; delete them on the server too: {string.Join(", ", gone.Take(60))}{(gone.Count > 60 ? " ..." : "")}");
+    }
+
+    /// <summary>One file that is open in another program must not stop the rest; a full disk (error 112) must.</summary>
+    private static bool TryCopy(string from, string to, string rel, ILog log)
+    {
+        try { FileUtil.CopyFile(from, to, true); return true; }
+        catch (Exception e) when (e is UnauthorizedAccessException || (e is IOException && (e.HResult & 0xFFFF) != 112))
+        {
+            log.Error($"Could not write {rel}: {e.Message}");
+            return false;
+        }
     }
 
     private static void Produced(RunResult r, string rel, string stagedRel)
@@ -307,7 +321,13 @@ public sealed class ZipStep : IPipelineStep
     {
         if (!ctx.Options.ZipOutput) return;
         var zip = Path.Combine(ctx.OutputDir, "Nexo.zip");
-        FileUtil.Zip(ctx.OutputNexo, zip, rel => !OutputManifest.IsAppMetadata(rel));
+        try { FileUtil.Zip(ctx.OutputNexo, zip, rel => !OutputManifest.IsAppMetadata(rel)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // the Nexo folder is complete at this point
+            ctx.Counting.Error($"Could not write {zip}: {e.Message}");
+            return;
+        }
         ctx.Result.ZipPath = zip;
         ctx.Counting.Success("Wrote " + zip);
     }

@@ -21,6 +21,7 @@
         <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:UtilitiesViewModel}"><v:UtilitiesView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MobsViewModel}"><v:MobsView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:CleanViewModel}"><v:CleanView/></DataTemplate>
     </Window.Resources>
 
@@ -60,6 +61,8 @@
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=quick}"/>
                 <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE74C;" Content="{s:T Nav.Utils}"
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=utils}"/>
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE7FC;" Content="{s:T Nav.Mobs}"
+                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=mobs}"/>
                 <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE9D5;" Content="{s:T Nav.Check}"
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=check}"/>
                 <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE898;" Content="{s:T Nav.Push}"

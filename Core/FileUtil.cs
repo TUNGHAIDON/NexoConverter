@@ -60,7 +60,16 @@ public static class FileUtil
     {
         Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
         if (!overwrite && File.Exists(dst)) throw new IOException("File already exists: " + dst);
+        // File.Copy keeps the read-only flag, and a read-only copy could not be overwritten by the next run
+        if (File.Exists(dst)) ClearReadOnly(dst);
         File.Copy(src, dst, overwrite);
+        ClearReadOnly(dst);
+    }
+
+    private static void ClearReadOnly(string f)
+    {
+        var a = File.GetAttributes(f);
+        if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, a & ~FileAttributes.ReadOnly);
     }
 
     /// <summary>
@@ -94,13 +103,12 @@ public static class FileUtil
 
     private static void CopyOne(string f, string t, Action<string>? onSkip, bool overwrite, Action<string>? onOverwrite)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(t)!);
         if (File.Exists(t))
         {
             if (!overwrite) { onSkip?.Invoke(f); return; }
             onOverwrite?.Invoke(f);
         }
-        File.Copy(f, t, true);
+        CopyFile(f, t, true);
     }
 
     /// <summary>Extracts a zip into dir (zip-slip safe).</summary>
@@ -128,14 +136,21 @@ public static class FileUtil
     public static void Zip(string dir, string zipFile, Func<string, bool>? include = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(zipFile))!);
-        if (File.Exists(zipFile)) File.Delete(zipFile);
-        using var archive = ZipFile.Open(zipFile, ZipArchiveMode.Create);
-        foreach (var f in WalkFiles(dir))
+        // written next to it first: a failure keeps the old zip instead of leaving half a new one
+        var temp = zipFile + ".tmp";
+        try
         {
-            var rel = Rel(dir, f);
-            if (include != null && !include(rel)) continue;
-            archive.CreateEntryFromFile(f, rel, CompressionLevel.Optimal);
+            File.Delete(temp);
+            using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
+                foreach (var f in WalkFiles(dir))
+                {
+                    var rel = Rel(dir, f);
+                    if (include != null && !include(rel)) continue;
+                    archive.CreateEntryFromFile(f, rel, CompressionLevel.Optimal);
+                }
+            File.Move(temp, zipFile, true);
         }
+        catch { try { File.Delete(temp); } catch { } throw; }
     }
 
     /// <summary>True if both files exist and have identical bytes.</summary>

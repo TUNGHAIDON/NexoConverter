@@ -145,7 +145,7 @@ public sealed class CleanViewModel : ObservableObject
 
     private async Task CleanAsync()
     {
-        if (_main.Quick.IsRunning || _main.Push.IsUploading || _main.Settings.Reference.IsRunning || _main.Utilities.IsBusy)
+        if (_main.IsWorking)
         {
             AppServices.Notify(Loc.T("Cl.Busy"));
             return;

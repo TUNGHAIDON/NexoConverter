@@ -221,6 +221,8 @@
 
     <!-- square icon button (32x32) -->
     <Style x:Key="Btn.Icon" TargetType="Button" BasedOn="{StaticResource BtnBase}">
+        <!-- the content is an icon-font character: screen readers get the tooltip instead -->
+        <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
         <Setter Property="Foreground" Value="{DynamicResource B.Text2}"/>
         <Setter Property="Width" Value="32"/>
         <Setter Property="Height" Value="32"/>
@@ -249,6 +251,7 @@
 
     <!-- caption buttons -->
     <Style x:Key="Btn.Caption" TargetType="Button">
+        <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
         <Setter Property="Width" Value="46"/>
         <Setter Property="Height" Value="40"/>
         <Setter Property="FontFamily" Value="{StaticResource F.Icons}"/>
@@ -659,6 +662,10 @@
 
     <!-- ============================================================ plain list (no selection chrome) -->
     <Style x:Key="ListItem.Plain" TargetType="ListBoxItem">
+        <!-- the virtualizing panel keeps the widest row it ever measured: after shrinking the window the rows
+             stayed wider than the list and their buttons were cut off -->
+        <Setter Property="Width" Value="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
         <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
         <Setter Property="Padding" Value="0"/>
         <Setter Property="Margin" Value="0"/>

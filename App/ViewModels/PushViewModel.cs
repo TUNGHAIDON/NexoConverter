@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
 using System.Windows.Input;
 using Microsoft.Win32;
 using NexoConverter.App.Mvvm;
@@ -51,7 +52,7 @@ public sealed class PushViewModel : ObservableObject
             if (File.Exists(NixPath)) d.InitialDirectory = Path.GetDirectoryName(NixPath);
             if (d.ShowDialog() == true) { NixPath = d.FileName; _ = LoadSitesAsync(); }
         }, () => !IsUploading);
-        Loc.LanguageChanged += () => { RaiseAll(); foreach (var f in Files) f.RaiseAll(); };
+        Loc.LanguageChanged += () => { if (!SiteError && Sites.Count > 0) SiteStatus = Loc.F("P.SitesLoaded", Sites.Count); RaiseAll(); foreach (var f in Files) f.RaiseAll(); };
         UseLastRun();
     }
 
@@ -144,7 +145,7 @@ public sealed class PushViewModel : ObservableObject
     /// <summary>Called after a conversion: offers exactly the files that run produced.</summary>
     public void UseRun(HistoryEntry h)
     {
-        if (!Directory.Exists(h.OutputNexo)) return;
+        if (IsUploading || !Directory.Exists(h.OutputNexo)) return;
         LocalFolder = h.OutputNexo;
         SetFiles(h.ProducedFiles.Select(r => (r, Path.Combine(h.OutputNexo, r.Replace('/', Path.DirectorySeparatorChar)))));
     }
@@ -200,9 +201,12 @@ public sealed class PushViewModel : ObservableObject
         if (!NixExists) { AppServices.Notify(Loc.T("P.ExeMissing")); return; }
         var site = SelectedSite.Name;
         var client = new NixScpClient(NixPath);
-        var baseRemote = (RemoteBase ?? "").TrimEnd('/');
+        var baseRemote = (RemoteBase ?? "").Trim();
+        try { ServerUpload.CheckRemotePath(baseRemote); }
+        catch (ArgumentException) { AppServices.Toast?.Invoke(Loc.T("P.BadRemote"), true); return; }
         var todo = Files.Where(f => retryOnly ? f.Status == PushStatus.Failed : f.IsChecked).ToList();
         if (todo.Count == 0) return;
+        if (MessageBox.Show(Loc.F("P.Confirm", todo.Count, site, baseRemote), "Nexo Converter", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         foreach (var f in todo) { f.Status = PushStatus.Pending; f.Message = null; }
         var cts = _cts = new CancellationTokenSource();
         IsUploading = true; Progress = 0; Summary = null; FinishedText = null; FinishedWithErrors = false;

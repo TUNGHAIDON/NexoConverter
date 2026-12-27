@@ -15,7 +15,7 @@ public static class SourcePicker
     private const int ButtonId = 0x501;
 
     /// <summary>Returns the chosen .zip file or folder, or null when cancelled.</summary>
-    public static string? Show(Window? owner, string title, string folderButton, string zipFilterName, string? initialFolder)
+    public static string? Show(Window? owner, string title, string folderButton, string zipFilterName, string? initialFolder, string pattern = "*.zip")
     {
         var dialog = (IFileOpenDialog)new FileOpenDialogRCW();
         var events = new Events(dialog);
@@ -25,7 +25,7 @@ public static class SourcePicker
             dialog.SetTitle(title);
             dialog.SetFileTypes(2, new[]
             {
-                new COMDLG_FILTERSPEC { pszName = zipFilterName + " (*.zip)", pszSpec = "*.zip" },
+                new COMDLG_FILTERSPEC { pszName = $"{zipFilterName} ({pattern})", pszSpec = pattern },
                 new COMDLG_FILTERSPEC { pszName = "*.*", pszSpec = "*.*" },
             });
             dialog.GetOptions(out var opts);

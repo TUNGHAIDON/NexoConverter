@@ -52,7 +52,7 @@ public sealed class QuickConvertViewModel : ObservableObject
         Options.RestoreDefaults();   // saved defaults; factory default: every content feature on (refreshes the scan counts)
     }
 
-    public static string FormatDuration(double s) => s < 60 ? $"{s:0.0}s" : $"{(int)(s / 60)}m {s % 60:00}s";
+    public static string FormatDuration(double s) => s < 60 ? s.ToString("0.0", Loc.Culture) + "s" : $"{(int)(s / 60)}m {s % 60:00}s";
 
     // ------------------------------------------------------------------ combined state
     public bool IsBusy => IsScanning || IsRunning;
@@ -79,6 +79,8 @@ public sealed class QuickConvertViewModel : ObservableObject
     public bool HasInput => Scan.HasInput;
     public bool IsScanning => Scan.IsScanning;
     public string? Status => Scan.Status;
+    public bool CanBuildLoose => Scan.CanBuildLoose;
+    public ICommand BuildLooseCommand => Scan.BuildLooseCommand;
     public bool HasCategories => Scan.HasCategories;
     public bool ShowDropZone => Scan.ShowDropZone;
     public int SelectedCount => Scan.SelectedCount;

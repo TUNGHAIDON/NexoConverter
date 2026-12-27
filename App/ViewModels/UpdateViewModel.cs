@@ -110,7 +110,7 @@ public sealed class UpdateViewModel : ObservableObject
     public ICommand UpdateCommand { get; }
     public ICommand OpenNotesCommand { get; }
 
-    private bool Busy => _main.Quick.IsRunning || _main.Push.IsUploading;
+    private bool Busy => _main.IsWorking;
 
     /// <summary>Startup: background check on every launch when enabled; a newer version opens the update dialog.</summary>
     public void StartupCheck()

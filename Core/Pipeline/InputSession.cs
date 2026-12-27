@@ -30,6 +30,8 @@ public sealed class InputSession : IDisposable
     public IReadOnlyList<SkippedRoot> SkippedRoots { get; private init; } = Array.Empty<SkippedRoot>();
     /// <summary>When nothing convertible was found: other plugin folders / file kinds seen in the input (MMOItems, ModelEngine, .bbmodel ...).</summary>
     public IReadOnlyList<string> Unsupported { get; private init; } = Array.Empty<string>();
+    /// <summary>Folders and nested zips the search had to leave out, with the reason.</summary>
+    public IReadOnlyList<string> Unreadable { get; private init; } = Array.Empty<string>();
     /// <summary>ItemsAdder contents/ folders scanned without their plugin folder. The glyph characters ItemsAdder
     /// assigned are kept in ItemsAdder/storage next to it, so glyphs get new characters unless that folder is picked.</summary>
     public IReadOnlyList<ContentsOnlyInput> ContentsOnly { get; private set; } = Array.Empty<ContentsOnlyInput>();
@@ -88,8 +90,9 @@ public sealed class InputSession : IDisposable
             var looseNs = new List<string>();
             var ia = list.FirstOrDefault(c => c.Name.Equals("ItemsAdder", StringComparison.OrdinalIgnoreCase));
             var looseModels = new List<string>();
+            var unreadable = new List<string>();
             Search(src, 0, list, roots, ia != null ? looseNs : null,
-                new SearchCtx { Temp = temp, Origin = File.Exists(input) ? input : null, Ct = ct, Map = map, LooseModels = looseModels });
+                new SearchCtx { Unreadable = unreadable, Temp = temp, Origin = File.Exists(input) ? input : null, Ct = ct, Map = map, LooseModels = looseModels });
             ct.ThrowIfCancellationRequested();
             if (ia != null && looseNs.Count > 0)
                 foreach (var synthetic in WrapLooseNamespaces(looseNs, roots, temp, map, ct))
@@ -99,10 +102,11 @@ public sealed class InputSession : IDisposable
             var skipped = RootDeduper.Deduplicate(roots, preferSource);
             var unsupported = roots.Count == 0 ? FindUnsupported(src) : new List<string>();
             if (roots.Count == 0 && looseModels.Count > 0) unsupported.Insert(0, "loose models (.json + .png, no assets/)");
+            if (roots.Count == 0) unsupported.AddRange(unreadable);
             ct.ThrowIfCancellationRequested();
             progress?.Invoke(1);
             var session = new InputSession(input, src, roots, temp)
-            { SkippedRoots = skipped, Unsupported = unsupported, _realMap = map, LooseModelDirs = looseModels, LoosePacks = built };
+            { SkippedRoots = skipped, Unsupported = unsupported, _realMap = map, LooseModelDirs = looseModels, LoosePacks = built, Unreadable = unreadable };
             if (ia != null)
             {
                 var contentsOnly = new List<ContentsOnlyInput>();
@@ -174,6 +178,7 @@ public sealed class InputSession : IDisposable
         public CancellationToken Ct;
         public required Dictionary<string, (string Real, bool InZip)> Map;
         public List<string>? LooseModels;
+        public required List<string> Unreadable;
     }
     private const int MaxNestedZips = 60;
     private const long MaxNestedZipBytes = 2L << 30;
@@ -194,8 +199,9 @@ public sealed class InputSession : IDisposable
         {
             if (Directory.Exists(child))
             {
-                if (!SkipDirs.Contains(System.IO.Path.GetFileName(child)))
-                    Search(child, depth + 1, cands, found, looseNs, ctx);
+                if (SkipDirs.Contains(System.IO.Path.GetFileName(child))) continue;
+                try { Search(child, depth + 1, cands, found, looseNs, ctx); }
+                catch (UnauthorizedAccessException e) { ctx.Unreadable.Add($"{child}: {e.Message}"); }
             }
             else if (child.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
@@ -205,7 +211,7 @@ public sealed class InputSession : IDisposable
                 ctx.ZipBytes += len;
                 try { FileUtil.Unzip(child, target, ctx.Ct); }
                 catch (OperationCanceledException) { throw; }
-                catch { continue; }
+                catch (Exception e) { ctx.Unreadable.Add($"{child}: {e.Message}"); continue; }
                 ctx.Map[target] = (child, true);
                 var saved = ctx.Origin;
                 ctx.Origin = child;

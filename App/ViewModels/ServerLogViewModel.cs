@@ -181,6 +181,7 @@ public sealed class ServerLogViewModel : ObservableObject
     public async Task AnalyzeAsync()
     {
         if (!File.Exists(LogFile)) { AppServices.Notify(Loc.F("Err.NotFound", LogFile)); return; }
+        if (StatusError) { Status = null; StatusError = false; }
         IsBusy = true;
         try
         {

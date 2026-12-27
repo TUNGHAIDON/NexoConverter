@@ -82,6 +82,13 @@ public sealed class PackCheckViewModel : ObservableObject
     // ------------------------------------------------------------------ pack.zip against the server's Minecraft version
     /// <summary>Client jars downloaded for server versions (MinecraftClientJar).</summary>
     public static string ClientJarCache => Path.Combine(ReferenceViewModel.ReferenceDir, "minecraft");
+    /// <summary>Client jar of the chosen server jar's version (full vanilla item definitions for a conversion), or null.</summary>
+    public static async Task<string?> VanillaJarAsync(ILog log, CancellationToken ct)
+    {
+        if (SettingsService.Current.ServerJarPath is not { } serverJar || !File.Exists(serverJar)) return null;
+        try { return await MinecraftClientJar.EnsureAsync(serverJar, ClientJarCache, log, ct); }
+        catch (Exception e) when (e is not OperationCanceledException) { log.Warn("Server jar " + Path.GetFileName(serverJar) + ": " + e.Message); return null; }
+    }
     /// <summary>Server jar players join (remembered): its version.json picks the client jar the pack is checked against.</summary>
     public string ServerJar
     {

@@ -25,6 +25,7 @@ public sealed class MainViewModel : ObservableObject
     public HistoryViewModel History { get; }
     public SettingsViewModel Settings { get; }
     public UtilitiesViewModel Utilities { get; }
+    public MobsViewModel Mobs { get; }
     public CleanViewModel Clean { get; }
 
     public MainViewModel()
@@ -35,6 +36,7 @@ public sealed class MainViewModel : ObservableObject
         History = new HistoryViewModel(this);
         Settings = new SettingsViewModel(this);
         Utilities = new UtilitiesViewModel(this);
+        Mobs = new MobsViewModel(Utilities);
         Clean = new CleanViewModel(this);
         _current = Quick;
         NavigateCommand = new RelayCommand(p => Navigate(p?.ToString() ?? "quick"));
@@ -49,6 +51,9 @@ public sealed class MainViewModel : ObservableObject
         AppServices.Toast = ShowToast;
         Loc.LanguageChanged += () => { OnPropertyChanged(nameof(VersionText)); OnPropertyChanged(nameof(CreditsText)); OnPropertyChanged(nameof(TextTitle)); };
     }
+
+    /// <summary>Work that must not be cut off by an update, a clean-up or closing the window.</summary>
+    public bool IsWorking => Quick.IsRunning || Push.IsUploading || Settings.Reference.IsRunning || Utilities.IsBusy || Mobs.IsRunning;
 
     private string _page = "quick";
     public string Page { get => _page; set { if (value != null && value != _page) Navigate(value); } }
@@ -150,10 +155,11 @@ public sealed class MainViewModel : ObservableObject
             "history" => History,
             "settings" => Settings,
             "utils" => Utilities,
+            "mobs" => Mobs,
             "clean" => Clean,
             _ => Quick,
         };
-        if (Current == Utilities) Utilities.OnShown();
+        if (Current == Utilities || Current == Mobs) Utilities.OnShown();
         if (Current == Clean) Clean.RefreshCommand.Execute(null);
     }
 

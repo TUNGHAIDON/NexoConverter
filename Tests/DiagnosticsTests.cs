@@ -261,6 +261,10 @@ public class DiagnosticsTests : IDisposable
     public void Upload_rejects_non_posix_server_paths(string remote) =>
         Assert.Throws<ArgumentException>(() => ServerUpload.CheckRemotePath(remote));
 
+    [Fact]
+    public Task Upload_rejects_an_empty_server_folder() =>
+        Assert.ThrowsAsync<ArgumentException>(() => ServerUpload.UploadFileAsync(new NixScpClient("missing.exe"), "site", "x.yml", "items/x.yml", "", false, default));
+
     // ---------------------------------------------------------------------------------------------- NixSCP
 
     [Fact]
