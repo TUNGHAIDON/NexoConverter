@@ -2,7 +2,7 @@ namespace NexoConverter.Core;
 
 /// <summary>
 /// A conversion run as an ordered list of steps:
-/// prepare → convert (work copy → converter → staging) → filter → fixups → sanitize → sounds → merge → manifest → zip.
+/// prepare → convert (work copy → converter → staging) → filter → fixups → sanitize → sounds → merge → manifest → mmoitems → zip.
 /// </summary>
 public sealed class ConversionPipeline
 {
@@ -13,7 +13,7 @@ public sealed class ConversionPipeline
     public static ConversionPipeline Default() => new(new IPipelineStep[]
     {
         new PrepareStep(), new ConvertRootsStep(), new FeatureFilterStep(), new ItemFixupsStep(), new SanitizeStep(), new SoundsStep(),
-        new MergeStep(), new ManifestStep(), new ZipStep(),
+        new MergeStep(), new ManifestStep(), new MmoItemsStep(), new ZipStep(),
     });
 
     public RunResult Run(InputSession session, IEnumerable<PluginRoot> roots, string outputDir, ConvertOptions opts,

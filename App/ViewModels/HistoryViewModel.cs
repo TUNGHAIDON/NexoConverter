@@ -45,8 +45,9 @@ public sealed class HistoryViewModel : ObservableObject
             SettingsService.Save();
             Items.Remove(h);
             OnPropertyChanged(nameof(IsEmpty));
+            _main.Clean.RefreshCommand.Execute(null);
         });
-        ClearCommand = new RelayCommand(Clear, () => Items.Count > 0);
+        ClearCommand = new RelayCommand(() => { Clear(); _main.Clean.RefreshCommand.Execute(null); }, () => Items.Count > 0);
         Loc.LanguageChanged += () => { foreach (var i in Items) i.RaiseAll(); };
         Reload();
     }

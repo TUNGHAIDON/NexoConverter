@@ -11,6 +11,8 @@ public sealed class DefaultOptions
     public bool SanitizePack { get; set; } = true;
     public bool PowerOfTwoTextures { get; set; } = true;
     public bool ZipOutput { get; set; }
+    /// <summary>Also add the converted items to MMOItems/item next to the output Nexo folder.</summary>
+    public bool MmoItems { get; set; }
     public ConflictMode Conflict { get; set; } = ConflictMode.Skip;
     public PlainPackMode PlainPack { get; set; } = PlainPackMode.ItemsAdder;
     public SoundFormat SoundFormat { get; set; } = SoundFormat.ItemsAdder;

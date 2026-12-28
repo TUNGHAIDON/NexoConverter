@@ -374,7 +374,7 @@ public static class PixelIcons
     };
 }
 
-/// <summary>Icons of the Utilities page cards (x:Static).</summary>
+/// <summary>Icons of the sidebar, the convert tabs and the Utilities page cards (x:Static).</summary>
 public static class UtilityIcons
 {
     public static ImageSource? Bundle => PixelIcons.Pick("bundle");
@@ -386,5 +386,7 @@ public static class UtilityIcons
     public static ImageSource? Note => PixelIcons.Pick("note");
     public static ImageSource? Block => PixelIcons.Pick("block");
     public static ImageSource? Book => PixelIcons.Pick("book");
+    public static ImageSource? Saddle => PixelIcons.Pick("saddle");
+    public static ImageSource? Painting => PixelIcons.Pick("painting");
     public static ImageSource? Java => PixelIcons.Pick("java");
 }

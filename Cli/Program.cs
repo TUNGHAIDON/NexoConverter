@@ -255,6 +255,7 @@ if (args.Length < 2 || args[0] is "--help" or "-h")
           --server-jar <jar> server jar players join: vanilla item definitions copied from the client of its version
           --skip-fix <id>    leave out one fix (repeatable); nexoconv --list-fixes shows the ids
           --zip              also write Nexo.zip
+          --mmoitems         also add the items to <output>/MMOItems/item (existing entries are kept)
           --overwrite | --rename   when a file already exists (default: skip)
         Other: nexoconv --jar-info <nexo.jar> | nexoconv --list-fixes
                nexoconv check <Nexo folder>                     (pack checker)
@@ -331,6 +332,7 @@ for (int i = 2; i < args.Length; i++)
         case "--server-jar": serverJar = args[++i]; break;
         case "--skip-fix": o.DisabledFixups.Add(args[++i]); break;
         case "--zip": o.ZipOutput = true; break;
+        case "--mmoitems": o.MmoItems = true; break;
         case "--overwrite": o.Conflict = ConflictMode.Overwrite; break;
         case "--rename": o.Conflict = ConflictMode.Rename; break;
         case "--prefer": prefer = args[++i]; break;

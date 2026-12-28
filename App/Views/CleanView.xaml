@@ -2,7 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:s="clr-namespace:NexoConverter.App.Services"
-             xmlns:c="clr-namespace:NexoConverter.App.Controls">
+             xmlns:c="clr-namespace:NexoConverter.App.Controls"
+             xmlns:v="clr-namespace:NexoConverter.App.Views">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="10,22,22,24">
             <DockPanel Margin="4,4,0,18">
@@ -48,6 +49,8 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <v:HistoryView DataContext="{Binding History}" Margin="0,14,0,0"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

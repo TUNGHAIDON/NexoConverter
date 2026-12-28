@@ -41,6 +41,8 @@ public sealed class CleanViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
     public ObservableCollection<CleanItem> Items { get; } = new();
+    /// <summary>The list below the clean-up items.</summary>
+    public HistoryViewModel History => _main.History;
 
     public CleanViewModel(MainViewModel main)
     {

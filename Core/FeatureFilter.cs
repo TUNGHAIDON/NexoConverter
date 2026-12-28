@@ -111,7 +111,7 @@ public static class FeatureFilter
     }
 
     /// <summary>The entry merged like Nexo does (ItemTemplate.parserTemplates): its own values win, then the last template's.</summary>
-    private static YMap WithTemplates(YMap item, Func<string, YMap?> find, HashSet<string> seen)
+    internal static YMap WithTemplates(YMap item, Func<string, YMap?> find, HashSet<string> seen)
     {
         var merged = item;
         foreach (var t in Enumerable.Reverse(TemplatesOf(item)))

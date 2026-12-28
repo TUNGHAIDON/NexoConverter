@@ -164,6 +164,8 @@ public sealed class ConvertOptions
     public string? VanillaJar { get; set; }
     /// <summary>Also write Nexo.zip next to the output Nexo folder.</summary>
     public bool ZipOutput { get; set; }
+    /// <summary>Also add the converted items to MMOItems/item/ next to the output Nexo folder (<see cref="MmoItemsStep"/>).</summary>
+    public bool MmoItems { get; set; }
     public ConflictMode Conflict { get; set; } = ConflictMode.Skip;
     /// <summary>Fixup ids (see <see cref="Fixups.Catalog"/>) not to run even when their group is on.</summary>
     public HashSet<string> DisabledFixups { get; } = new(StringComparer.OrdinalIgnoreCase);

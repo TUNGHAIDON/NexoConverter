@@ -47,10 +47,10 @@ public sealed class Loc : INotifyPropertyChanged
     private static readonly Dictionary<string, (string Vi, string En)> Strings = new()
     {
         // ---- shell
-        ["Nav.Quick"] = ("Chuyển đổi nhanh", "Quick convert"),
+        ["Nav.Convert"] = ("Convert", "Convert"),
+        ["Nav.Quick"] = ("Convert Pack", "Convert Pack"),
         ["Nav.Check"] = ("Kiểm tra pack", "Pack checks"),
         ["Nav.Push"] = ("NixSCP", "NixSCP"),
-        ["Nav.History"] = ("Lịch sử", "History"),
         ["Nav.Settings"] = ("Cài đặt", "Settings"),
         ["Nav.Utils"] = ("Tiện ích", "Utilities"),
         ["Nav.Help"] = ("Hướng dẫn", "Guide"),
@@ -94,7 +94,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["U.TargetServer"] = ("Lên server (NixSCP)", "Server (NixSCP)"),
         ["U.TargetLocal"] = ("Thư mục", "Folder"),
         ["U.NeedNix"] = ("NixSCP chưa sẵn sàng: chọn nixscp.exe và site ở trang NixSCP", "NixSCP is not ready: pick nixscp.exe and a site on the NixSCP page"),
-        ["U.PickNexo"] = ("Thư mục Nexo (mặc định: thư mục đầu ra ở Chuyển đổi nhanh\\Nexo). Chưa có settings.yml thì app tạo từ bản mặc định của Nexo.", "Nexo folder (default: Quick convert's output folder\\Nexo). Without a settings.yml the app creates one from Nexo's default."),
+        ["U.PickNexo"] = ("Thư mục Nexo (mặc định: thư mục đầu ra ở Convert Pack\\Nexo). Chưa có settings.yml thì app tạo từ bản mặc định của Nexo.", "Nexo folder (default: Convert Pack's output folder\\Nexo). Without a settings.yml the app creates one from Nexo's default."),
         ["U.Docs"] = ("Tài liệu", "Docs"),
         ["U.Working"] = ("đang chạy…", "working…"),
         ["U.DoneServer"] = ("xong. Chạy /nexo reload all để áp dụng.", "done. Run /nexo reload all to apply it."),
@@ -105,7 +105,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["U.Copied"] = ("Đã chép {0}", "Copied {0}"),
         ["U.Tools"] = ("Công cụ", "Tools"),
         ["U.ConvOptions"] = ("Tuỳ chọn chuyển đổi", "Conversion options"),
-        ["U.ConvOptionsSub"] = ("Áp dụng cho mọi lần chuyển ở Chuyển đổi nhanh; tự lưu.", "Used by every conversion on Quick convert; saved automatically."),
+        ["U.ConvOptionsSub"] = ("Áp dụng cho mọi lần chuyển ở Convert Pack; tự lưu.", "Used by every conversion on Convert Pack; saved automatically."),
         ["U.Loose.Group"] = ("Pack thiếu cấu trúc", "Loose model folders"),
         ["U.Loose.Title"] = ("Tự dựng cấu trúc pack", "Build a pack structure"),
         ["U.Loose.Sub"] = ("Thư mục chỉ có file model .json + texture .png, không có assets/", "Folders with only model .json + texture .png, no assets/"),
@@ -147,8 +147,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["U.Mob.Pick"] = ("Chọn pack mob: file nén hoặc thư mục", "Choose the mob pack: an archive or a folder"),
         ["U.Mob.Install"] = ("Cài pack mob", "Install mob pack"),
         ["U.Mob.What"] = (
-            "Server cần có plugin MythicMobs và ModelEngine.\n\nApp xếp file\n• Mob, skill, item, drop: MythicMobs/Packs/<tên pack>, mỗi pack một thư mục riêng.\n• Model .bbmodel: ModelEngine/blueprints. ModelEngine tự tạo model và texture, Nexo tự gộp vào pack.\n• Âm thanh, model item riêng của pack: Nexo/pack/external_packs/<tên pack>, có sửa lỗi như khi chuyển đổi.\nMythicMobs và ModelEngine nằm cạnh thư mục Nexo đã chọn.\n\nApp tự làm\n• Mở file nén nằm trong pack, bỏ bản trùng và phần ModelEngine đã tạo sẵn.\n• Không ghi đè file .yml, .bbmodel đã có trên server mà nội dung khác.\n• Báo model thiếu, mob trùng tên, và liệt kê lệnh gọi từng mob.\n\nSau khi cài\n1. /meg reload\n2. /mm reload\n3. /nexo reload all\n4. /mm mobs spawn <tên mob>\n\nPhần ItemsAdder/Oraxen của pack: dùng trang Chuyển đổi nhanh.",
-            "The server needs the MythicMobs and ModelEngine plugins.\n\nWhere files go\n• Mobs, skills, items, drops: MythicMobs/Packs/<pack>, one folder per pack.\n• .bbmodel models: ModelEngine/blueprints. ModelEngine makes the models and textures, Nexo merges them into its pack.\n• The pack's own sounds and item models: Nexo/pack/external_packs/<pack>, with the same fixes as a conversion.\nMythicMobs and ModelEngine sit next to the chosen Nexo folder.\n\nThe app also\n• Opens archives inside the pack, leaves out copies and what ModelEngine had already generated.\n• Never replaces a .yml or .bbmodel on the server that has other content.\n• Reports missing models and mobs with the same name, and lists the spawn command of every mob.\n\nAfter installing\n1. /meg reload\n2. /mm reload\n3. /nexo reload all\n4. /mm mobs spawn <mob>\n\nItemsAdder/Oraxen parts of a pack: use the Quick convert page."),
+            "Server cần có plugin MythicMobs và ModelEngine.\n\nApp xếp file\n• Mob, skill, item, drop: MythicMobs/Packs/<tên pack>, mỗi pack một thư mục riêng.\n• Model .bbmodel: ModelEngine/blueprints. ModelEngine tự tạo model và texture, Nexo tự gộp vào pack.\n• Âm thanh, model item riêng của pack: Nexo/pack/external_packs/<tên pack>, có sửa lỗi như khi chuyển đổi.\nMythicMobs và ModelEngine nằm cạnh thư mục Nexo đã chọn.\n\nApp tự làm\n• Mở file nén nằm trong pack, bỏ bản trùng và phần ModelEngine đã tạo sẵn.\n• Không ghi đè file .yml, .bbmodel đã có trên server mà nội dung khác.\n• Báo model thiếu, mob trùng tên, và liệt kê lệnh gọi từng mob.\n\nSau khi cài\n1. /meg reload\n2. /mm reload\n3. /nexo reload all\n4. /mm mobs spawn <tên mob>\n\nPhần ItemsAdder/Oraxen của pack: dùng trang Convert Pack.",
+            "The server needs the MythicMobs and ModelEngine plugins.\n\nWhere files go\n• Mobs, skills, items, drops: MythicMobs/Packs/<pack>, one folder per pack.\n• .bbmodel models: ModelEngine/blueprints. ModelEngine makes the models and textures, Nexo merges them into its pack.\n• The pack's own sounds and item models: Nexo/pack/external_packs/<pack>, with the same fixes as a conversion.\nMythicMobs and ModelEngine sit next to the chosen Nexo folder.\n\nThe app also\n• Opens archives inside the pack, leaves out copies and what ModelEngine had already generated.\n• Never replaces a .yml or .bbmodel on the server that has other content.\n• Reports missing models and mobs with the same name, and lists the spawn command of every mob.\n\nAfter installing\n1. /meg reload\n2. /mm reload\n3. /nexo reload all\n4. /mm mobs spawn <mob>\n\nItemsAdder/Oraxen parts of a pack: use the Convert Pack page."),
         ["U.TE.Title"] = ("Text Effects by Akis", "Text Effects by Akis"),
         ["U.TE.What"] = ("Tác dụng: chữ có hiệu ứng động (cầu vồng, gợn sóng, viền, 3D, phát sáng, rung…) bằng core shader. Màu của chữ chính là mã kích hoạt: dùng đúng mã màu, ví dụ <#E6FFFE>Chữ cầu vồng trong tên item, lore, chat, hologram. App tải bản mới nhất từ Modrinth (kiểm tra SHA-512) vào pack/external_packs, sau đó restart server. App đặt Glyphs.generate_gif_shaders: false trong settings.yml, vì shader GIF của Nexo đè mất hiệu ứng: glyph GIF chạy bằng shader sẽ đứng yên. Pack thay shader chữ khác (như MythicHud) phải gộp tay.", "What it does: animated text (rainbow, wave, outline, 3D, glow, shake…) through core shaders. The text colour is the trigger: use the exact colour, e.g. <#E6FFFE>Rainbow text in item names, lore, chat or holograms. The app downloads the latest version from Modrinth (SHA-512 checked) into pack/external_packs; then restart the server. The app sets Glyphs.generate_gif_shaders: false in settings.yml, because Nexo's GIF shaders replace the effects: GIF glyphs animated by a shader stop moving. Other packs that replace the text shaders (such as MythicHud) must be merged by hand."),
         ["U.TE.Install"] = ("Tải & cài", "Download & install"),
@@ -182,7 +182,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Q.SelectAll"] = ("Chọn tất cả", "Select all"),
         ["Q.Defaults"] = ("Mặc định", "Defaults"),
         ["Q.NoPlugins"] = ("Không tìm thấy thư mục ItemsAdder/Oraxen trong nguồn đã chọn", "No ItemsAdder/Oraxen data folder found in the selected input"),
-        ["Q.UseMobCard"] = ("Pack mob: vào trang Cài mob để cài.", "Mob pack: install it on the Install mobs page."),
+        ["Q.UseMobCard"] = ("Pack mob: sang tab Convert Mob Pack để cài.", "Mob pack: install it on the Convert Mob Pack tab."),
         ["Q.NoPluginsFound"] = ("Không có dữ liệu ItemsAdder/Oraxen/Nexo để chuyển. Chỉ thấy: {0} (chưa hỗ trợ)", "No ItemsAdder/Oraxen/Nexo data to convert. Found only: {0} (not supported)"),
         ["Q.SkippedRoot"] = ("{0} · bỏ qua (trùng với bản {1})", "{0} · skipped (same as the {1} copy)"),
         ["Q.Options"] =("Tuỳ chọn chuyển đổi", "Conversion options"),
@@ -200,6 +200,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Q.Pow2Sub"] = ("Ảnh item cỡ lẻ được phóng lên cỡ 2, 4, 8, 16… để không bị mờ", "Odd-sized item images are scaled to 2, 4, 8, 16… so they are not blurry"),
         ["Q.Zip"] = ("Tạo Nexo.zip", "Create Nexo.zip"),
         ["Q.ZipSub"] = ("Nén thư mục Nexo đầu ra thành một file zip", "Also pack the output Nexo folder into a zip"),
+        ["Q.Mmo"] = ("Thêm item vào MMOItems", "Add items to MMOItems"),
+        ["Q.MmoSub"] = ("Ghi thêm item đã chuyển vào MMOItems\\item, cạnh thư mục Nexo đầu ra", "Also writes the converted items to MMOItems\\item, next to the output Nexo folder"),
         ["Q.Conflict"] = ("Khi file đã tồn tại", "When a file already exists"),
         ["Q.Skip"] = ("Bỏ qua file đã có", "Skip existing"),
         ["Q.Overwrite"] = ("Ghi đè", "Overwrite"),
@@ -423,7 +425,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["S.Credits"] = ("Dựa trên converter của Nexo {0}", "Based on Nexo {0} converter"),
 
         // ---- nexo jar
-        ["J.Section"] = ("Plugin Nexo (.jar)", "Nexo plugin (.jar)"),
+        ["J.Card"] = ("Plugin Nexo (.jar) & đối chiếu", "Nexo plugin (.jar) & comparison"),
         ["J.Pick"] = ("Chọn nexo.jar…", "Choose nexo.jar…"),
         ["J.ResetBtn"] = ("Dùng bản tích hợp", "Use built-in"),
         ["J.BuiltIn"] = ("Đang dùng Nexo {0} (tích hợp sẵn)", "Using Nexo {0} (built-in)"),
@@ -435,10 +437,10 @@ public sealed class Loc : INotifyPropertyChanged
         ["J.ChangedNoDetail"] = ("Converter của bản này khác mọi phiên bản app đã biết (đang dùng hồ sơ gần nhất: Nexo {0}). Chạy Đối chiếu bên dưới để xem kết quả còn khớp không.", "This version's converter differs from every version the app knows (using the nearest profile: Nexo {0}). Run the reference check below to see whether the output still matches."),
         ["R.Section"] = ("Đối chiếu với converter gốc của Nexo", "Compare with Nexo's own converter"),
         ["R.Sub"] = ("Xem app có chuyển giống hệt plugin Nexo hay không.", "Shows whether the app converts exactly like the Nexo plugin."),
-        ["R.Guide"] = ("Dùng để làm gì?\nKhi Nexo ra bản mới, converter bên trong nó có thể đổi. Đối chiếu cho biết app còn chuyển giống Nexo không. Dùng bình thường (chuyển pack, đẩy lên server) thì không cần chạy.\n\nCách làm:\n1. Nạp nexo.jar ở mục \"Plugin Nexo\" phía trên (file plugin Nexo bạn dùng trên server).\n2. Bấm Duyệt… và chọn một pack nguồn chưa chuyển: thư mục ItemsAdder (có contents/), thư mục Oraxen (có items/), hoặc file .zip chứa chúng. Pack nhỏ chạy nhanh hơn. Không chọn thư mục Nexo đã chuyển.\n3. Bật \"Tôi đồng ý Minecraft EULA\" (cần để chạy server thử).\n4. Bấm Đối chiếu. Lần đầu app hỏi tải Java và Paper (~100 MB), mất vài phút; các lần sau nhanh hơn.\n\nKết quả:\n• \"Khớp với converter của Nexo\": mọi thứ ổn.\n• Có \"khác biệt thật\": danh sách bên dưới ghi file nào khác; bấm \"Mở thư mục kết quả\" để xem hai bản. Hãy báo lại cho tác giả app.\n\nServer thử chạy offline trên máy bạn, không ai vào được và không đụng tới server thật.", "What is it for?\nWhen Nexo releases a new version, its built-in converter may change. The comparison tells you whether the app still converts like Nexo. You don't need it for normal use (converting packs, pushing to the server).\n\nSteps:\n1. Load nexo.jar in the \"Nexo plugin\" section above (the Nexo plugin file you use on the server).\n2. Click Browse… and pick an unconverted source pack: an ItemsAdder folder (with contents/), an Oraxen folder (with items/), or a .zip containing them. Smaller packs run faster. Don't pick an already converted Nexo folder.\n3. Turn on \"I accept the Minecraft EULA\" (needed to run the test server).\n4. Click Compare. The first time, the app asks to download Java and Paper (~100 MB) and takes a few minutes; later runs are faster.\n\nResult:\n• \"Matches Nexo's converter\": all good.\n• \"Real differences\": the list below shows which files differ; click \"Open result folder\" to see both versions. Please report it to the app's author.\n\nThe test server runs offline on your PC; nobody can join and your real server is not touched."),
+        ["R.Guide"] = ("Dùng để làm gì?\nKhi Nexo ra bản mới, converter bên trong nó có thể đổi. Đối chiếu cho biết app còn chuyển giống Nexo không. Dùng bình thường (chuyển pack, đẩy lên server) thì không cần chạy.\n\nCách làm:\n1. Nạp nexo.jar ở phần phía trên (file plugin Nexo bạn dùng trên server).\n2. Bấm Duyệt… và chọn một pack nguồn chưa chuyển: thư mục ItemsAdder (có contents/), thư mục Oraxen (có items/), hoặc file .zip chứa chúng. Pack nhỏ chạy nhanh hơn. Không chọn thư mục Nexo đã chuyển.\n3. Bật \"Tôi đồng ý Minecraft EULA\" (cần để chạy server thử).\n4. Bấm Đối chiếu. Lần đầu app hỏi tải Java và Paper (~100 MB), mất vài phút; các lần sau nhanh hơn.\n\nKết quả:\n• \"Khớp với converter của Nexo\": mọi thứ ổn.\n• Có \"khác biệt thật\": danh sách bên dưới ghi file nào khác; bấm \"Mở thư mục kết quả\" để xem hai bản. Hãy báo lại cho tác giả app.\n\nServer thử chạy offline trên máy bạn, không ai vào được và không đụng tới server thật.", "What is it for?\nWhen Nexo releases a new version, its built-in converter may change. The comparison tells you whether the app still converts like Nexo. You don't need it for normal use (converting packs, pushing to the server).\n\nSteps:\n1. Load nexo.jar in the \"Nexo plugin\" section above (the Nexo plugin file you use on the server).\n2. Click Browse… and pick an unconverted source pack: an ItemsAdder folder (with contents/), an Oraxen folder (with items/), or a .zip containing them. Smaller packs run faster. Don't pick an already converted Nexo folder.\n3. Turn on \"I accept the Minecraft EULA\" (needed to run the test server).\n4. Click Compare. The first time, the app asks to download Java and Paper (~100 MB) and takes a few minutes; later runs are faster.\n\nResult:\n• \"Matches Nexo's converter\": all good.\n• \"Real differences\": the list below shows which files differ; click \"Open result folder\" to see both versions. Please report it to the app's author.\n\nThe test server runs offline on your PC; nobody can join and your real server is not touched."),
         ["R.Input"] = ("Thư mục hoặc .zip cần đối chiếu (có ItemsAdder / Oraxen)", "Folder or .zip to compare (with ItemsAdder / Oraxen)"),
         ["R.Jar"] = ("Converter dùng để đối chiếu: Nexo {0} ({1})", "Converter used for the comparison: Nexo {0} ({1})"),
-        ["R.NoJar"] = ("Chưa nạp nexo.jar: hãy nạp ở mục Plugin Nexo phía trên.", "No nexo.jar loaded: load one in the Nexo plugin section above."),
+        ["R.NoJar"] = ("Chưa nạp nexo.jar: hãy nạp ở phía trên.", "No nexo.jar loaded: load one above."),
         ["R.Eula"] = ("Tôi đồng ý Minecraft EULA (bắt buộc để chạy server thử)", "I accept the Minecraft EULA (required to run the test server)"),
         ["R.EulaLink"] = ("Đọc EULA", "Read the EULA"),
         ["R.Run"] = ("Đối chiếu", "Compare"),
@@ -468,7 +470,7 @@ public sealed class Loc : INotifyPropertyChanged
 
         // ---- help
         ["Help.Title"] = ("Hướng dẫn sử dụng", "User guide"),
-        ["Help.Quick.T"] = ("Chuyển đổi nhanh", "Quick convert"),
+        ["Help.Quick.T"] = ("Convert Pack", "Convert Pack"),
         ["Help.Quick.B"] = (
             "• Kéo thả thư mục hoặc file .zip vào cửa sổ, hoặc bấm Chọn nguồn… (chọn file .zip, hoặc mở thư mục rồi bấm Dùng thư mục này). Có thể chọn cả thư mục chứa nhiều pack, app tự mở các file .zip bên trong.\n" +
             "• App quét và chia theo nhóm: Item, Giáp, Nội thất, Glyph, Công thức, Model & texture… Nội dung chuyển đổi (trong Tuỳ chọn) quyết định nhóm nào được quét: nhóm tắt sẽ ẩn và không được chuyển. Bỏ tích nhóm hoặc từng file không muốn chuyển.\n" +
@@ -485,13 +487,13 @@ public sealed class Loc : INotifyPropertyChanged
             "• Nexo: thư mục Nexo có sẵn trong pack được chép nguyên trạng.\n" +
             "• Resource pack thuần (chỉ có assets/ models, textures — như pack MMOItems/ModelEngine): mỗi model thành một item Nexo, giữ material và số custom_model_data (trong Components).\n" +
             "• Pack có nhiều bản (ItemsAdder + Oraxen, Current/Old Version…): app chỉ giữ một bản (ưu tiên Nexo › ItemsAdder › Oraxen › resource pack), các bản còn lại hiện là \"bỏ qua (trùng…)\".\n" +
-            "• Pack mob (MythicMobs, ModelEngine, .bbmodel): cài ở trang Cài mob.\n• MMOItems, cosmetics: chưa hỗ trợ, app sẽ báo đã thấy gì.",
+            "• Pack mob (MythicMobs, ModelEngine, .bbmodel): cài ở tab Convert Mob Pack.\n• MMOItems, cosmetics: chưa hỗ trợ, app sẽ báo đã thấy gì.",
             "• ItemsAdder: an ItemsAdder folder (contents/) or a namespace folder with configs/ + resourcepack/.\n" +
             "• Oraxen: a folder with items/ and pack/.\n" +
             "• Nexo: a Nexo folder shipped with the pack is copied unchanged.\n" +
             "• Plain resource pack (assets/ only — models, textures, e.g. MMOItems/ModelEngine packs): each model becomes a Nexo item keeping its material and custom_model_data number (in Components).\n" +
             "• Packs shipped several times (ItemsAdder + Oraxen, Current/Old Version…): only one copy is kept (Nexo › ItemsAdder › Oraxen › resource pack), the others show as \"skipped (same as…)\".\n" +
-            "• Mob packs (MythicMobs, ModelEngine, .bbmodel): install them on the Install mobs page.\n• MMOItems, cosmetics plugins: not supported, the app tells you what it found."),
+            "• Mob packs (MythicMobs, ModelEngine, .bbmodel): install them on the Convert Mob Pack tab.\n• MMOItems, cosmetics plugins: not supported, the app tells you what it found."),
         ["Help.Options.T"] = ("Tuỳ chọn chuyển đổi", "Conversion options"),
         ["Help.Options.B"] = (
             "• Sửa lỗi converter của Nexo: dùng cách xử lý đúng ở những chỗ converter Nexo bị lỗi (mũ, giáp, âm thanh…). Tắt để ra kết quả y hệt plugin.\n" +
@@ -603,8 +605,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Upd.NoPortableAsset"] = ("Bản phát hành {0} không có file NexoConverter-Portable-*.exe", "Release {0} has no NexoConverter-Portable-*.exe"),
 
         // ---- "!" buttons, clean-up page, list of fixes
-        ["Nav.Mobs"] = ("Cài mob", "Install mobs"),
-        ["Nav.Clean"] = ("Dọn dẹp", "Clean up"),
+        ["Nav.Mobs"] = ("Convert Mob Pack", "Convert Mob Pack"),
+        ["Nav.Clean"] = ("Dọn dẹp & lịch sử", "Clean up & history"),
         ["I.ClickMore"] = ("Bấm để xem giải thích chi tiết", "Click for the full explanation"),
         ["U.PS.Note"] = ("Nén resource pack để người chơi tải nhanh hơn.", "Compresses the resource pack so players download less."),
         ["U.Lob.Note"] = ("Nexo tự đưa pack lên LobFile và gửi link cho người chơi, không cần mở cổng.", "Nexo uploads the pack to LobFile and sends players the link, no open port needed."),
@@ -632,7 +634,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Cl.Logs"] = ("Log đã tải", "Downloaded logs"),
         ["Cl.Logs.Sub"] = ("latest.log và pack.zip lấy từ server để kiểm tra", "latest.log and pack.zip fetched from the server for checks"),
         ["Cl.History"] = ("Lịch sử chuyển đổi", "Conversion history"),
-        ["Cl.History.Sub"] = ("Danh sách ở trang Lịch sử, không xoá file nào", "The list on the History page, no files are deleted"),
+        ["Cl.History.Sub"] = ("Danh sách Lịch sử bên dưới, không xoá file nào", "The History list below, no files are deleted"),
         ["Cl.Output"] = ("File Nexo đã chuyển đổi", "Converted Nexo files"),
         ["Cl.Output.Sub"] = ("Chỉ file app tạo mà bạn chưa sửa, đưa vào Thùng rác", "Only files the app made and you did not edit, moved to the Recycle Bin"),
         ["Cl.Backup"] = ("Bản sao settings.yml cũ", "Old settings.yml copies"),
@@ -648,7 +650,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["I.Content"] = ("Tắt loại nội dung bạn không muốn chuyển.", "Switch off the kinds of content you do not want."),
         ["I.Content.More"] = ("Dùng để làm gì\nChọn loại nội dung được quét và chuyển: item, giáp, âm thanh, tranh… Loại đang tắt bị ẩn khỏi kết quả quét.\n\nCách làm\nBật hoặc tắt từng dòng. App tự nhớ cho lần sau. Dòng ghi \"Thư mục vừa quét không có\" nghĩa là nguồn không có loại đó.\n\nVì sao cần\nVí dụ server đã có plugin âm thanh riêng thì tắt Âm thanh để không bị trùng.", "What it does\nPicks which kinds of content are scanned and converted: items, armor, sounds, paintings… A switched-off kind is hidden from the scan result.\n\nHow\nTurn rows on or off; the app remembers them. \"Not in the scanned folder\" means the source has none of that kind.\n\nWhy\nFor example, switch Sounds off when another plugin already provides them."),
         ["I.Options"] = ("Để mặc định nếu bạn mới dùng. App tự lưu.", "Leave the defaults if you are new. Saved automatically."),
-        ["I.Options.More"] = ("Dùng để làm gì\nQuyết định app sửa lỗi gì và ghi file ra kiểu nào ở mọi lần chuyển đổi.\n\nCách làm\nĐổi tuỳ chọn ở đây, rồi sang Chuyển đổi nhanh bấm Chuyển đổi. Mỗi dòng có nút ! giải thích riêng.\n\nVì sao cần\nMặc định hợp với hầu hết server. Chỉ đổi khi bạn cần kiểu đầu ra khác.", "What it does\nDecides what the app repairs and how files are written, for every conversion.\n\nHow\nChange it here, then press Convert on Quick convert. Each row has its own ! button.\n\nWhy\nThe defaults suit most servers. Change them only when you need another kind of output."),
+        ["I.Options.More"] = ("Dùng để làm gì\nQuyết định app sửa lỗi gì và ghi file ra kiểu nào ở mọi lần chuyển đổi.\n\nCách làm\nĐổi tuỳ chọn ở đây, rồi sang Convert Pack bấm Chuyển đổi. Mỗi dòng có nút ! giải thích riêng.\n\nVì sao cần\nMặc định hợp với hầu hết server. Chỉ đổi khi bạn cần kiểu đầu ra khác.", "What it does\nDecides what the app repairs and how files are written, for every conversion.\n\nHow\nChange it here, then press Convert on Convert Pack. Each row has its own ! button.\n\nWhy\nThe defaults suit most servers. Change them only when you need another kind of output."),
         ["I.Fix"] = ("Nên để Bật.", "Keep it on."),
         ["I.Fix.More"] = ("Dùng để làm gì\nConverter có sẵn trong Nexo 1.19.1 bị lỗi ở vài chỗ: mũ, giáp, cung, item vanilla tím đen… Bật thì app xử lý đúng các chỗ đó.\n\nKhi nào tắt\nChỉ khi bạn muốn kết quả giống hệt plugin Nexo, kể cả lỗi.", "What it does\nNexo 1.19.1\u0027s own converter gets some things wrong: hats, armor, bows, purple/black vanilla items… When on, the app handles those correctly.\n\nWhen to turn it off\nOnly if you want exactly what the Nexo plugin writes, bugs included."),
         ["I.Sanitize"] = ("Nên để Bật.", "Keep it on."),
@@ -657,6 +659,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["I.Pow2.More"] = ("Dùng để làm gì\nMinecraft làm mờ ảnh có cạnh không phải 2, 4, 8, 16, 32… Nexo báo \"bad resolution-ratio\". App phóng ảnh lên cỡ hợp lệ gần nhất và giữ nét pixel.\n\nKhông đụng tới\nTexture của model 3D, font và ảnh động.", "What it does\nMinecraft blurs images whose sides are not 2, 4, 8, 16, 32… Nexo reports \"bad resolution-ratio\". The app scales them up to a valid size and keeps the pixels crisp.\n\nLeft alone\nTextures of 3D models, fonts and animated images."),
         ["I.Zip"] = ("Bật khi muốn gửi hoặc tải lên bằng một file.", "Turn on to send or upload a single file."),
         ["I.Zip.More"] = ("Dùng để làm gì\nTạo thêm Nexo.zip bên cạnh thư mục Nexo đầu ra.\n\nCách dùng\nTải Nexo.zip lên thư mục plugins của server bằng panel rồi giải nén tại đó. Nhanh hơn nhiều so với tải hàng nghìn file nhỏ.", "What it does\nAlso writes Nexo.zip next to the output Nexo folder.\n\nHow to use it\nUpload Nexo.zip to the server\u0027s plugins folder in your panel and extract it there. Much faster than uploading thousands of small files."),
+        ["I.Mmo"] = ("Bật nếu server dùng MMOItems và bạn muốn đặt chỉ số cho item.", "Turn on when the server runs MMOItems and you want to give the items stats."),
+        ["I.Mmo.More"] = ("Dùng để làm gì\nTạo mỗi item đã chuyển thành một item MMOItems (id viết hoa), chia theo loại: sword.yml, armor.yml, miscellaneous.yml… Có tên, lore, model, giáp khi mặc, phù phép, độ bền, số lượng xếp chồng và màu. Model vẫn lấy từ pack của Nexo nên server cần cả thư mục Nexo.\n\nCách làm\n1. Chép plugins/MMOItems/item của server vào <đầu ra>/MMOItems/item, rồi bấm Chuyển đổi. App chỉ thêm item mới vào cuối file, item đã có giữ nguyên.\n2. Chép thư mục đó lại lên server rồi chạy /mmoitems reload.\nNếu không chép file cũ vào trước thì đừng ghi đè file trên server: item cũ sẽ mất.\n\nKhông có trong MMOItems\nNội thất, block, đĩa nhạc, tranh (chỉ chạy qua Nexo). Sát thương, giáp và chỉ số khác phải tự đặt trong MMOItems.", "What it does\nMakes an MMOItems item (upper-case id) of every converted item, by type: sword.yml, armor.yml, miscellaneous.yml… with name, lore, model, worn armor, enchantments, durability, stack size and colour. Models still come from Nexo's pack, so the server needs the Nexo folder too.\n\nHow\n1. Copy the server's plugins/MMOItems/item to <output>/MMOItems/item, then press Convert. The app only adds new items at the end of each file, existing ones stay.\n2. Copy the folder back to the server and run /mmoitems reload.\nWithout the old files copied in first, do not replace the files on the server: its old items would be lost.\n\nNot in MMOItems\nFurniture, blocks, music discs and paintings (they only work through Nexo). Set damage, armor and other stats in MMOItems yourself."),
         ["I.Conflict"] = ("Bỏ qua: an toàn nhất. Ghi đè: thay hết. Tự đổi tên: giữ cả hai.", "Skip: safest. Overwrite: replace all. Auto-rename: keep both."),
         ["I.Conflict.More"] = ("Khi đầu ra đã có file cùng tên\n• Bỏ qua: giữ file bạn đã sửa. File do app tạo từ cùng nguồn mà bạn chưa sửa vẫn được cập nhật, nên lỗi của bản app cũ không còn sót lại.\n• Ghi đè: thay mọi file trùng tên, kể cả file bạn đã sửa.\n• Tự đổi tên: file .yml trùng được lưu thành ten_1.yml, ten_2.yml… Texture và model giữ bản cũ.\n\nconverter.yml và sounds.yml luôn được gộp ở chế độ Bỏ qua và Tự đổi tên.", "When the output already has a file with that name\n• Skip: keeps files you edited. Files the app wrote from the same source and you did not edit are still updated, so mistakes of an older version do not stay behind.\n• Overwrite: replaces every file with that name, your edits included.\n• Auto-rename: a conflicting .yml is saved as name_1.yml, name_2.yml… Textures and models keep the old file.\n\nconverter.yml and sounds.yml are always merged in Skip and Auto-rename."),
         ["I.Sounds"] = ("Chọn Dạng Nexo nếu muốn sửa âm thanh trong sounds.yml.", "Pick Nexo to manage sounds in sounds.yml."),
@@ -672,9 +676,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["I.Mobs"] = ("Thả pack vào, chọn pack cần cài, bấm Cài pack mob.", "Drop a pack, tick what you want, press Install."),
         ["I.TeEdit"] = ("Sửa dòng cần đổi rồi bấm Tải & cài.", "Edit the line, then press Download & install."),
         ["I.Jar"] = ("Chỉ cần khi Nexo ra bản mới: chọn file nexo-x.y.z.jar.", "Only needed for a new Nexo version: choose nexo-x.y.z.jar."),
-        ["I.Reference"] = ("Chỉ cần khi vừa nạp Nexo mới.", "Only needed after loading a new Nexo version."),
         ["I.Data"] = ("Mở thư mục để sao lưu cài đặt.", "Open the folder to back up your settings."),
-        ["I.Data.More"] = ("Dùng để làm gì\nNơi app lưu cài đặt và lịch sử (settings.json).\n\nCách làm\nMuốn chuyển sang máy khác thì chép thư mục này theo. Muốn xoá bớt thì dùng trang Dọn dẹp.", "What it does\nWhere the app keeps settings and history (settings.json).\n\nHow\nCopy this folder to move to another PC. To remove things, use the Clean up page."),
+        ["I.Data.More"] = ("Dùng để làm gì\nNơi app lưu cài đặt và lịch sử (settings.json).\n\nCách làm\nMuốn chuyển sang máy khác thì chép thư mục này theo. Muốn xoá bớt thì dùng trang Dọn dẹp & lịch sử.", "What it does\nWhere the app keeps settings and history (settings.json).\n\nHow\nCopy this folder to move to another PC. To remove things, use the Clean up & history page."),
         ["I.Check"] = ("Chọn thư mục Nexo, bấm Kiểm tra, rồi Tự sửa tất cả.", "Choose the Nexo folder, press Check, then Auto-fix all."),
         ["I.Client"] = ("Chọn jar server một lần, rồi bấm Kiểm pack.zip trên server.", "Choose the server jar once, then Check pack.zip on the server."),
         ["I.Log"] = ("Chạy /nexo reload all, rồi bấm Lấy log từ server.", "Run /nexo reload all, then Fetch server log."),

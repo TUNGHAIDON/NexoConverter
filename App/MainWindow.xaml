@@ -18,7 +18,6 @@
         <DataTemplate DataType="{x:Type vm:QuickConvertViewModel}"><v:QuickConvertView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PackCheckViewModel}"><v:PackCheckView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PushViewModel}"><v:PushView/></DataTemplate>
-        <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:UtilitiesViewModel}"><v:UtilitiesView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MobsViewModel}"><v:MobsView/></DataTemplate>
@@ -57,21 +56,17 @@
             <!-- scrolls when the window is too low for every page plus the update card -->
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel>
-                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE945;" Content="{s:T Nav.Quick}"
-                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=quick}"/>
-                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE74C;" Content="{s:T Nav.Utils}"
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="{x:Static c:UtilityIcons.Crafting}" Content="{s:T Nav.Convert}"
+                             IsChecked="{Binding IsConvertPage}"/>
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="{x:Static c:UtilityIcons.Bundle}" Content="{s:T Nav.Utils}"
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=utils}"/>
-                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE7FC;" Content="{s:T Nav.Mobs}"
-                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=mobs}"/>
-                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE9D5;" Content="{s:T Nav.Check}"
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="{x:Static c:UtilityIcons.Book}" Content="{s:T Nav.Check}"
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=check}"/>
-                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE898;" Content="{s:T Nav.Push}"
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="{x:Static c:UtilityIcons.Chest}" Content="{s:T Nav.Push}"
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=push}"/>
-                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE81C;" Content="{s:T Nav.History}"
-                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=history}"/>
-                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE74D;" Content="{s:T Nav.Clean}"
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="{x:Static c:UtilityIcons.Painting}" Content="{s:T Nav.Clean}"
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=clean}"/>
-                <RadioButton Style="{StaticResource Nav.Item}" Tag="&#xE713;" Content="{s:T Nav.Settings}"
+                <RadioButton Style="{StaticResource Nav.Item}" Tag="{x:Static c:UtilityIcons.Settings}" Content="{s:T Nav.Settings}"
                              IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=settings}"/>
             </StackPanel>
             </ScrollViewer>
@@ -125,6 +120,27 @@
         <ContentControl x:Name="PageHost" Grid.Column="1" Margin="8,40,10,0" Content="{Binding Current}" Focusable="False">
             <ContentControl.RenderTransform><TranslateTransform x:Name="PageShift"/></ContentControl.RenderTransform>
         </ContentControl>
+
+        <!-- ============================== Convert Pack | Convert Mob Pack, above the page's first card -->
+        <Border Grid.Column="1" Style="{StaticResource Seg.Host}" Margin="18,14,0,0" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True"
+                Visibility="{Binding IsConvertPage, Converter={StaticResource Vis}}">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Seg.Item}" GroupName="ConvertTab" AutomationProperties.Name="{s:T Nav.Quick}"
+                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=quick}">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="{x:Static c:UtilityIcons.Bundle}" Width="16" Height="16" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                        <TextBlock Text="{s:T Nav.Quick}" Margin="8,0,0,1" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource Seg.Item}" GroupName="ConvertTab" AutomationProperties.Name="{s:T Nav.Mobs}"
+                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=mobs}">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="{x:Static c:UtilityIcons.Saddle}" Width="16" Height="16" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                        <TextBlock Text="{s:T Nav.Mobs}" Margin="8,0,0,1" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+            </StackPanel>
+        </Border>
 
         <!-- ============================== caption buttons -->
         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True">

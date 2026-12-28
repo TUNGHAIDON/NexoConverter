@@ -231,8 +231,6 @@ public partial class App : Application
             vm.Navigate("push");
             await vm.Push.LoadSitesAsync();
             await Shot("06-push");
-            vm.Navigate("history");
-            await Shot("07-history");
             vm.Navigate("settings");
             await Shot("08-settings");
             vm.Navigate("utils");
@@ -307,8 +305,11 @@ public partial class App : Application
             vm.Check.Tab = "folder";
             vm.Navigate("push");
             await Shot("30-push-dark");
-            vm.Navigate("history");
-            await Shot("31-history-dark");
+            vm.Navigate("clean");
+            while (vm.Clean.IsBusy) await Settle();
+            await Shot("31-clean-dark");
+            vm.Navigate("mobs");
+            await Shot("34-mobs-dark");
         }
         catch (Exception ex) { report.AppendLine("ERROR " + ex); }
         File.WriteAllText(Path.Combine(dir, "render-report.txt"), report.ToString());

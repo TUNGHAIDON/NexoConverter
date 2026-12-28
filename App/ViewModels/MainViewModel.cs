@@ -58,6 +58,9 @@ public sealed class MainViewModel : ObservableObject
     private string _page = "quick";
     public string Page { get => _page; set { if (value != null && value != _page) Navigate(value); } }
 
+    /// <summary>Convert Pack or Convert Mob Pack: one sidebar entry, the tabs above the page switch between them.</summary>
+    public bool IsConvertPage { get => _page is "quick" or "mobs"; set { if (value && !IsConvertPage) Navigate("quick"); } }
+
     private object _current;
     public object Current { get => _current; private set => Set(ref _current, value); }
 
@@ -147,12 +150,11 @@ public sealed class MainViewModel : ObservableObject
     public void Navigate(string page)
     {
         _page = page;
-        OnPropertyChanged(nameof(Page));
+        OnPropertyChanged(nameof(Page)); OnPropertyChanged(nameof(IsConvertPage));
         Current = page switch
         {
             "check" => Check,
             "push" => Push,
-            "history" => History,
             "settings" => Settings,
             "utils" => Utilities,
             "mobs" => Mobs,

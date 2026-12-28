@@ -10,7 +10,7 @@ public class PipelineTests
     public void Default_pipeline_has_the_planned_order()
     {
         var ids = ConversionPipeline.Default().Steps.Select(s => s.Id);
-        Assert.Equal(new[] { "prepare", "convert", "filter", "fixups", "sanitize", "sounds", "merge", "manifest", "zip" }, ids);
+        Assert.Equal(new[] { "prepare", "convert", "filter", "fixups", "sanitize", "sounds", "merge", "manifest", "mmoitems", "zip" }, ids);
     }
 
     [Fact]
@@ -430,5 +430,62 @@ public class StateModelTests
         var m = Directory.EnumerateFiles(Path.Combine(r.OutputNexo, "pack"), "longbow_1.json", SearchOption.AllDirectories).Single();
         Assert.Contains("\"parent\":\"minecraft:item/bow\"", File.ReadAllText(m));
         Assert.Contains("\"layer0\":\"b:item/longbow_1\"", File.ReadAllText(m));
+    }
+}
+
+public class MmoItemsTests
+{
+    [Fact]
+    public void Converted_items_are_appended_to_MMOItems_without_touching_existing_entries()
+    {
+        using var tmp = new TempDir();
+        var items = Directory.CreateDirectory(Path.Combine(tmp.Path, "in", "Nexo", "items")).FullName;
+        File.WriteAllText(Path.Combine(items, "a.yml"), """
+            fire_sword:
+              itemname: Fire Sword
+              material: IRON_SWORD
+              lore: [Hot, '<red>Very']
+              Enchantments: { 'minecraft:sharpness': 3 }
+              Pack: { model: my:fire_sword }
+              Components: { max_damage: 200 }
+            old_sword:
+              material: IRON_SWORD
+              Pack: { model: my:old }
+            ice-hat:
+              material: PAPER
+              color: '#0A141E'
+              Pack: { model: my:hat }
+              Components: { equippable: { slot: HEAD, asset_id: 'nexo:ice' } }
+            chair:
+              material: PAPER
+              Mechanics: { furniture: { barrier: true } }
+            """);
+        var outDir = Path.Combine(tmp.Path, "out");
+        var sword = Path.Combine(outDir, "MMOItems", "item", "sword.yml");
+        Directory.CreateDirectory(Path.GetDirectoryName(sword)!);
+        const string mine = "# my stats\nOLD_SWORD:\n  base:\n    attack-damage: 7.0";
+        File.WriteAllText(sword, mine);
+
+        var log = new ListLog();
+        for (int run = 0; run < 2; run++)   // the second run adds nothing
+            Convert.Run(Path.Combine(tmp.Path, "in"), outDir, new ConvertOptions { MmoItems = true }, log);
+
+        Assert.StartsWith(mine + "\n", File.ReadAllText(sword));
+        var y = YamlIO.Load(sword);
+        Assert.Equal(new[] { "OLD_SWORD", "FIRE_SWORD" }, y.Keys);
+        var b = Nodes.Map(y, "FIRE_SWORD", "base")!;
+        Assert.Equal("nexo:fire_sword", b["model"]);
+        Assert.Equal("&fFire Sword", b["name"]);
+        Assert.Equal(new[] { "&7Hot", "<red>Very" }, Nodes.StringList(b, "lore"));
+        Assert.Equal(3, Nodes.GetInt(b, 0, "enchants", "sharpness"));
+        Assert.Equal(200, Nodes.GetInt(b, 0, "max-item-damage"));
+
+        var hat = Nodes.Map(YamlIO.Load(Path.Combine(outDir, "MMOItems", "item", "armor.yml")), "ICE_HAT", "base")!;
+        Assert.Equal("nexo:ice-hat", hat["model"]);
+        Assert.Equal("HEAD", hat["equippable-slot"]);
+        Assert.Equal("nexo:ice", hat["equippable-model"]);
+        Assert.Equal("10 20 30", hat["dye-color"]);
+        Assert.False(File.Exists(Path.Combine(outDir, "MMOItems", "item", "miscellaneous.yml")));   // the chair stays Nexo only
+        Assert.DoesNotContain(log.Lines, l => l.Level == LogLevel.Error);
     }
 }
