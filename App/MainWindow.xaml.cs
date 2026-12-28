@@ -133,11 +133,12 @@ public partial class MainWindow : Window
     }
 
     private bool OnMobs => Vm != null && Vm.Current == Vm.Mobs;
+    private bool OnMmo => Vm != null && Vm.Current == Vm.Mmo;
     private static bool IsJar(string p) => p.EndsWith(".jar", StringComparison.OrdinalIgnoreCase);
 
     private void OnDragOver(object s, DragEventArgs e)
     {
-        var ok = DroppedPath(e) != null && Vm != null && !(OnMobs ? Vm.Mobs.IsRunning : Vm.Quick.IsRunning);
+        var ok = DroppedPath(e) != null && Vm != null && !(OnMobs ? Vm.Mobs.IsRunning : OnMmo ? Vm.Mmo.IsRunning : Vm.Quick.IsRunning);
         e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
         DropOverlay.Visibility = ok ? Visibility.Visible : Visibility.Collapsed;
         e.Handled = true;
@@ -149,6 +150,7 @@ public partial class MainWindow : Window
         var p = DroppedPath(e);
         if (p == null || Vm == null) return;
         if (OnMobs && !IsJar(p)) { await Vm.Mobs.OpenInputAsync(p); return; }
+        if (OnMmo && !IsJar(p)) { await Vm.Mmo.OpenInputAsync(p); return; }
         if (Vm.Quick.IsRunning) return;
         if (IsJar(p)) { Vm.Navigate("settings"); await Vm.Settings.ImportJarAsync(p); return; }
         Vm.Navigate("quick");

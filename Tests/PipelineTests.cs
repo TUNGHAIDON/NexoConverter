@@ -488,4 +488,48 @@ public class MmoItemsTests
         Assert.False(File.Exists(Path.Combine(outDir, "MMOItems", "item", "miscellaneous.yml")));   // the chair stays Nexo only
         Assert.DoesNotContain(log.Lines, l => l.Level == LogLevel.Error);
     }
+
+    [Theory]
+    [InlineData("fire_sword", "IRON_SWORD", "sword")]
+    [InlineData("thewild_greatsword", "IRON_SWORD", "greatsword")]
+    [InlineData("blood_dagger", "IRON_SWORD", "dagger")]
+    [InlineData("set_spear_stone", "STONE_SWORD", "spear")]
+    [InlineData("staff3", "STICK", "staff")]
+    [InlineData("gold-ring_2", "PAPER", "ring")]
+    [InlineData("mmoinventory_ring", "DIAMOND_HOE", "ring")]
+    [InlineData("fire_sword_ring", "PAPER", "ring")]
+    [InlineData("spring_hat", "PAPER", "miscellaneous")]
+    [InlineData("ring_box", "PAPER", "miscellaneous")]
+    [InlineData("hammer_drill", "IRON_PICKAXE", "tool")]
+    [InlineData("silver_hoe", "IRON_HOE", "tool")]
+    [InlineData("dagger_boots", "IRON_BOOTS", "armor")]
+    [InlineData("great_bow", "BOW", "greatbow")]
+    [InlineData("iron_pike", "IRON_SPEAR", "spear")]
+    public void Items_are_sorted_into_MMOItems_types(string id, string material, string type)
+    {
+        using var tmp = new TempDir();
+        File.WriteAllText(Path.Combine(tmp.Path, "a.yml"), $"{id}:\n  material: {material}\n  Pack: {{ model: my:a }}\n");
+        Assert.Equal(type, MmoItems.ReadNexo(tmp.Path, new ListLog()).Items.Single().Type);
+    }
+
+    [Fact]
+    public async Task An_id_of_another_type_is_kept_and_changed_files_are_backed_up()
+    {
+        using var tmp = new TempDir();
+        var dir = Directory.CreateDirectory(Path.Combine(tmp.Path, "MMOItems", "item")).FullName;
+        File.WriteAllText(Path.Combine(dir, "tool.yml"), "GOLD_RING:\n  base:\n    material: PAPER\n");
+        File.WriteAllText(Path.Combine(dir, "sword.yml"), "MINE:\n  base:\n    material: IRON_SWORD\n");
+        var backup = Path.Combine(tmp.Path, "backup");
+        var items = new[] { new MmoItems.Item("GOLD_RING", "ring", new YMap()), new MmoItems.Item("FIRE", "sword", new YMap { ["material"] = "IRON_SWORD" }) };
+        var r = await MmoItems.InstallAsync(new LocalNexoTarget(tmp.Path), items, backup, new ListLog(), default);
+        Assert.Equal(new MmoItems.InstallResult(1, 1), r);
+        Assert.False(File.Exists(Path.Combine(dir, "ring.yml")));
+        Assert.Equal(new[] { "MINE", "FIRE" }, YamlIO.Load(Path.Combine(dir, "sword.yml")).Keys);
+        Assert.Equal(new[] { "MINE" }, YamlIO.Load(Path.Combine(backup, "sword.yml")).Keys);
+
+        // a file that cannot be read: nothing is written at all
+        File.WriteAllText(Path.Combine(dir, "whip.yml"), "a: [");
+        await Assert.ThrowsAsync<IOException>(() => MmoItems.InstallAsync(new LocalNexoTarget(tmp.Path), new[] { new MmoItems.Item("NEW", "axe", new YMap()) }, null, new ListLog(), default));
+        Assert.False(File.Exists(Path.Combine(dir, "axe.yml")));
+    }
 }

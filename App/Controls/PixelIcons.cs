@@ -387,6 +387,7 @@ public static class UtilityIcons
     public static ImageSource? Block => PixelIcons.Pick("block");
     public static ImageSource? Book => PixelIcons.Pick("book");
     public static ImageSource? Saddle => PixelIcons.Pick("saddle");
+    public static ImageSource? Sword => PixelIcons.Pick("sword");
     public static ImageSource? Painting => PixelIcons.Pick("painting");
     public static ImageSource? Java => PixelIcons.Pick("java");
 }

@@ -26,7 +26,10 @@ public sealed class LocalNexoTarget : INexoTarget
     public async Task WriteTextAsync(string rel, string text, CancellationToken ct)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(P(rel))!);
-        await File.WriteAllTextAsync(P(rel), text, new UTF8Encoding(false), ct);
+        // a crash or full disk while writing must not leave half of the user's file
+        var tmp = P(rel) + ".tmp";
+        await File.WriteAllTextAsync(tmp, text, new UTF8Encoding(false), ct);
+        File.Move(tmp, P(rel), true);
     }
     public Task PutFileAsync(string rel, string localFile, CancellationToken ct)
     {

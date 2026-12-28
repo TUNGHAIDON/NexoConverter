@@ -18,6 +18,7 @@ Tác giả / Author: **Tùng Hài Dón** — [youtube.com/@TungHaiDon](https://w
 - Dọn resource pack (bỏ file không dùng, sửa lỗi đã biết), kiểm tra pack Nexo sau khi chuyển, lưu lịch sử chuyển đổi.
 - Đẩy kết quả lên server qua NixSCP, rồi đọc log server (`/logs/latest.log`) sau `/nexo reload all`: lỗi được chia thành do app tạo / file cũ cần xoá / không liên quan.
 - Tab **Convert Mob Pack**: tìm các pack MythicMobs + ModelEngine trong file nén hoặc thư mục rồi cài pack được chọn vào thư mục trên máy hoặc lên server qua NixSCP.
+- Tab **Convert MMOItems**: thêm item của pack vào MMOItems, tự chia theo loại (Sword, Ring, Tool…). Chọn được loại và từng item, item có sẵn được giữ nguyên.
 - Trang **Tiện ích**: cài PackSquash (nén pack), LobFile (link tải pack) và Text Effects by Akis (hiệu ứng chữ) vào server qua NixSCP hoặc vào thư mục Nexo; chỉ sửa đúng khoá cần thiết trong `settings.yml` và lưu bản cũ trước khi sửa.
 - Tuỳ chọn: đối chiếu với bộ chuyển đổi gốc của Nexo bằng một server Paper thử trên máy (cần đồng ý EULA Minecraft).
 - Logic chuyển đổi được chuyển thể từ bộ chuyển đổi tích hợp của Nexo 1.19.1.
@@ -56,6 +57,7 @@ Xem phần [CLI usage](#cli-usage) bên dưới (giống nhau cho cả hai ngôn
 - Cleans the resource pack (drops unused files, fixes known bugs), validates the converted Nexo pack and keeps a conversion history.
 - Uploads the result through NixSCP, then reads the server log (`/logs/latest.log`) after `/nexo reload all` and sorts problems into made by the app / old files to delete / unrelated.
 - **Convert Mob Pack** tab: finds MythicMobs + ModelEngine packs in an archive or folder and installs the chosen ones into a local folder or on the server through NixSCP.
+- **Convert MMOItems** tab: adds a pack's items to MMOItems, sorted by type (Sword, Ring, Tool…). You choose the types and items, existing ones are kept.
 - **Utilities** page: installs PackSquash (smaller pack), LobFile (pack download link) and Text Effects by Akis (animated text) on the server through NixSCP or into a Nexo folder; only the needed `settings.yml` keys are changed and the old file is saved first.
 - Optional: compares with Nexo's own converter on a local Paper test server (requires accepting the Minecraft EULA).
 - The conversion logic is adapted from the built-in converter of Nexo 1.19.1.

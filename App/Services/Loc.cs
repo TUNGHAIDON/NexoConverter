@@ -144,6 +144,31 @@ public sealed class Loc : INotifyPropertyChanged
         ["M.DoneLine"] = ("{0:N0} pack · {1:N0} model · {2:N0} mob · {3:N0} file đã chép · {4:N0} đã có sẵn · {5:N0} giữ bản cũ · {6:N0} cảnh báo · {7}", "{0:N0} packs · {1:N0} models · {2:N0} mobs · {3:N0} files copied · {4:N0} already there · {5:N0} old ones kept · {6:N0} warnings · {7}"),
         ["M.NextServer"] = ("Tiếp theo: chạy /meg reload, /mm reload rồi /nexo reload all.", "Next: run /meg reload, /mm reload, then /nexo reload all."),
         ["M.NextLocal"] = ("Tiếp theo: chép MythicMobs, ModelEngine và Nexo vào plugins của server, rồi chạy /meg reload, /mm reload, /nexo reload all.", "Next: copy MythicMobs, ModelEngine and Nexo into the server's plugins folder, then run /meg reload, /mm reload, /nexo reload all."),
+        ["MI.Entries"] = ("item", "items"),
+        ["MI.NoneYet"] = ("Chưa có item nào", "No items yet"),
+        ["MI.Found"] = ("Tìm thấy {0:N0} item · bỏ qua {1:N0} (nội thất, block, đĩa nhạc, tranh)", "Found {0:N0} items · {1:N0} left out (furniture, blocks, discs, paintings)"),
+        ["MI.NoItems"] = ("Không thấy item nào chuyển được trong {0}", "No items to convert in {0}"),
+        ["MI.WithStats"] = ("{0:N0} item có chỉ số riêng (sát thương, giáp…). Chỉ số không được chuyển, hãy đặt lại trong MMOItems.", "{0:N0} items have attributes of their own (damage, armor…). These are not converted, set them in MMOItems."),
+        ["MI.Working"] = ("Đang thêm", "Adding"),
+        ["MI.Target"] = ("Thêm vào", "Add to"),
+        ["MI.TargetHint"] = ("Item được thêm vào thư mục MMOItems nằm cạnh thư mục Nexo này", "Items are added to the MMOItems folder next to this Nexo folder"),
+        ["MI.DropTitle"] = ("Kéo thả pack hoặc thư mục Nexo vào đây", "Drag a pack or a Nexo folder here"),
+        ["MI.DropSub"] = ("Nhận thư mục hoặc .zip của ItemsAdder, Oraxen, Nexo. App tự chia item theo loại của MMOItems.", "Takes a folder or .zip of ItemsAdder, Oraxen or Nexo. The app sorts the items into MMOItems types."),
+        ["MI.Types"] = ("Loại item cần chuyển", "Item types to convert"),
+        ["MI.TypesOn"] = ("Bật {0}/{1} loại", "{0}/{1} types on"),
+        ["MI.TypeSub"] = ("{0:N0}/{1:N0} item", "{0:N0}/{1:N0} items"),
+        ["MI.ChangeType"] = ("Đổi loại MMOItems", "Change the MMOItems type"),
+        ["MI.G.Melee"] = ("Vũ khí cận chiến", "Melee weapons"),
+        ["MI.G.Ranged"] = ("Vũ khí tầm xa và phép", "Ranged and magic weapons"),
+        ["MI.G.Worn"] = ("Giáp và phụ kiện", "Armor and accessories"),
+        ["MI.G.Other"] = ("Công cụ và loại khác", "Tools and the rest"),
+        ["MI.Done"] = ("Đã thêm item vào MMOItems", "Items added to MMOItems"),
+        ["MI.Cancelled"] = ("Đã huỷ thêm item", "Cancelled"),
+        ["MI.CancelledLine"] = ("Loại đã ghi trước khi huỷ vẫn còn. Chuyển lại để thêm nốt.", "Types written before the cancel stay. Convert again to add the rest."),
+        ["MI.Failed"] = ("Thêm item thất bại", "Adding the items failed"),
+        ["MI.DoneLine"] = ("{0:N0} item mới · {1:N0} đã có sẵn, giữ nguyên · {2}", "{0:N0} new items · {1:N0} already there, kept · {2}"),
+        ["MI.NextServer"] = ("Tiếp theo: chạy /mmoitems reload. Server cần có pack Nexo của các item này.", "Next: run /mmoitems reload. The server needs the Nexo pack of these items."),
+        ["MI.NextLocal"] = ("Tiếp theo: đưa MMOItems/item lên server rồi chạy /mmoitems reload. Nếu server đã có item riêng thì đừng chép đè, hãy chọn NixSCP ở mục Thêm vào.", "Next: put MMOItems/item on the server and run /mmoitems reload. If the server has items of its own, do not overwrite them: choose NixSCP under Add to."),
         ["U.Mob.Pick"] = ("Chọn pack mob: file nén hoặc thư mục", "Choose the mob pack: an archive or a folder"),
         ["U.Mob.Install"] = ("Cài pack mob", "Install mob pack"),
         ["U.Mob.What"] = (
@@ -200,8 +225,6 @@ public sealed class Loc : INotifyPropertyChanged
         ["Q.Pow2Sub"] = ("Ảnh item cỡ lẻ được phóng lên cỡ 2, 4, 8, 16… để không bị mờ", "Odd-sized item images are scaled to 2, 4, 8, 16… so they are not blurry"),
         ["Q.Zip"] = ("Tạo Nexo.zip", "Create Nexo.zip"),
         ["Q.ZipSub"] = ("Nén thư mục Nexo đầu ra thành một file zip", "Also pack the output Nexo folder into a zip"),
-        ["Q.Mmo"] = ("Thêm item vào MMOItems", "Add items to MMOItems"),
-        ["Q.MmoSub"] = ("Ghi thêm item đã chuyển vào MMOItems\\item, cạnh thư mục Nexo đầu ra", "Also writes the converted items to MMOItems\\item, next to the output Nexo folder"),
         ["Q.Conflict"] = ("Khi file đã tồn tại", "When a file already exists"),
         ["Q.Skip"] = ("Bỏ qua file đã có", "Skip existing"),
         ["Q.Overwrite"] = ("Ghi đè", "Overwrite"),
@@ -487,13 +510,13 @@ public sealed class Loc : INotifyPropertyChanged
             "• Nexo: thư mục Nexo có sẵn trong pack được chép nguyên trạng.\n" +
             "• Resource pack thuần (chỉ có assets/ models, textures — như pack MMOItems/ModelEngine): mỗi model thành một item Nexo, giữ material và số custom_model_data (trong Components).\n" +
             "• Pack có nhiều bản (ItemsAdder + Oraxen, Current/Old Version…): app chỉ giữ một bản (ưu tiên Nexo › ItemsAdder › Oraxen › resource pack), các bản còn lại hiện là \"bỏ qua (trùng…)\".\n" +
-            "• Pack mob (MythicMobs, ModelEngine, .bbmodel): cài ở tab Convert Mob Pack.\n• MMOItems, cosmetics: chưa hỗ trợ, app sẽ báo đã thấy gì.",
+            "• Pack mob (MythicMobs, ModelEngine, .bbmodel): cài ở tab Convert Mob Pack.\n• Thêm item vào MMOItems: tab Convert MMOItems.\n• Pack viết cho MMOItems, cosmetics: chưa hỗ trợ, app sẽ báo đã thấy gì.",
             "• ItemsAdder: an ItemsAdder folder (contents/) or a namespace folder with configs/ + resourcepack/.\n" +
             "• Oraxen: a folder with items/ and pack/.\n" +
             "• Nexo: a Nexo folder shipped with the pack is copied unchanged.\n" +
             "• Plain resource pack (assets/ only — models, textures, e.g. MMOItems/ModelEngine packs): each model becomes a Nexo item keeping its material and custom_model_data number (in Components).\n" +
             "• Packs shipped several times (ItemsAdder + Oraxen, Current/Old Version…): only one copy is kept (Nexo › ItemsAdder › Oraxen › resource pack), the others show as \"skipped (same as…)\".\n" +
-            "• Mob packs (MythicMobs, ModelEngine, .bbmodel): install them on the Convert Mob Pack tab.\n• MMOItems, cosmetics plugins: not supported, the app tells you what it found."),
+            "• Mob packs (MythicMobs, ModelEngine, .bbmodel): install them on the Convert Mob Pack tab.\n• Add items to MMOItems: Convert MMOItems tab.\n• Packs made for MMOItems or cosmetics plugins: not supported, the app tells you what it found."),
         ["Help.Options.T"] = ("Tuỳ chọn chuyển đổi", "Conversion options"),
         ["Help.Options.B"] = (
             "• Sửa lỗi converter của Nexo: dùng cách xử lý đúng ở những chỗ converter Nexo bị lỗi (mũ, giáp, âm thanh…). Tắt để ra kết quả y hệt plugin.\n" +
@@ -605,6 +628,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Upd.NoPortableAsset"] = ("Bản phát hành {0} không có file NexoConverter-Portable-*.exe", "Release {0} has no NexoConverter-Portable-*.exe"),
 
         // ---- "!" buttons, clean-up page, list of fixes
+        ["Nav.Mmo"] = ("Convert MMOItems", "Convert MMOItems"),
         ["Nav.Mobs"] = ("Convert Mob Pack", "Convert Mob Pack"),
         ["Nav.Clean"] = ("Dọn dẹp & lịch sử", "Clean up & history"),
         ["I.ClickMore"] = ("Bấm để xem giải thích chi tiết", "Click for the full explanation"),
@@ -659,8 +683,10 @@ public sealed class Loc : INotifyPropertyChanged
         ["I.Pow2.More"] = ("Dùng để làm gì\nMinecraft làm mờ ảnh có cạnh không phải 2, 4, 8, 16, 32… Nexo báo \"bad resolution-ratio\". App phóng ảnh lên cỡ hợp lệ gần nhất và giữ nét pixel.\n\nKhông đụng tới\nTexture của model 3D, font và ảnh động.", "What it does\nMinecraft blurs images whose sides are not 2, 4, 8, 16, 32… Nexo reports \"bad resolution-ratio\". The app scales them up to a valid size and keeps the pixels crisp.\n\nLeft alone\nTextures of 3D models, fonts and animated images."),
         ["I.Zip"] = ("Bật khi muốn gửi hoặc tải lên bằng một file.", "Turn on to send or upload a single file."),
         ["I.Zip.More"] = ("Dùng để làm gì\nTạo thêm Nexo.zip bên cạnh thư mục Nexo đầu ra.\n\nCách dùng\nTải Nexo.zip lên thư mục plugins của server bằng panel rồi giải nén tại đó. Nhanh hơn nhiều so với tải hàng nghìn file nhỏ.", "What it does\nAlso writes Nexo.zip next to the output Nexo folder.\n\nHow to use it\nUpload Nexo.zip to the server\u0027s plugins folder in your panel and extract it there. Much faster than uploading thousands of small files."),
-        ["I.Mmo"] = ("Bật nếu server dùng MMOItems và bạn muốn đặt chỉ số cho item.", "Turn on when the server runs MMOItems and you want to give the items stats."),
-        ["I.Mmo.More"] = ("Dùng để làm gì\nTạo mỗi item đã chuyển thành một item MMOItems (id viết hoa), chia theo loại: sword.yml, armor.yml, miscellaneous.yml… Có tên, lore, model, giáp khi mặc, phù phép, độ bền, số lượng xếp chồng và màu. Model vẫn lấy từ pack của Nexo nên server cần cả thư mục Nexo.\n\nCách làm\n1. Chép plugins/MMOItems/item của server vào <đầu ra>/MMOItems/item, rồi bấm Chuyển đổi. App chỉ thêm item mới vào cuối file, item đã có giữ nguyên.\n2. Chép thư mục đó lại lên server rồi chạy /mmoitems reload.\nNếu không chép file cũ vào trước thì đừng ghi đè file trên server: item cũ sẽ mất.\n\nKhông có trong MMOItems\nNội thất, block, đĩa nhạc, tranh (chỉ chạy qua Nexo). Sát thương, giáp và chỉ số khác phải tự đặt trong MMOItems.", "What it does\nMakes an MMOItems item (upper-case id) of every converted item, by type: sword.yml, armor.yml, miscellaneous.yml… with name, lore, model, worn armor, enchantments, durability, stack size and colour. Models still come from Nexo's pack, so the server needs the Nexo folder too.\n\nHow\n1. Copy the server's plugins/MMOItems/item to <output>/MMOItems/item, then press Convert. The app only adds new items at the end of each file, existing ones stay.\n2. Copy the folder back to the server and run /mmoitems reload.\nWithout the old files copied in first, do not replace the files on the server: its old items would be lost.\n\nNot in MMOItems\nFurniture, blocks, music discs and paintings (they only work through Nexo). Set damage, armor and other stats in MMOItems yourself."),
+        ["I.Mmo"] = ("Đưa item của pack vào MMOItems để đặt chỉ số cho chúng.", "Adds a pack's items to MMOItems so you can give them stats."),
+        ["I.Mmo.More"] = ("Cách làm\n1. Chuyển pack ở tab Convert Pack trước: model của item nằm trong pack của Nexo, nên server cần cả hai.\n2. Chọn nguồn: thư mục Nexo vừa chuyển, hoặc pack ItemsAdder, Oraxen.\n3. Bật loại cần chuyển. Mở từng loại để bỏ chọn item hoặc đổi loại cho item.\n4. Chọn nơi thêm rồi bấm Chuyển đổi, sau đó chạy /mmoitems reload.\n\nItem cũ của bạn\nApp chỉ thêm item mới vào cuối file trong MMOItems/item. Item đã có, ở bất kỳ loại nào, được giữ nguyên. Bản cũ của file được sao lưu trước, đường dẫn nằm trong nhật ký.\n\nKhông chuyển\nNội thất, block, đĩa nhạc, tranh (chỉ chạy qua Nexo). Sát thương, giáp và chỉ số khác phải tự đặt trong MMOItems.", "How\n1. Convert the pack on the Convert Pack tab first: the models come from Nexo's pack, so the server needs both.\n2. Choose the source: the Nexo folder you just made, or an ItemsAdder or Oraxen pack.\n3. Turn on the types you want. Open a type to untick items or give an item another type.\n4. Choose where to add them, press Convert, then run /mmoitems reload.\n\nYour own items\nThe app only adds new items at the end of the files in MMOItems/item. Items that are already there, in any type, stay as they are. The old files are backed up first, the path is in the log.\n\nNot converted\nFurniture, blocks, music discs and paintings (they only work through Nexo). Set damage, armor and other stats in MMOItems yourself."),
+        ["I.MmoTypes"] = ("Chỉ loại đang bật mới được chuyển. App tự nhớ lựa chọn.", "Only the types that are on are converted. The app remembers them."),
+        ["I.MmoTypes.More"] = ("App chọn loại theo tên và vật liệu của item: fire_ring → Ring, blood_dagger → Dagger, cúp và xẻng → Tool, item mặc được → Armor. Không nhận ra thì vào Miscellaneous.\n\nSai loại thì mở loại đó trong kết quả quét và chọn lại ở cuối dòng.", "The type comes from the item's name and material: fire_ring → Ring, blood_dagger → Dagger, pickaxes and shovels → Tool, worn items → Armor. Anything else goes to Miscellaneous.\n\nWrong type? Open it in the scan result and pick another at the end of the row."),
         ["I.Conflict"] = ("Bỏ qua: an toàn nhất. Ghi đè: thay hết. Tự đổi tên: giữ cả hai.", "Skip: safest. Overwrite: replace all. Auto-rename: keep both."),
         ["I.Conflict.More"] = ("Khi đầu ra đã có file cùng tên\n• Bỏ qua: giữ file bạn đã sửa. File do app tạo từ cùng nguồn mà bạn chưa sửa vẫn được cập nhật, nên lỗi của bản app cũ không còn sót lại.\n• Ghi đè: thay mọi file trùng tên, kể cả file bạn đã sửa.\n• Tự đổi tên: file .yml trùng được lưu thành ten_1.yml, ten_2.yml… Texture và model giữ bản cũ.\n\nconverter.yml và sounds.yml luôn được gộp ở chế độ Bỏ qua và Tự đổi tên.", "When the output already has a file with that name\n• Skip: keeps files you edited. Files the app wrote from the same source and you did not edit are still updated, so mistakes of an older version do not stay behind.\n• Overwrite: replaces every file with that name, your edits included.\n• Auto-rename: a conflicting .yml is saved as name_1.yml, name_2.yml… Textures and models keep the old file.\n\nconverter.yml and sounds.yml are always merged in Skip and Auto-rename."),
         ["I.Sounds"] = ("Chọn Dạng Nexo nếu muốn sửa âm thanh trong sounds.yml.", "Pick Nexo to manage sounds in sounds.yml."),

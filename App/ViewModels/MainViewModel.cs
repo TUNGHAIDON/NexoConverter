@@ -26,6 +26,7 @@ public sealed class MainViewModel : ObservableObject
     public SettingsViewModel Settings { get; }
     public UtilitiesViewModel Utilities { get; }
     public MobsViewModel Mobs { get; }
+    public MmoItemsViewModel Mmo { get; }
     public CleanViewModel Clean { get; }
 
     public MainViewModel()
@@ -37,6 +38,7 @@ public sealed class MainViewModel : ObservableObject
         Settings = new SettingsViewModel(this);
         Utilities = new UtilitiesViewModel(this);
         Mobs = new MobsViewModel(Utilities);
+        Mmo = new MmoItemsViewModel(Utilities);
         Clean = new CleanViewModel(this);
         _current = Quick;
         NavigateCommand = new RelayCommand(p => Navigate(p?.ToString() ?? "quick"));
@@ -53,13 +55,13 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>Work that must not be cut off by an update, a clean-up or closing the window.</summary>
-    public bool IsWorking => Quick.IsRunning || Push.IsUploading || Settings.Reference.IsRunning || Utilities.IsBusy || Mobs.IsRunning;
+    public bool IsWorking => Quick.IsRunning || Push.IsUploading || Settings.Reference.IsRunning || Utilities.IsBusy || Mobs.IsRunning || Mmo.IsRunning;
 
     private string _page = "quick";
     public string Page { get => _page; set { if (value != null && value != _page) Navigate(value); } }
 
-    /// <summary>Convert Pack or Convert Mob Pack: one sidebar entry, the tabs above the page switch between them.</summary>
-    public bool IsConvertPage { get => _page is "quick" or "mobs"; set { if (value && !IsConvertPage) Navigate("quick"); } }
+    /// <summary>Convert Pack, Convert Mob Pack or Convert MMOItems: one sidebar entry, the tabs above the page switch between them.</summary>
+    public bool IsConvertPage { get => _page is "quick" or "mobs" or "mmo"; set { if (value && !IsConvertPage) Navigate("quick"); } }
 
     private object _current;
     public object Current { get => _current; private set => Set(ref _current, value); }
@@ -158,10 +160,12 @@ public sealed class MainViewModel : ObservableObject
             "settings" => Settings,
             "utils" => Utilities,
             "mobs" => Mobs,
+            "mmo" => Mmo,
             "clean" => Clean,
             _ => Quick,
         };
-        if (Current == Utilities || Current == Mobs) Utilities.OnShown();
+        if (Current == Utilities || Current == Mobs || Current == Mmo) Utilities.OnShown();
+        if (Current == Mmo) Mmo.OnShown();
         if (Current == Clean) Clean.RefreshCommand.Execute(null);
     }
 
@@ -180,6 +184,7 @@ public sealed class MainViewModel : ObservableObject
         {
             Check.Folder = h.OutputNexo;
             Push.UseRun(h);
+            Mmo.Forget(h.OutputNexo);
         }
     }
 

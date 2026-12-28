@@ -310,6 +310,25 @@ public partial class App : Application
             await Shot("31-clean-dark");
             vm.Navigate("mobs");
             await Shot("34-mobs-dark");
+            vm.Navigate("mmo");
+            while (vm.Mmo.IsScanning) await Settle();
+            if (vm.Mmo.Types.LastOrDefault(t => t.HasEntries) is { } open) open.IsExpanded = true;
+            await Shot("35-mmo-dark");
+            if (FindScroll(w) is { } sm) { sm.ScrollToBottom(); await Shot("35b-mmo-bottom"); sm.ScrollToTop(); }
+            if (vm.Mmo.Types.LastOrDefault(t => t.HasEntries) is { } shown)
+            {
+                int before = shown.Entries.Count;
+                shown.Entries[0].Type = "ring";   // the row must move to the other type
+                await Settle();
+                report.AppendLine($"mmoitems move: {shown.Type} {before} -> {shown.Entries.Count}, ring {vm.Mmo.Types.First(t => t.Type == "ring").Entries.Count}");
+            }
+            if (vm.Mmo.InstallCommand.CanExecute(null))
+            {
+                vm.Mmo.InstallCommand.Execute(null);
+                while (vm.Mmo.IsRunning) await Settle();
+                await Shot("35c-mmo-result");
+                report.AppendLine($"mmoitems: {vm.Mmo.ResultTitle} {vm.Mmo.ResultLine}");
+            }
         }
         catch (Exception ex) { report.AppendLine("ERROR " + ex); }
         File.WriteAllText(Path.Combine(dir, "render-report.txt"), report.ToString());
@@ -322,6 +341,7 @@ public partial class App : Application
         {
             var c = VisualTreeHelper.GetChild(d, i);
             if (c is System.Windows.Controls.UserControl uc && uc.Content is System.Windows.Controls.ScrollViewer sv) return sv;
+            if (c is System.Windows.Controls.UserControl { Content: System.Windows.Controls.Grid g } && g.Children.OfType<System.Windows.Controls.ScrollViewer>().FirstOrDefault() is { } inner) return inner;
             if (FindScroll(c) is { } r) return r;
         }
         return null;

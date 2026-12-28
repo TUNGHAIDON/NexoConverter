@@ -11,8 +11,6 @@ public sealed class DefaultOptions
     public bool SanitizePack { get; set; } = true;
     public bool PowerOfTwoTextures { get; set; } = true;
     public bool ZipOutput { get; set; }
-    /// <summary>Also add the converted items to MMOItems/item next to the output Nexo folder.</summary>
-    public bool MmoItems { get; set; }
     public ConflictMode Conflict { get; set; } = ConflictMode.Skip;
     public PlainPackMode PlainPack { get; set; } = PlainPackMode.ItemsAdder;
     public SoundFormat SoundFormat { get; set; } = SoundFormat.ItemsAdder;
@@ -84,6 +82,8 @@ public sealed class AppSettings
     public List<string> ExpandedGroups { get; set; } = new();
     /// <summary>Utilities: sections the user opened (true) or closed (false); a missing one keeps its default.</summary>
     public Dictionary<string, bool> UtilitySections { get; set; } = new();
+    /// <summary>Convert MMOItems: MMOItems types switched off.</summary>
+    public List<string> MmoTypesOff { get; set; } = new();
     public List<HistoryEntry> History { get; set; } = new();
 }
 

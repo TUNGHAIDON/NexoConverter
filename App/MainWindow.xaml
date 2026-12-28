@@ -21,6 +21,7 @@
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:UtilitiesViewModel}"><v:UtilitiesView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MobsViewModel}"><v:MobsView/></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MmoItemsViewModel}"><v:MmoItemsView/></DataTemplate>
         <DataTemplate DataType="{x:Type vm:CleanViewModel}"><v:CleanView/></DataTemplate>
     </Window.Resources>
 
@@ -121,7 +122,7 @@
             <ContentControl.RenderTransform><TranslateTransform x:Name="PageShift"/></ContentControl.RenderTransform>
         </ContentControl>
 
-        <!-- ============================== Convert Pack | Convert Mob Pack, above the page's first card -->
+        <!-- ============================== Convert Pack | Convert Mob Pack | Convert MMOItems, above the page's first card -->
         <Border Grid.Column="1" Style="{StaticResource Seg.Host}" Margin="18,14,0,0" VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True"
                 Visibility="{Binding IsConvertPage, Converter={StaticResource Vis}}">
             <StackPanel Orientation="Horizontal">
@@ -137,6 +138,13 @@
                     <StackPanel Orientation="Horizontal">
                         <Image Source="{x:Static c:UtilityIcons.Saddle}" Width="16" Height="16" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                         <TextBlock Text="{s:T Nav.Mobs}" Margin="8,0,0,1" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource Seg.Item}" GroupName="ConvertTab" AutomationProperties.Name="{s:T Nav.Mmo}"
+                             IsChecked="{Binding Page, Converter={StaticResource Eq}, ConverterParameter=mmo}">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="{x:Static c:UtilityIcons.Sword}" Width="16" Height="16" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                        <TextBlock Text="{s:T Nav.Mmo}" Margin="8,0,0,1" VerticalAlignment="Center"/>
                     </StackPanel>
                 </RadioButton>
             </StackPanel>
